@@ -6,6 +6,10 @@
   version selected in Setup. Unchecked versions use the standard behavior
   and any departures with explicit manual coverage for unknown firmware.
 
+- The Roche cobas e 411 definition asks which manual covers the installed
+  interface, uses the standard ASTM host receive timeout, retains Elecsys
+  release status as sent and covers both cobas QC label settings in replay.
+
 - Autolyser Setup records the installed software and report release workflow
   and asks staff to confirm the internal serial protocol and NC transmission.
   Polls allow 20 seconds for long reports, and out-of-range control levels are
