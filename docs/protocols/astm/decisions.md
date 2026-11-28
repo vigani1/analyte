@@ -184,8 +184,9 @@ therefore remains empty when no peer identity is agreed. Sites may configure
 ## Evidenced inbound record packing
 
 - **what**: [ADR 0015](../../adr/0015-named-machine-departures.md) permits the
-  typed `AstmPackedRecordsInFrame` policy only for the declared inbound result
-  scope. Verify original envelopes, checksum, sequence and bounds first. Commit
+  typed `AstmPackedRecordsInFrame` policy within the declared inbound scope.
+  A ready definition can use `astm_link` when its evidence covers framing
+  for uploads and inquiries. Verify envelopes, checksum, sequence and bounds. Commit
   custody once for the whole frame before its single ACK; then emit actual
   CR-ended records in wire order. Partial records continue across ETB frames
   within the same bounds. Lost ACK retries do not emit records again. Later

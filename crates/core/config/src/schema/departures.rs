@@ -24,7 +24,7 @@ pub enum DepartureMessage {
     QryQ02,
     /// ASTM LIS02 result upload.
     AstmResults,
-    /// ASTM link control.
+    /// ASTM link, including framing shared by results and inquiries.
     AstmLink,
 }
 

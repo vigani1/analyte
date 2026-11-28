@@ -277,7 +277,7 @@ pub(crate) fn enrich(
             } else if layout == AstmResultLayout::CaretDilutionAndAlarm {
                 part.status = match part.source_status.as_str() {
                     "X" => ResultStatus::NotPerformed,
-                    "V" => ResultStatus::Final,
+                    // Analyzer release and block codes are kept as source status.
                     _ => ResultStatus::Unknown,
                 };
             } else {
