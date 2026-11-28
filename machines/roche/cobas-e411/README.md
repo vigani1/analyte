@@ -18,9 +18,11 @@ Tables 1–3 and the cable drawing, and HIM v2.2 §B.
 The stack uses LIS01 framing and link dialog and LIS02 records for the
 analyzer's E1381-91 and E1394-era interface. It accepts up to 240 text bytes
 per frame, uses uppercase checksum digits and yields to the analyzer on
-simultaneous ENQ. The host send and receive bounds are 15 seconds. Roche
-describes separate busy and contention retries and an optional analyzer
-recovery setting. See HIM v2.3 §5, pp. 14–20.
+simultaneous ENQ. The host uses the standard 15-second send bound and
+30-second receive bound. The 15-second timers in HIM v2.3 §5, p. 20
+belong to the analyzer. The serial I/O operation also has a separate
+15-second host engineering bound (`transport.operation_timeout_ms`).
+See HIM v2.3 §5, pp. 14–20, and LIS01-A2 §§6.5.2.3–4.
 
 ## Settings on the machine
 
@@ -29,22 +31,27 @@ recovery setting. See HIM v2.3 §5, pp. 14–20.
 | Setup setting | Where to read it |
 | --- | --- |
 | Protocol type and QC additional information | On the analyzer, open Utility > System > Host Communication Setting > Condition. Read Protocol type. For cobas, also read QC additional information and choose Control name or Lot No. |
+| Installed analyzer software version | Confirm the applicable Host Interface Manual for the installed software. Choose Documented interface (HIM v2.2 or v2.3) if that coverage has been confirmed, or Other version (not checked). |
 | Serial speed, data bits, parity and stop bits | In the same Condition window, match RS232C Speed and Frame. |
 | Serial flow control | Confirm from the installed HOST cable and host serial configuration. The analyzer's documented menu has no flow-control field. |
 
 HIM v2.3 §3 recommends Elecsys and leaves the protocol selection to the
-installation. The definition requires an answer. Automatic upload, STAT
-upload by sample or test, communication trace, automatic recovery and
-Send result only are analyzer settings. Confirm them on the same screen.
-On the analyzer, Send result only suppresses real-time inquiries while
-batch transfer remains possible. See HIM v2.3 §3, Table 3, §4, Tables 4–5,
-and §6, p. 41 for exception filtering.
+installation. The definition requires an answer. Confirm automatic upload,
+STAT upload by sample or test, and communication trace on the same screen.
+Automatic session recovery, QC additional information and Send result
+only are cobas-only settings (HIM v2.3 §3, Table 3, p. 8). In cobas mode,
+set Send result only to Yes while orders are disabled. This suppresses
+real-time inquiries and still allows batch transfers. Elecsys mode has no
+equivalent setting. With no tests registered, allow for the analyzer to
+wait for a host reply before cancelling. The documented wait is 15 seconds
+on disk models and approximately 40 seconds per rack on rack models
+(HIM v2.3 §7, pp. 48–50).
 
-Both HIM revisions name analyzer software 02-04 only in the note about
-duplicate orders. They describe one communication-program token, 1, in
-cobas H.5.2. Analyte checks that token and shows unknown when Elecsys omits
-the field. The token identifies the host communication program. An
-analyzer software Setup choice needs a second documented band.
+Both HIM revisions mention analyzer software 02-04 in the change history
+for duplicate orders. The manuals give no analyzer software range for the
+inbound link rules. Setup records the lab's interface choice without a wire
+software check. In cobas mode H.5.2 is the fixed communication-program
+version `1`. Analyte retains it in the raw upload. Elecsys omits the field.
 
 ## Supported workflows
 
@@ -68,14 +75,28 @@ Field positions count the record identifier as position 1. See HIM v2.3 §6.
 
 | Manual locator | What the definition handles |
 | --- | --- |
-| §5, pp. 14–20 | Both modes use the documented frame size and host receive bound. Only cobas allows packed inbound records. |
+| §5, pp. 14–20, §6, p. 25 and §7, pp. 49–50 | Both protocol types use the documented frame size and the standard host receive bound. Both cobas QC settings allow packed inbound uploads and inquiries. |
 | Tables 16 and 18 | Sample ID is O.3.1. O.4.5 retains the source specimen code and marks SAMPLE/CONTROL or cobas patient/control types. Order action O.12 also marks QC. QC labels and generated IDs are held without making them patient IDs. |
 | Table 18 | Elecsys uses the application number in R.3.4, including any generation digits sent. cobas uses the first slash part of R.3.4, which can identify a calculated result. The respective code systems are `roche.cobas-e411.elecsys-application` and `roche.cobas-e411.host-test-code`. The lab app owns assay and specimen names. |
 | Tables 17–18 | Elecsys reads dilution and predilution in R.3.5–6. cobas reads the remaining slash parts of R.3.4. Whether the analyzer already applied dilution remains unknown. |
 | Table 18 | The exact R.4 value, R.5 unit, R.6 range where present, R.7 flags and R.9 status are kept. No unit conversion is configured. Elecsys R.12–13 and cobas O.23 are retained as source times. O.23 describes sample-level reporting. |
 | Table 18 and ADR 0035 | The Elecsys identity requires the exact sample ID, test code and per-test R.13. The cobas R.9 C marks a rerun. Both initial cobas results and reruns are held for review when no per-measurement run key is available. |
 | Tables 19–20 | C.4 carries the alarm number and Elecsys can include transmitted text. The raw comment is kept. |
-| Table 11 | cobas H.5.2 is checked against the documented program token. H.13 is the wire-format version. |
+| Table 11 | cobas H.5.2 is the fixed communication-program version. H.13 is the wire-format version. |
+
+#### Elecsys result status
+
+Analyte retains the exact R.9 code alongside the status summary below
+(HIM v2.3 §6, Table 18, p. 41 and HIM v2.2 §E).
+
+| R.9 | Analyzer meaning | Analyte summary or handling |
+| --- | --- | --- |
+| `F` | Latest result | Unknown |
+| `X` | Test could not be performed | Not performed |
+| `R` | Result already sent | Unknown. If this changes content under the same measurement key, the receipt goes to Needs review. |
+| `V` | User released the result on the analyzer | Unknown. The code records the user's action on the analyzer. |
+| `Y` | Analyzer blocked the result | Unknown |
+| `+` | User blocked the result on the analyzer | Unknown |
 
 ### Gaps still open
 
@@ -90,29 +111,29 @@ Field positions count the record identifier as position 1. See HIM v2.3 §6.
 ## Departures
 
 The definition declares `astm_frame_limit` (247 bytes, HIM v2.3 §5 Table
-6 and HIM v2.2 §D p. D-3) and `astm_receive_timeout` (15 seconds,
-HIM v2.3 §5 p. 20 and HIM v2.2 §D Transfer Phase) in every mode. Only
-the two cobas profiles declare `astm_packed_records_in_frame` (HIM
-v2.3 §5 p. 14 and HIM v2.2 §D.1 p. D-2). The departures are documented,
-for inbound ASTM result connections, with the selected mode and firmware
-coverage stated in the definition. A bad checksum still receives NAK.
+6 and HIM v2.2 §D p. D-3) in every mode. The two cobas profiles also declare
+`astm_packed_records_in_frame` (HIM v2.3 §5 p. 14 and HIM v2.2 §D.1
+p. D-2). Both rules cover the inbound ASTM link, including result uploads
+and test inquiries, and the manuals describe them for the model with no
+firmware qualifier. A bad checksum still receives NAK.
 
 ## Evidence
 
 Level: documented
 
 Synthetic replays through the normal stack check Elecsys upload and
-delivery, cobas packed uploads, held control and rerun readings, bad-checksum
+delivery, cobas packed uploads, held control readings in both QC modes,
+held rerun readings, bad-checksum
 rejection and retransmission, and query silence with orders disabled. The
 two structured-query recordings replay exact replies and cancellation
-with test-only order overrides. The supported communication-program token
-for cobas is 1 in both manual revisions. There are no hardware or
-vendor-simulator recordings.
+with test-only order overrides. There are no hardware or vendor-simulator
+recordings.
 
 ## Open questions
 
-- Confirm the installed software, host-code and specimen settings, along
-  with the analyzer's alarm text encoding.
+- Confirm the installed analyzer software and applicable manual, host-code
+  and specimen settings, and alarm text encoding. The parser uses strict
+  ASCII and holds uploads that contain non-ASCII alarm text.
 - Collect de-identified conversations for barcode failures, barcode-free
   orders, both QC label settings, manual resends and reruns, and order
   exchanges. Confirm whether cobas provides any separate run evidence.
