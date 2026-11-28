@@ -58,9 +58,10 @@ pub fn declared(path: &str, text: &str) -> Result<Vec<MachineChoice>, Error> {
 }
 
 /// TOML sections and keys which can be supplied by a choice.
-const BLOCK_KEYS: [(&str, &str); 6] = [
+const BLOCK_KEYS: [(&str, &str); 7] = [
     ("vidas", "alternate"),
     ("vidas", "sample_limit"),
+    ("vidas", "upload_layout"),
     ("autolyser", "controls"),
     ("autolyser", "recover_last_on_poll"),
     ("autolyser", "download"),
@@ -327,7 +328,9 @@ fn check_choice(
     if blocks.iter().any(|block| {
         matches!(
             block,
-            ChoiceBlock::VidasAlternate | ChoiceBlock::VidasSampleLimit
+            ChoiceBlock::VidasAlternate
+                | ChoiceBlock::VidasSampleLimit
+                | ChoiceBlock::VidasUploadLayout
         )
     }) && document.vidas.is_none()
     {
@@ -561,6 +564,9 @@ fn apply(document: &mut MachineDocument, value: &ChoiceValue) {
         if let Some(limit) = choice.sample_limit {
             vidas.sample_limit = limit;
         }
+        if let Some(layout) = choice.upload_layout {
+            vidas.upload_layout = layout;
+        }
     }
 }
 
@@ -612,7 +618,8 @@ pub(crate) fn refuse_overrides(
                 | ChoiceBlock::AutolyserRecovery
                 | ChoiceBlock::AutolyserDownload
                 | ChoiceBlock::VidasAlternate
-                | ChoiceBlock::VidasSampleLimit => false,
+                | ChoiceBlock::VidasSampleLimit
+                | ChoiceBlock::VidasUploadLayout => false,
             };
             if replaced {
                 return Err(Error::ChoiceOverridden {

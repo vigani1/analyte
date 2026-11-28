@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- VIDAS Setup confirms the sample ID limit and upload layout separately from
+  software. Uploads with ambiguous sample labels go to Needs review. The
+  bridge checks storage before accepting uploads and allows a full packet at
+  300 baud.
+
 - Headless installations can use `settings` for the active inventory and
   `machines show` for live machine detail and software confirmations.
   Order and delivery lists share the admin filters and counts, and deliveries

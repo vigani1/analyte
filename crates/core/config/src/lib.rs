@@ -47,7 +47,7 @@ pub use schema::{
     PeerSupport, Poct, PoctIdentity, Priority, QcRule, Responsibility, SampleSelection,
     SampleSource, Serial, SerialSetting, SerialValues, Site, SubId, Syntax, Terminator, Transport,
     TransportKind, UnitMapping, ValueExpectation, ValueKind, VersionEvidence, Vidas, VidasChoice,
-    VidasIdentity, VidasResultControlLabels, VidasSampleLimit,
+    VidasIdentity, VidasResultControlLabels, VidasSampleLimit, VidasUploadLayout,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

@@ -3,7 +3,7 @@
 //! A choice is a setting the analyzer itself offers (a mode on its own screen)
 //! or the installed software version. Each value names a closed set of
 //! existing building blocks; nothing here is a field path or an expression.
-use super::{AckPoint, Encoding, Mappings, VidasSampleLimit};
+use super::{AckPoint, Encoding, Mappings, VidasSampleLimit, VidasUploadLayout};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -174,6 +174,9 @@ pub struct VidasChoice {
     /// The sample ID ceiling of the installed VIDAS PC software.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sample_limit: Option<VidasSampleLimit>,
+    /// Installed VIDAS PC result layout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upload_layout: Option<VidasUploadLayout>,
 }
 
 /// Autolyser settings that can differ between documented operating modes.
@@ -200,6 +203,8 @@ pub enum ChoiceBlock {
     VidasAlternate,
     /// `vidas.sample_limit`.
     VidasSampleLimit,
+    /// `vidas.upload_layout`.
+    VidasUploadLayout,
     /// The mode's declared departures.
     Departures,
     /// The Autolyser report layout.
@@ -221,6 +226,7 @@ impl ChoiceBlock {
             Self::Orders => "orders",
             Self::VidasAlternate => "vidas.alternate",
             Self::VidasSampleLimit => "vidas.sample_limit",
+            Self::VidasUploadLayout => "vidas.upload_layout",
             Self::Departures => "departures",
             Self::AutolyserControls => "autolyser.controls",
             Self::AutolyserRecovery => "autolyser.recover_last_on_poll",
@@ -276,6 +282,10 @@ impl ChoiceValue {
             (self.orders.is_some(), ChoiceBlock::Orders),
             (vidas.alternate.is_some(), ChoiceBlock::VidasAlternate),
             (vidas.sample_limit.is_some(), ChoiceBlock::VidasSampleLimit),
+            (
+                vidas.upload_layout.is_some(),
+                ChoiceBlock::VidasUploadLayout,
+            ),
             (self.departures.is_some(), ChoiceBlock::Departures),
             (autolyser.controls.is_some(), ChoiceBlock::AutolyserControls),
             (

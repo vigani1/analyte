@@ -27,6 +27,25 @@ const RESULT_FIELDS: &[(&str, &str)] = &[
     ("zz", "extension"),
 ];
 
+// VIDAS PC User Manual F pp. 8-3, 8-14: an L1-L8 upload is ambiguous.
+#[test]
+fn linearity_labels_are_held_without_classifying_them_as_samples() {
+    for label in ["L1", "L8"] {
+        let upload = format!("mtrsl|pi|si|ci{label}|rtSYN|tt|td|ql|qn|");
+        assert!(matches!(
+            Message::parse(&upload, SampleLimit::Twelve),
+            Err(Error::LinearityLabel)
+        ));
+    }
+    let ordinary = "mtrsl|pi|si|ciL9|rtSYN|tt|td|ql|qn|";
+    assert!(matches!(
+        Message::parse(ordinary, SampleLimit::Twelve)
+            .unwrap()
+            .subject(),
+        Subject::Sample(_)
+    ));
+}
+
 // VIDAS BCI Link appendix A chapter 4
 #[test]
 fn result_fields_and_unknown_tags_roundtrip() {

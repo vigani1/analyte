@@ -132,6 +132,20 @@ struct ReplayInterpretation {
     receipts: i64,
     results: i64,
     deliveries: i64,
+    review_reason: Option<String>,
+    part: Option<ReplayPart>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReplayPart {
+    assay: String,
+    value: String,
+    #[serde(default)]
+    value_is_text: bool,
+    dilution: Option<String>,
+    unrecognized_completion: Option<String>,
+    control_name: Option<String>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -252,6 +266,46 @@ fn shipped_definitions_validate_with_every_site_choice() -> Result<(), Error> {
             )?;
         }
     }
+    Ok(())
+}
+
+// Guide C pp. 3-2, 3-8: RS chunks may be short and the serial line can be slow.
+#[test]
+fn vidas_session_allows_a_full_upload_at_the_slowest_setup_rate() -> Result<(), Error> {
+    use analyte_framing::vidas::{Checksum, Config, HexOptions, Mode};
+    let definition = shipped_definitions()?
+        .into_iter()
+        .find(|definition| definition.model == Path::new("biomerieux/vidas"))
+        .ok_or("VIDAS definition")?;
+    let checked = definition.validate(definition.combinations().first().ok_or("VIDAS choices")?)?;
+    let analyte_config::Stack::Vidas(stack) = checked.effective().stack() else {
+        return Err("expected a VIDAS stack".into());
+    };
+    let policy = stack.policy();
+    let config = Config::new(
+        Mode::Alternate,
+        policy.chunk,
+        stack.settings().frame_limit(),
+        &policy.suffix,
+        Checksum {
+            include_stx: false,
+            include_suffix: false,
+            hex: HexOptions {
+                uppercase: false,
+                accept_either_case: true,
+            },
+        },
+    )?;
+    let baud = analyte_transport::serial::BAUD_RATES
+        .into_iter()
+        .min()
+        .ok_or("serial rates")?;
+    let wire_bytes = u64::try_from(config.max_packet_bytes())?.saturating_add(2); // ENQ and EOT
+    let wire_ms = wire_bytes.saturating_mul(12_000).div_ceil(u64::from(baud));
+    let overhead_ms = u64::from(policy.acknowledgment_ms)
+        .saturating_mul(2)
+        .saturating_add(u64::from(policy.commit_ms));
+    assert!(u64::from(policy.session_ms) > wire_ms.saturating_add(overhead_ms));
     Ok(())
 }
 
@@ -1245,37 +1299,135 @@ async fn replay_ready_events(
         .await?;
     }
     if let Some(expected) = &answers.interpretation {
-        wait_database_count(
-            path,
-            "SELECT count(*) FROM interpretations",
-            [],
-            expected.receipts,
-        )
-        .await?;
+        verify_interpretation(path, expected).await?;
+    }
+    Ok(())
+}
+
+async fn verify_interpretation(path: &Path, expected: &ReplayInterpretation) -> Result<(), Error> {
+    wait_database_count(
+        path,
+        "SELECT count(*) FROM interpretations",
+        [],
+        expected.receipts,
+    )
+    .await?;
+    {
         let db = database(path)?;
         let results: i64 = db.query_row(
             "SELECT coalesce(sum(json_array_length(evidence, '$.outcome.Results')), 0) FROM interpretations",
             [],
             |row| row.get(0),
         )?;
-        assert_eq!(results, expected.results, "retained structured results");
+        if results != expected.results {
+            return Err(format!(
+                "expected {} retained results, got {results}",
+                expected.results
+            )
+            .into());
+        }
         let deliveries: i64 = db.query_row(
             "SELECT count(*) FROM outbox WHERE kind = 'result'",
             [],
             |row| row.get(0),
         )?;
-        assert_eq!(deliveries, expected.deliveries);
-        if expected.deliveries > 0 {
-            wait_database_count(
-                path,
-                "SELECT count(*) FROM outbox WHERE kind = 'result' AND state = 'done'",
-                [],
-                expected.deliveries,
+        if deliveries != expected.deliveries {
+            return Err(format!(
+                "expected {} result deliveries, got {deliveries}",
+                expected.deliveries
             )
-            .await?;
+            .into());
+        }
+        if let Some(reason) = &expected.review_reason {
+            let reviews: i64 = db.query_row(
+                "SELECT count(*) FROM parked WHERE resolution IS NULL AND instr(evidence, ?1) > 0",
+                [reason],
+                |row| row.get(0),
+            )?;
+            if reviews != 1 {
+                return Err(
+                    format!("expected one open review matching {reason:?}, got {reviews}").into(),
+                );
+            }
+        }
+        if let Some(part) = &expected.part {
+            part.verify(&db)?;
         }
     }
+    if expected.deliveries > 0 {
+        wait_database_count(
+            path,
+            "SELECT count(*) FROM outbox WHERE kind = 'result' AND state = 'done'",
+            [],
+            expected.deliveries,
+        )
+        .await?;
+    }
     Ok(())
+}
+
+impl ReplayPart {
+    fn verify(&self, db: &rusqlite::Connection) -> Result<(), Error> {
+        use analyte_model::{DilutionApplied, QcClass, TimePrecision, ValueInterpretation};
+        let evidence: String = db.query_row(
+            "SELECT evidence FROM interpretations WHERE json_type(evidence, '$.outcome.Results') = 'array'",
+            [],
+            |row| row.get(0),
+        )?;
+        let interpretation: analyte_store::Interpretation = serde_json::from_str(&evidence)?;
+        let analyte_store::Reading::Results(results) = interpretation.outcome else {
+            return Err("expected structured result".into());
+        };
+        let [result] = results.as_slice() else {
+            return Err("expected one result in interpretation".into());
+        };
+        let [part] = result.parts.as_slice() else {
+            return Err("expected one result part".into());
+        };
+        let [value] = part.values.as_slice() else {
+            return Err("expected one value".into());
+        };
+        assert_eq!(part.test.value.as_str(), self.assay);
+        assert_eq!(value.original.as_str(), self.value);
+        if self.value_is_text {
+            assert_eq!(*value.parsed(), ValueInterpretation::Text);
+        }
+        if let Some(expected) = &self.dilution {
+            let dilution = part.dilution.as_ref().ok_or("expected dilution")?;
+            assert_eq!(
+                dilution
+                    .original
+                    .as_ref()
+                    .ok_or("original dilution")?
+                    .as_str(),
+                expected
+            );
+            assert_eq!(dilution.factor, None);
+            assert_eq!(dilution.applied, DilutionApplied::Unknown);
+        }
+        if let Some(expected) = &self.unrecognized_completion {
+            let [completion] = part.times.as_slice() else {
+                return Err("expected one source time".into());
+            };
+            assert_eq!(completion.time.original.as_str(), expected);
+            assert_eq!(completion.time.parsed, None);
+            assert_eq!(completion.time.precision, TimePrecision::Unknown);
+        }
+        if let Some(expected) = &self.control_name {
+            let details = part.details.as_ref().ok_or("expected control details")?;
+            assert_eq!(
+                details
+                    .control_name
+                    .as_ref()
+                    .ok_or("control name")?
+                    .as_str(),
+                expected
+            );
+            assert_eq!(part.qc_class, QcClass::Control);
+            assert!(result.sample.is_none());
+        }
+        Ok(())
+    }
 }
 
 fn site(endpoint: &str, answers: &ReplaySettings, serial: bool) -> Result<String, Error> {

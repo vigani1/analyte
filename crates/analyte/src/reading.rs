@@ -69,6 +69,12 @@ pub enum Context {
     /// ASTM message missing.
     #[error("ASTM message missing")]
     AstmMessageMissing,
+    /// Manual F special layout does not establish a sample identifier.
+    #[error("VIDAS upload uses ci for a name; sample identifier is unconfirmed")]
+    VidasNameInCi,
+    /// Setup has not established the outgoing field layout.
+    #[error("VIDAS upload layout is unconfirmed")]
+    VidasUploadUnconfirmed,
 }
 #[test]
 fn context_spellings_are_pinned() {
@@ -227,11 +233,19 @@ pub(crate) fn vidas(
     raw: &[u8],
     settings: &analyte_config::VidasStack,
 ) -> Result<analyte_mapping::Output, Error> {
-    use analyte_config::VidasResultControlLabels;
+    use analyte_config::{VidasResultControlLabels, VidasUploadLayout};
     use analyte_vidas::syntax::{ControlLabels, Message};
 
     let packet =
         analyte_framing::vidas::decode(raw, crate::machine::vidas::settings::framing(settings)?)?;
+    // Manual F p. 10-25: ci can carry a name that looks like a sample ID.
+    match settings.policy().upload_layout {
+        VidasUploadLayout::SampleId => {}
+        VidasUploadLayout::NameInCi => return Err(Error::Context(Context::VidasNameInCi)),
+        VidasUploadLayout::Unconfirmed => {
+            return Err(Error::Context(Context::VidasUploadUnconfirmed));
+        }
+    }
     let limit = crate::machine::vidas::settings::sample_limit(settings);
     let labels = match settings.policy().result_control_labels {
         VidasResultControlLabels::PcSlots => ControlLabels::PcSlots,
