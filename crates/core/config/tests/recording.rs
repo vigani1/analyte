@@ -530,8 +530,8 @@ fn ready_cobas_definition_packs_only_in_its_cobas_protocol_types() -> TestResult
         .analyzer_mode
         .ok_or("Setup asks the protocol type")?;
     assert_eq!(mode.allowed(), "elecsys, cobas, cobas_qc_lot");
-    // Only the link departure carries: the definition's narrower frame limit
-    // and receive timeout stay with a normal connection.
+    // Only packing carries. The definition's narrower frame limit stays with
+    // a normal connection.
     let validated = recording::load(
         ("machines/roche/cobas-e411/machine.toml", COBAS_DEFINITION),
         ("site.toml", &cobas_site("analyzer_mode = \"cobas\"\n")),

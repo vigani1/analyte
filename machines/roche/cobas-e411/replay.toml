@@ -1,21 +1,35 @@
 ["cobas-broken-checksum.rec.jsonl".choices]
 protocol_type = "cobas"
+software_version = "him_v22_v23"
 
 ["cobas-broken-checksum.rec.jsonl".interpretation]
 receipts = 2
 results = 1
 deliveries = 0
 
+# HIM v2.3 section 3 Table 3 and section 6 Table 16: retain the whole lot-mode label.
+["cobas-qc-lot.rec.jsonl".choices]
+protocol_type = "cobas_qc_lot"
+software_version = "him_v22_v23"
+
+["cobas-qc-lot.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+
 ["cobas-qc.rec.jsonl".choices]
 protocol_type = "cobas"
+software_version = "him_v22_v23"
 
 ["cobas-qc.rec.jsonl".interpretation]
 receipts = 1
 results = 1
 deliveries = 0
 
+# HIM v2.3 §5 (p. 14) and §7 (pp. 49–50): inbound packing is model-wide.
 ["cobas-query-refusal.rec.jsonl".choices]
 protocol_type = "cobas"
+software_version = "other"
 
 ["cobas-query-refusal.rec.jsonl".interpretation]
 receipts = 1
@@ -27,9 +41,11 @@ order_profile = "cobas"
 
 ["cobas-query-reply.rec.jsonl".choices]
 protocol_type = "cobas"
+software_version = "him_v22_v23"
 
 ["cobas-rerun.rec.jsonl".choices]
 protocol_type = "cobas"
+software_version = "him_v22_v23"
 
 ["cobas-rerun.rec.jsonl".interpretation]
 receipts = 2
@@ -38,6 +54,7 @@ deliveries = 0
 
 ["cobas-upload.rec.jsonl".choices]
 protocol_type = "cobas"
+software_version = "him_v22_v23"
 
 ["cobas-upload.rec.jsonl".interpretation]
 receipts = 1
@@ -49,9 +66,11 @@ order_profile = "elecsys"
 
 ["elecsys-query-reply.rec.jsonl".choices]
 protocol_type = "elecsys"
+software_version = "him_v22_v23"
 
 ["elecsys-upload.rec.jsonl".choices]
 protocol_type = "elecsys"
+software_version = "him_v22_v23"
 
 ["elecsys-upload.rec.jsonl".interpretation]
 receipts = 1
