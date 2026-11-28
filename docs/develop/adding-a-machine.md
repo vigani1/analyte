@@ -543,8 +543,8 @@ Worked examples: [Biolyte 2000](../../machines/biocare/biolyte-2000/machine.toml
 keeps its documented selector with both Setup values unchecked.
 [VIDAS](../../machines/biomerieux/vidas/machine.toml) has versions staff read
 on the About screen, because its wire carries no version field.
-[cobas e 411](../../machines/roche/cobas-e411/machine.toml) has a selector
-with no version choice, so it compares against its evidence tokens.
+[cobas e 411](../../machines/roche/cobas-e411/machine.toml) asks which
+interface manual applies and leaves wire-version checks disabled.
 
 ### Declare departures, do not program around them
 
