@@ -653,7 +653,7 @@ fn only_the_matching_mode_can_enable_a_declared_departure() -> TestResult {
         r#"
 [departure_scope]
 model = "roche/cobas-e411"
-firmware = "test"
+firmware = "unknown"
 mode = "elecsys"
 edition = { protocol = "astm" }
 direction = "machine_to_host"
@@ -663,7 +663,7 @@ message = "astm_results"
 rule = "astm_packed_records_in_frame"
 [choice_departures.declaration]
 level = "documented"
-scope = { model = "roche/cobas-e411", firmware = "test", mode = "cobas", edition = { protocol = "astm" }, direction = "machine_to_host", message = "astm_results" }
+scope = { model = "roche/cobas-e411", firmware = "unknown", mode = "cobas", edition = { protocol = "astm" }, direction = "machine_to_host", message = "astm_results" }
 [[choice_departures.declaration.evidence]]
 kind = "manual"
 reference = "cobas-him"
@@ -671,7 +671,7 @@ title = "cobas e 411 Host Interface Manual"
 revision = "2.3"
 section = "5 pp. 14-15"
 guarantee = "packed_records"
-covers_unknown_firmware = false
+covers_unknown_firmware = true
 contradicts = false
 
 [[choices]]
