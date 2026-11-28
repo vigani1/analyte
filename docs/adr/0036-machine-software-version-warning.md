@@ -49,3 +49,16 @@ selector. Public `GET /status` reports the reason
 `machine_software_version_unchecked` without identifying the machine. The
 warning remains while the unchecked value is active, and normal result
 processing continues.
+
+## Amendment (2026-11-28)
+
+For normal processing, Setup's effective software version choice value is
+the key in `[software_version.bands]`. A departure scoped to a specific
+firmware is enabled only when that band's list contains the exact firmware
+token. A reported version still only affects the warning.
+
+With the unchecked value or with no software version choice, only departures
+scoped to `firmware = "unknown"` with explicit manual coverage remain
+eligible. Mode selection still applies. Normal processing continues with
+the standard behavior wherever a departure is disabled, and the
+interpretation records only the departures actually enabled.
