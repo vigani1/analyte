@@ -11,6 +11,7 @@ python3 scripts/check-protocol-tests.py
 python3 scripts/check-fuzz-targets.py
 python3 scripts/test-locales.py
 python3 scripts/check-locales.py
+python3 scripts/check-admin-cli.py
 python3 scripts/test-catalog-sinks.py
 python3 scripts/check-catalog-sinks.py
 python3 scripts/test-links.py

@@ -99,6 +99,25 @@ pub enum Command {
         #[arg(value_parser = Identifier::new)]
         version: Identifier,
     },
+    /// Shows the stored history of one machine-order item.
+    #[command(about = tr("cli-help-order-item"))]
+    OrderItem {
+        /// Analyte's order number.
+        #[arg(help = tr("cli-help-operator-command-reconcile-id"))]
+        order: i64,
+        /// Item index on that order.
+        #[arg(help = tr("cli-help-order-item-index"))]
+        item: u16,
+        /// Position to continue from.
+        #[arg(long, default_value_t = 0, help = tr("cli-help-operator-command-cancelled-after"))]
+        after: u64,
+        /// Reveal the machine's notes after recording the reason.
+        #[arg(long, requires = "reason", help = tr("cli-help-order-item-notes"))]
+        notes: bool,
+        /// Reason for viewing notes.
+        #[arg(long, requires = "notes", help = tr("cli-help-main-parked-reason"))]
+        reason: Option<String>,
+    },
     /// Where the engine's log is, and its last lines. The log holds no patient
     /// data: Analyte logs names, counts and IDs, never messages or values.
     #[command(about = tr("cli-help-command-command-logs"))]
@@ -136,6 +155,22 @@ pub async fn run(config: &Path, actor: Identifier, command: Command) -> Result<E
         Command::Doctor { json } => return doctor::run(config, json).await,
         Command::ConfirmSoftware { machine, version } => {
             pages::confirm_software(&Program::load(config)?, actor, machine, version).await
+        }
+        Command::OrderItem {
+            order,
+            item,
+            after,
+            notes: _,
+            reason,
+        } => {
+            crate::admin::more::awos::print_item(
+                &Program::load(config)?,
+                actor,
+                (order, item),
+                after,
+                reason.as_deref(),
+            )
+            .await
         }
         Command::Logs { tail } => logs::run(&Program::load(config)?, tail.into()).await,
         Command::Activity {
@@ -176,7 +211,7 @@ pub async fn cancelled(
 }
 
 /// Each set-up machine's model, by ID, as the pages name it.
-fn models(program: &Program) -> BTreeMap<String, String> {
+pub(super) fn models(program: &Program) -> BTreeMap<String, String> {
     let definitions = crate::admin::setup::Seams::system(&program.source_path).definitions;
     program
         .machines()
@@ -191,6 +226,35 @@ fn models(program: &Program) -> BTreeMap<String, String> {
 /// Writes one line of output.
 fn say(text: &str) -> Result<(), Error> {
     Ok(crate::operator::display::line(text)?)
+}
+
+/// Prints historical evidence without letting stored control characters act on the terminal.
+pub(super) fn evidence_line(text: &str) -> Result<(), Error> {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_control()
+            || matches!(character, '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        {
+            escaped.extend(character.escape_debug());
+        } else {
+            escaped.push(character);
+        }
+    }
+    say(&escaped)
+}
+
+pub(super) fn facts(facts: &[super::view::report::Fact]) -> Result<(), Error> {
+    use super::view::report::Value;
+
+    for fact in facts {
+        evidence_line(&format!("{}: {}", fact.term, fact.value.plain()))?;
+        if let Value::Code { shown, exact } = &fact.value
+            && shown != exact
+        {
+            evidence_line(&format!("  {exact}"))?;
+        }
+    }
+    Ok(())
 }
 
 /// Writes `value` as one JSON document.

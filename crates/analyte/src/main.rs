@@ -7,7 +7,7 @@ use analyte::{
 };
 use analyte_i18n::{message as tr_args, text as tr};
 use analyte_model::{Identifier, Reason};
-use analyte_store::Audit;
+use analyte_store::{Audit, Handle, MeasurementDecision, ParkedFilter};
 use clap::{Parser, Subcommand};
 use std::{
     io::Write as _,
@@ -17,6 +17,10 @@ use std::{
 };
 
 use analyte::runtime::{DeliveryCommandError, ParkedCommandError};
+
+#[cfg(test)]
+mod cli_tests;
+mod review_help;
 
 /// Allows backup execution plus queue and response overhead.
 const BACKUP_REQUEST_BUDGET: Duration = Duration::from_secs(30);
@@ -130,7 +134,7 @@ enum Command {
         #[command(subcommand)]
         command: Parked,
     },
-    /// Reprocesses one stored message with the current settings.
+    /// Inspects stored readings or reprocesses one stored message.
     #[command(about = tr("cli-help-main-command-receipts"))]
     Receipts {
         #[command(subcommand)]
@@ -188,56 +192,92 @@ enum Parked {
     /// Show the protected result comparison and its confirmation snapshot.
     #[command(about = tr("cli-help-main-parked-compare"))]
     Compare {
+        #[arg(help = tr("cli-help-main-parked-id"))]
         id: i64,
     },
     /// List missing-sample suggestions for one page of open items.
     #[command(about = tr("cli-help-main-parked-suggestions"))]
     Suggestions {
+        #[arg(help = tr("cli-help-main-parked-list-after"))]
         #[arg(long, default_value_t = 0)]
         after: i64,
     },
     /// Confirm a displayed measurement comparison.
-    #[command(about = tr("cli-help-main-parked-decide"))]
+    #[command(about = tr("cli-help-main-parked-decide"), after_long_help = review_help::choices())]
     Decide {
+        #[arg(help = tr("cli-help-main-parked-id"))]
         id: i64,
-        #[arg(value_enum)]
+        #[arg(value_enum, help = tr("cli-help-main-parked-decision"))]
         decision: MeasurementChoice,
-        #[arg(long)]
+        #[arg(long, help = tr("cli-help-main-parked-snapshot"))]
         snapshot: String,
-        #[arg(long)]
+        #[arg(long, help = tr("cli-help-main-parked-reason"))]
         reason: String,
     },
+    #[command(about = tr("cli-help-main-parked-explain"))]
+    Explain,
+    #[command(about = tr("cli-help-main-parked-list"))]
     List {
         /// Continue after the last ID of a previous bounded page.
         #[arg(help = tr("cli-help-main-parked-list-after"))]
         #[arg(long, default_value_t = 0)]
         after: i64,
+        #[arg(long, conflicts_with = "resolved", help = tr("cli-help-main-parked-open"))]
+        open: bool,
+        #[arg(long, help = tr("cli-help-main-parked-resolved"))]
+        resolved: bool,
     },
+    #[command(about = tr("cli-help-main-parked-show"))]
     Show {
+        #[arg(help = tr("cli-help-main-parked-id"))]
         id: i64,
+        #[arg(long, default_value_t = 0, help = tr("cli-help-main-parked-show-after"))]
+        after: u64,
     },
-    Reprocess {
+    #[command(about = tr("cli-help-main-parked-raw"))]
+    Raw {
+        #[arg(help = tr("cli-help-main-parked-id"))]
         id: i64,
-        #[arg(long)]
+        #[command(flatten)]
+        request: analyte::admin::RawRequestArgs,
+    },
+    #[command(about = tr("cli-help-main-parked-reprocess"))]
+    Reprocess {
+        #[arg(help = tr("cli-help-main-parked-id"))]
+        id: i64,
+        #[arg(long, help = tr("cli-help-main-parked-reason"))]
         reason: String,
     },
+    #[command(about = tr("cli-help-main-parked-resolve"))]
     Resolve {
+        #[arg(help = tr("cli-help-main-parked-id"))]
         id: i64,
-        #[arg(long)]
+        #[arg(long, help = tr("cli-help-main-parked-reason"))]
         reason: String,
     },
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 enum MeasurementChoice {
+    #[value(help = tr("admin-help-case-resend-text"))]
     Resend,
+    #[value(help = tr("admin-help-case-rerun-text"))]
     Rerun,
+    #[value(help = tr("admin-help-case-correction-text"))]
     Correction,
+    #[value(help = tr("cli-help-main-parked-supersede"))]
     Supersede,
 }
 
 #[derive(Subcommand)]
 enum Receipts {
+    #[command(about = tr("cli-help-receipt-reading"))]
+    Reading {
+        #[arg(value_parser = receipt_id, help = tr("cli-help-receipt-reading-id"))]
+        id: analyte_model::ReceiptId,
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(i64).range(1..), help = tr("cli-help-receipt-reading-version"))]
+        version: i64,
+    },
     Reprocess {
         #[arg(value_parser = receipt_id)]
         id: analyte_model::ReceiptId,
@@ -383,6 +423,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
         let actor = if matches!(
             pages,
             analyte::admin::command::Command::ConfirmSoftware { .. }
+                | analyte::admin::command::Command::OrderItem { .. }
         ) {
             required_actor(actor)?
         } else {
@@ -501,18 +542,12 @@ async fn execute(cli: Cli) -> Result<ExitCode, Error> {
         Command::Status { file } => analyte::operator::status::print(&Program::load(&file)?)
             .await
             .map_err(Into::into),
-        Command::Parked {
-            command: Parked::Reprocess { id, reason },
-        } => {
-            recover(
-                &config()?,
-                required_actor(cli.actor)?,
-                analyte::operator::recovery::ReprocessTarget::Parked(id),
-                reason,
-            )
+        Command::Parked { command } => parked(explicit, actor, cli.actor, command).await,
+        Command::Receipts {
+            command: Receipts::Reading { id, version },
+        } => analyte::admin::print_reading(&Program::load(&config()?)?, id, version)
             .await
-        }
-        Command::Parked { command } => operator(&config()?, actor, command).await,
+            .map_err(Into::into),
         Command::Receipts {
             command: Receipts::Reprocess { id, reason },
         } => {
@@ -546,153 +581,160 @@ fn service_dispatch_error(seconds: u64) -> Error {
     .into()
 }
 
-async fn operator(
-    config: &std::path::Path,
+async fn parked(
+    explicit: Option<PathBuf>,
     actor: Identifier,
+    given_actor: Option<Identifier>,
     command: Parked,
 ) -> Result<(), Error> {
-    let program = Program::load(config)?;
-    let mut store = analyte::open_system_store(&program).await?;
-    let result = async {
-        if let Parked::Resolve { id, reason } = &command {
-            return Ok(analyte::operator::recovery::resolve(
-                &store,
-                *id,
-                actor,
-                Reason::new(reason)?,
-            )
-            .await?);
-        }
-        if let Some(result) = measurement_command(&store, &program, &actor, &command).await {
-            return result;
-        }
-        let (action, targets, reason) = match &command {
-            Parked::List { .. } => (
-                "parked-list",
-                Vec::new(),
-                "operator inspected parked list".to_owned(),
-            ),
-            Parked::Show { id } => (
-                "parked-show",
-                vec![Identifier::new(&id.to_string())?],
-                "operator inspected parked item".to_owned(),
-            ),
-            Parked::Reprocess { .. } => {
-                return Err(std::io::Error::other(tr(
-                    "cli-reprocess-must-use-the-recovery-entry-point",
-                ))
-                .into());
-            }
-            Parked::Compare { .. }
-            | Parked::Suggestions { .. }
-            | Parked::Decide { .. }
-            | Parked::Resolve { .. } => {
-                return Err(std::io::Error::other(tr(
-                    "cli-resolve-must-use-the-recovery-entry-point",
-                ))
-                .into());
-            }
-        };
-        let audit = Audit {
-            actor,
-            action: Identifier::new(action)?,
-            targets,
-            time: jiff::Timestamp::now().as_second(),
-            reason: Reason::new(&reason)?,
-        };
-        let rows = store
-            .request::<_, ParkedCommandError>(analyte::deadline()?, move |store| match command {
-                Parked::Reprocess { .. } => {
-                    Err(ParkedCommandError::ReprocessRequiresInterpretation)
-                }
-                Parked::Compare { .. }
-                | Parked::Suggestions { .. }
-                | Parked::Decide { .. }
-                | Parked::Resolve { .. } => Err(ParkedCommandError::ResolveUsesRecovery),
-                Parked::List { after } => {
-                    store.audit(&audit)?;
-                    Ok(store.parked(after)?)
-                }
-                Parked::Show { id } => {
-                    store.audit(&audit)?;
-                    let after = id
-                        .checked_sub(1)
-                        .ok_or(ParkedCommandError::OperatorCursorOverflow)?;
-                    let rows = store.parked(after)?;
-                    let row = rows.into_iter().find(|r| r.id == id).ok_or(
-                        ParkedCommandError::Evidence(analyte_store::OperatorError::Conflict),
-                    )?;
-                    Ok(vec![row])
-                }
-            })
-            .await?;
-        for row in rows {
-            analyte::operator::display::line(&tr_args(
-                "cli-resolution",
-                [
-                    ("id", (row.id).to_string().into()),
-                    ("evidence", (row.evidence).to_string().into()),
-                    (
-                        "as-deref",
-                        (analyte::operator::display::optional_text(row.resolution.as_deref()))
-                            .to_string()
-                            .into(),
-                    ),
-                ],
-            ))?;
-        }
-        Ok::<_, Error>(())
-    }
-    .await;
-    store.shutdown(analyte::deadline()?).await?;
-    result
-}
+    use analyte::operator::recovery::{self, measurement};
 
-async fn measurement_command(
-    store: &analyte_store::Handle,
-    program: &Program,
-    actor: &Identifier,
-    command: &Parked,
-) -> Option<Result<(), Error>> {
-    use analyte::operator::recovery::measurement;
-    use analyte_store::MeasurementDecision;
+    let load = || Program::load(&program_file(explicit.clone())?).map_err(Error::from);
     match command {
-        Parked::Compare { id } => Some(
-            async { print_measurement(*id, measurement::review(store, *id, actor.clone()).await?) }
-                .await,
-        ),
-        Parked::Suggestions { after } => Some(measurement_suggestions(store, *after, actor).await),
+        Parked::Explain => Ok(analyte::operator::display::line(&review_help::choices())?),
+        Parked::Show { id, after } => {
+            Ok(analyte::admin::print_parked(&load()?, actor, id, after).await?)
+        }
+        Parked::Raw { id, request } => {
+            Ok(
+                analyte::admin::print_raw(&load()?, id, required_actor(given_actor)?, request)
+                    .await?,
+            )
+        }
+        Parked::Reprocess { id, reason } => {
+            recover(
+                &program_file(explicit)?,
+                required_actor(given_actor)?,
+                recovery::ReprocessTarget::Parked(id),
+                reason,
+            )
+            .await
+        }
+        Parked::Resolve { id, reason } => {
+            with_review_store(&load()?, async move |store| {
+                Ok(recovery::resolve(store, id, actor, Reason::new(&reason)?).await?)
+            })
+            .await
+        }
+        Parked::List {
+            after,
+            open,
+            resolved,
+        } => {
+            let filter = if open {
+                Some(ParkedFilter::Open)
+            } else if resolved {
+                Some(ParkedFilter::Resolved)
+            } else {
+                None
+            };
+            with_review_store(&load()?, async move |store| {
+                parked_list(store, actor, after, filter).await
+            })
+            .await
+        }
+        Parked::Compare { id } => {
+            with_review_store(&load()?, async move |store| {
+                print_measurement(id, measurement::review(store, id, actor).await?)
+            })
+            .await
+        }
+        Parked::Suggestions { after } => {
+            with_review_store(&load()?, async move |store| {
+                measurement_suggestions(store, after, &actor).await
+            })
+            .await
+        }
         Parked::Decide {
             id,
             decision,
             snapshot,
             reason,
         } => {
+            let program = load()?;
             let decision = match decision {
                 MeasurementChoice::Resend => MeasurementDecision::Resend,
                 MeasurementChoice::Rerun => MeasurementDecision::Rerun,
                 MeasurementChoice::Correction => MeasurementDecision::Correction,
                 MeasurementChoice::Supersede => MeasurementDecision::Supersede,
             };
-            Some(
+            with_review_store(&program, async |store| {
                 measurement::decide(
                     store,
-                    Some(program),
-                    *id,
-                    snapshot.clone(),
+                    Some(&program),
+                    id,
+                    snapshot,
                     decision,
-                    actor.clone(),
-                    reason,
+                    actor,
+                    &reason,
                 )
                 .await
-                .map_err(Error::from),
-            )
+                .map_err(Error::from)
+            })
+            .await
         }
-        Parked::List { .. }
-        | Parked::Show { .. }
-        | Parked::Reprocess { .. }
-        | Parked::Resolve { .. } => None,
     }
+}
+
+/// Owns the worker for the duration of one bounded Needs review operation.
+async fn with_review_store(
+    program: &Program,
+    work: impl AsyncFnOnce(&Handle) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let mut store = analyte::open_system_store(program).await?;
+    let result = work(&store).await;
+    store.shutdown(analyte::deadline()?).await?;
+    result
+}
+
+async fn parked_list(
+    store: &Handle,
+    actor: Identifier,
+    after: i64,
+    filter: Option<ParkedFilter>,
+) -> Result<(), Error> {
+    use analyte::operator::display::{line, optional_text};
+
+    let audit = Audit {
+        actor,
+        action: Identifier::new("parked-list")?,
+        targets: Vec::new(),
+        time: jiff::Timestamp::now().as_second(),
+        reason: Reason::new("operator inspected parked list")?,
+    };
+    let (rows, next) = store
+        .request::<_, ParkedCommandError>(analyte::deadline()?, move |store| {
+            store.audit(&audit)?;
+            let list = |after| match filter {
+                Some(filter) => store.parked_filtered(after, filter),
+                None => store.parked(after),
+            };
+            let rows = list(after)?;
+            let next = match rows.last() {
+                Some(row) if !list(row.id)?.is_empty() => Some(row.id),
+                Some(_) | None => None,
+            };
+            Ok((rows, next))
+        })
+        .await?;
+    for row in rows {
+        line(&tr_args(
+            "cli-resolution",
+            [
+                ("id", row.id.to_string().into()),
+                ("evidence", row.evidence.into()),
+                ("as-deref", optional_text(row.resolution.as_deref()).into()),
+            ],
+        ))?;
+    }
+    if let Some(next) = next {
+        let options = format!("--after {next}");
+        line(&tr_args(
+            "cli-continue-with-options",
+            [("options", options.into())],
+        ))?;
+    }
+    Ok(())
 }
 
 fn print_measurement(
@@ -719,13 +761,13 @@ fn print_measurement(
 }
 
 async fn measurement_suggestions(
-    store: &analyte_store::Handle,
+    store: &Handle,
     after: i64,
     actor: &Identifier,
 ) -> Result<(), Error> {
     let rows = store
         .request::<_, ParkedCommandError>(analyte::deadline()?, move |s| {
-            Ok(s.parked_filtered(after, analyte_store::ParkedFilter::Open)?)
+            Ok(s.parked_filtered(after, ParkedFilter::Open)?)
         })
         .await?;
     for item in &rows {

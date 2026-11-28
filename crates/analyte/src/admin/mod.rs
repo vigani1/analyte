@@ -20,6 +20,8 @@ pub use setup::{LabApps, Machines, Outcome, run_lab_apps, run_machines};
 
 mod error;
 pub use error::{CommandError, Error};
+pub use machines::departures::print_reading;
+pub use parked::{RawRequestArgs, print_item as print_parked, print_raw};
 
 /// A temporary data directory with the owner-only mode the host requires on Unix
 /// (the default temporary directory may allow group or other access).

@@ -8,6 +8,10 @@ app, and answers machine queries from orders supplied by that app. It is not
 a LIS. It does not verify results, match patients, decide QC outcomes, apply
 reflex rules or interpret clinical values. The lab app owns those decisions.
 
+The engine runs independently of the desktop app. Labs can install the engine
+alone and use the [command line](commands.md) for setup, daily operations and
+Needs review.
+
 This guide is for lab IT and the named lab operator. Follow these pages in
 order. Examples are synthetic. Do not use their values as machine settings.
 

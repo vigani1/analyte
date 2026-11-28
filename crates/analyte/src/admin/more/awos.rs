@@ -238,7 +238,7 @@ pub(in crate::admin) async fn detail(
         &state,
         session.as_ref(),
         Tab::MachineOrders,
-        read_detail(&state, order, item, cursor),
+        read_detail(&state.store, order, item, cursor.after),
         |read, session, now| {
             detail_page(&state, session, read, Reveal::Hidden { after }, now).render()
         },
@@ -298,50 +298,7 @@ pub(in crate::admin) async fn notes(
             .page(&state, Some(&session), section);
     }
     let after = form.after;
-    let read = async {
-        let audit = Audit {
-            actor,
-            action: Identifier::new(RAW_VIEW)?,
-            targets: vec![
-                Identifier::new(&tr_args(
-                    "admin-awos",
-                    [
-                        ("order", (order).to_string().into()),
-                        ("item", (item).to_string().into()),
-                    ],
-                ))?,
-                Identifier::new(NOTES)?,
-                Identifier::new(&tr_args(
-                    "admin-notes-after",
-                    [("after", (after).to_string().into())],
-                ))?,
-            ],
-            time: Timestamp::now().as_second(),
-            reason: Reason::new(if form.reason.is_empty() {
-                "operator requested the machine's notes"
-            } else {
-                &form.reason
-            })?,
-        };
-        let after = i64::try_from(after)?;
-        let read = state
-            .store
-            .request::<_, CommandError>(deadline()?, move |s| {
-                let read = read_in(s, order, item, after)?;
-                let id = read.order.id;
-                if read
-                    .messages
-                    .iter()
-                    .any(|message| !notes_of(message, id, item).is_empty())
-                {
-                    s.audit(&audit)?;
-                }
-                Ok(read)
-            })
-            .await?;
-        settle(read, item)
-    }
-    .await;
+    let read = read_notes(&state.store, order, item, after, actor, &form.reason).await;
     match read {
         Ok(read) => respond(
             &state,
@@ -358,6 +315,128 @@ pub(in crate::admin) async fn notes(
             .render(),
         ),
         Err(error) => Problem::from(error).page(&state, Some(&session), section),
+    }
+}
+
+async fn read_notes(
+    store: &analyte_store::Handle,
+    order: i64,
+    item: u16,
+    after: u64,
+    actor: Identifier,
+    reason: &str,
+) -> Result<DetailRead, Error> {
+    let audit = Audit {
+        actor,
+        action: Identifier::new(RAW_VIEW)?,
+        targets: vec![
+            Identifier::new(&format!("awos:{order}:{item}"))?,
+            Identifier::new(NOTES)?,
+            Identifier::new(&format!("notes-after:{after}"))?,
+        ],
+        time: Timestamp::now().as_second(),
+        reason: Reason::new(if reason.is_empty() {
+            "operator requested the machine's notes"
+        } else {
+            reason
+        })?,
+    };
+    let after = i64::try_from(after)?;
+    let read = store
+        .request::<_, CommandError>(deadline()?, move |s| {
+            let read = read_in(s, order, item, after)?;
+            let id = read.order.id;
+            if read
+                .messages
+                .iter()
+                .any(|message| !notes_of(message, id, item).is_empty())
+            {
+                s.audit(&audit)?;
+            }
+            Ok(read)
+        })
+        .await?;
+    settle(read, item)
+}
+
+/// Prints the order item as the page reads it. The notes, when requested, go
+/// through the page's audited read before they can reach the terminal.
+pub(in crate::admin) async fn print_item(
+    program: &crate::installation::config::Program,
+    actor: Identifier,
+    (order, item): (i64, u16),
+    after: u64,
+    notes_reason: Option<&str>,
+) -> Result<(), Error> {
+    use crate::admin::command::{evidence_line as say, facts};
+    let mut store = crate::open_system_store(program).await?;
+    let read = read_for_terminal(&store, actor, (order, item), after, notes_reason).await;
+    store.shutdown(deadline()?).await?;
+    let read = read?;
+    let now = Timestamp::now();
+    let models = crate::admin::command::models(program);
+    let model = models
+        .get(read.order.key.machine.as_str())
+        .map(String::as_str);
+    say(&identity(&read.order, &read.item))?;
+    facts(&order_facts(model, &read.order, read.cached.as_ref(), now))?;
+    facts(&item_facts(&read.item, now))?;
+    let (copy, copy_note) = lab_app_copy(&read.order, read.cached.as_ref(), now);
+    facts(&copy)?;
+    if let Some(note) = copy_note {
+        say(&note)?;
+    }
+    let reveal = match notes_reason {
+        Some(_) => {
+            say(tr("setup-bytes-received-may-contain-patient-data"))?;
+            Reveal::Shown
+        }
+        None => Reveal::Hidden { after },
+    };
+    for message in &read.messages {
+        let page = message_of(message, order, item, reveal, now);
+        say(&page.title)?;
+        facts(&page.facts)?;
+        match page.notes {
+            Notes::None => {}
+            Notes::Hidden(hint) => say(&hint)?,
+            Notes::Shown(notes) => {
+                for note in notes {
+                    say(&note)?;
+                }
+            }
+        }
+    }
+    if let Some(last) = read.messages.last().filter(|_| read.more) {
+        let options = format!("--after {}", last.cursor);
+        say(&tr_args(
+            "cli-continue-with-options",
+            [("options", options.into())],
+        ))?;
+    }
+    Ok(())
+}
+
+async fn read_for_terminal(
+    store: &analyte_store::Handle,
+    actor: Identifier,
+    (order, item): (i64, u16),
+    after: u64,
+    notes_reason: Option<&str>,
+) -> Result<DetailRead, Error> {
+    let audit = Audit {
+        actor: actor.clone(),
+        action: Identifier::new("orders-item")?,
+        targets: vec![Identifier::new(&format!("awos:{order}:{item}"))?],
+        time: Timestamp::now().as_second(),
+        reason: Reason::new("operator inspected the order item")?,
+    };
+    store
+        .request::<_, CommandError>(deadline()?, move |s| Ok(s.audit(&audit)?))
+        .await?;
+    match notes_reason {
+        Some(reason) => read_notes(store, order, item, after, actor, reason).await,
+        None => read_detail(store, order, item, after).await,
     }
 }
 
@@ -380,14 +459,13 @@ struct Stored {
 }
 
 async fn read_detail(
-    state: &Context,
+    store: &analyte_store::Handle,
     order: i64,
     item: u16,
-    cursor: Cursor,
+    after: u64,
 ) -> Result<DetailRead, Error> {
-    let after = i64::try_from(cursor.after)?;
-    let read = state
-        .store
+    let after = i64::try_from(after)?;
+    let read = store
         .read::<_, CommandError>(deadline()?, move |s| read_in(s, order, item, after))
         .await?;
     settle(read, item)
@@ -512,7 +590,12 @@ fn detail_page(
             }),
             lede: Some(Line::text(item_lede())),
         },
-        order: order_facts(state, &order, cached.as_ref(), now),
+        order: order_facts(
+            state.machine_model(order.key.machine.as_str()),
+            &order,
+            cached.as_ref(),
+            now,
+        ),
         item: item_facts(&item, now),
         others: order
             .items
@@ -573,7 +656,7 @@ fn original(
 /// The order as a whole: its machine, lab app, state, the version sent, its
 /// sample from the lab app's copy, how many tests it sent and its last change.
 fn order_facts(
-    state: &Context,
+    model: Option<&str>,
     order: &MachineOrder,
     cached: Option<&CachedOrder>,
     now: Timestamp,
@@ -585,7 +668,7 @@ fn order_facts(
             term: format::machine(),
             value: Value::Page {
                 href: format::machine_href(machine),
-                label: match state.machine_model(machine) {
+                label: match model {
                     Some(model) => format!("{machine} ({model})"),
                     None => machine.to_owned(),
                 },

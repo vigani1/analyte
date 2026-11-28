@@ -195,15 +195,6 @@ pub enum ParkedCommandError {
     /// The store worker could not establish completion.
     #[error(transparent)]
     Worker(#[from] analyte_store::WorkerError),
-    /// Reprocessing was sent to the wrong command route.
-    #[error("reprocessing requires the interpretation route")]
-    ReprocessRequiresInterpretation,
-    /// Resolving was sent to the wrong command route.
-    #[error("resolving requires the recovery route")]
-    ResolveUsesRecovery,
-    /// The next operator cursor cannot be represented.
-    #[error("operator sequence cursor overflow")]
-    OperatorCursorOverflow,
 }
 
 /// Boundaries combined by the audited delivery listing command.

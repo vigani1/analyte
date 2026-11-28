@@ -31,10 +31,6 @@ cli-actor-is-required-for-recovery-commands = --actor ist für Wiederherstellung
 
 cli-dispatched-in-main = wird in main verarbeitet
 
-cli-reprocess-must-use-the-recovery-entry-point = reprocess muss den Wiederherstellungs-Einstiegspunkt verwenden
-
-cli-resolve-must-use-the-recovery-entry-point = resolve muss den Wiederherstellungs-Einstiegspunkt verwenden
-
 cli-no-machines-add-one-on-the-setup-page = keine Geräte: Fügen Sie auf der Einrichtungsseite eines hinzu
 
 cli-delivery-queued-with-its-original-id-and-bytes = Übermittlung mit ihrer ursprünglichen ID und ihren ursprünglichen Bytes eingereiht.
@@ -133,7 +129,9 @@ cli-help-main-command-status = Technische Zustandszeilen für den Support: Warnu
 
 cli-help-main-command-parked = Prüfung erforderlich: Einträge, die Analyte aufbewahrt, aber nicht verarbeiten konnte. `review` und `parked` sind derselbe Befehl
 
-cli-help-main-command-receipts = Verarbeitet eine gespeicherte Nachricht mit den aktuellen Einstellungen neu
+cli-help-main-command-receipts = Zeigt gespeicherte Lesungen oder verarbeitet eine gespeicherte Nachricht erneut
+
+cli-help-receipt-reading-id = ID der gespeicherten Nachricht
 
 cli-help-main-command-deliveries = Übermittlungen an Labor-Apps: auflisten, erneut senden
 
@@ -152,6 +150,56 @@ cli-help-main-parked-suggestions = Listet Vorschläge für fehlende Proben für 
 cli-help-main-parked-decide = Bestätigt einen angezeigten Messwertvergleich
 
 cli-help-main-parked-list-after = Weiter nach der letzten ID einer vorherigen begrenzten Seite
+
+cli-help-main-parked-explain = Erklärt die Auswahlmöglichkeiten unter „Prüfung erforderlich“
+
+cli-help-main-parked-list = Listet Einträge unter „Prüfung erforderlich“ auf
+
+cli-help-main-parked-show = Zeigt einen Eintrag und die Verweise auf seine gespeicherten Nachweise
+
+cli-help-main-parked-reprocess = Verarbeitet die ursprüngliche Nachricht erneut mit den aktuellen Einstellungen
+
+cli-help-main-parked-resolve = Markiert einen Eintrag als geklärt und behält ihn im Verlauf
+
+cli-help-main-parked-id = Eintrags-ID aus der Liste „Prüfung erforderlich“
+
+cli-help-main-parked-decision = Auswahl, die für den angezeigten Vergleich aufgezeichnet wird
+
+cli-help-main-parked-snapshot = Bestätigungsstand aus der Ausgabe des Vergleichs
+
+cli-help-main-parked-reason = Grund, der mit Ihrer Auswahl im Auditprotokoll festgehalten wird
+
+cli-help-main-parked-supersede = Klärt ein zurückgehaltenes Ergebnis, das zu einer späteren Nachricht desselben Geräts mit Proben-ID passt.
+
+cli-help-main-parked-open = Zeigt nur Einträge, deren Prüfung noch aussteht
+
+cli-help-main-parked-resolved = Zeigt nur geklärte Einträge
+
+cli-help-main-parked-show-after = Nach den bereits gezeigten verknüpften Datensätzen fortfahren
+
+cli-help-main-parked-raw = Zeigt die ursprünglichen Bytes eines verknüpften Datensatzes. Die Ausgabe kann Patientendaten enthalten. Der Abruf wird protokolliert
+
+cli-help-main-parked-raw-target = ID des verknüpften Datensatzes aus dem Eintrag
+
+cli-help-main-parked-raw-source = Gespeicherte Nachricht oder empfangene Rahmen lesen
+
+cli-help-main-parked-raw-after = An der ausgegebenen Position für die nächste Seite fortfahren
+
+cli-help-main-parked-raw-offset = Am ausgegebenen Byteversatz für die nächste Seite fortfahren
+
+cli-no-more-raw-evidence = An dieser Position sind keine ursprünglichen Bytes vorhanden.
+
+cli-continue-with-options = Zum Fortfahren den Befehl mit { $options } wiederholen.
+
+cli-help-order-item = Zeigt den Verlauf eines Eintrags eines Geräteauftrags. Der Abruf wird protokolliert und kann eine Proben-ID enthalten
+
+cli-help-order-item-index = Index des Eintrags in diesem Geräteauftrag
+
+cli-help-order-item-notes = Zeigt die Notizen des Geräts. Die Ausgabe wird protokolliert und kann Patientendaten enthalten
+
+cli-help-receipt-reading = Zeigt, wie eine gespeicherte Nachricht gelesen wurde, einschließlich Abweichungen vom Standard
+
+cli-help-receipt-reading-version = Nummer der Lesung, beginnend bei 1
 
 cli-about = Zuverlässiger Empfangsdienst für Analysegeräte
 

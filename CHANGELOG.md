@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The command line now explains each Needs review choice in all five
+  languages and has help for every `parked` command. It can also show review
+  history, audited original messages and analyzer notes, and stored readings.
+  A repository check tracks the command-line coverage of admin routes.
+
 - Needs review offers **This is a correction** for a held result whose value
   changed under the same identity without a correction marker (ADR 0035,
   amended 2026-11-27). After a confirmation that shows the earlier and new

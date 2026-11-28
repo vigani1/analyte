@@ -22,10 +22,6 @@ cli-actor-is-required-for-recovery-commands = --actor kërkohet për komandat e 
 
 cli-dispatched-in-main = nisur nga main
 
-cli-reprocess-must-use-the-recovery-entry-point = ripërpunimi duhet të përdorë pikën hyrëse të rikuperimit
-
-cli-resolve-must-use-the-recovery-entry-point = Zgjidhja duhet të përdorë pikën hyrëse të rikuperimit
-
 cli-no-machines-add-one-on-the-setup-page = pa pajisja: shtoni një në faqen e konfigurimit
 
 cli-delivery-queued-with-its-original-id-and-bytes = Dorëzimi është në radhë me ID origjinal dhe bajt.
@@ -124,7 +120,9 @@ cli-help-main-command-status = Linjat teknike shëndetësore për mbështetje: s
 
 cli-help-main-command-parked = Kërkon shqyrtim: çështjet që Analyte i ruajti, por nuk i përpunoi dot. `review` dhe `parked` janë e njëjta komandë
 
-cli-help-main-command-receipts = Ripërpunon një mesazh të ruajtur me cilësimet aktuale
+cli-help-main-command-receipts = Shfaq leximet e ruajtura ose ripërpuno një mesazh të ruajtur
+
+cli-help-receipt-reading-id = ID-ja e mesazhit të ruajtur
 
 cli-help-main-command-deliveries = Dërgesat për aplikacionet e laboratorit: shfaq listën ose ridërgo
 
@@ -143,6 +141,56 @@ cli-help-main-parked-suggestions = Listoni sugjerimet e mostrës që mungojnë p
 cli-help-main-parked-decide = Konfirmoni krahasimin e shfaqur të matjeve
 
 cli-help-main-parked-list-after = Vazhdo pas ID të fundit të një faqeje të mëparshme të kufizuar
+
+cli-help-main-parked-explain = Shfaq kuptimin e çdo zgjedhjeje te Kërkon shqyrtim
+
+cli-help-main-parked-list = Rendit çështjet që kërkojnë shqyrtim
+
+cli-help-main-parked-show = Shfaq një çështje që kërkon shqyrtim dhe referencat e provave të ruajtura
+
+cli-help-main-parked-reprocess = Ripërpuno mesazhin origjinal me cilësimet aktuale
+
+cli-help-main-parked-resolve = Shënoje çështjen si të zgjidhur dhe mbaje në historik
+
+cli-help-main-parked-id = ID-ja e çështjes nga lista Kërkon shqyrtim
+
+cli-help-main-parked-decision = Zgjedhja që do të regjistrohet për krahasimin e shfaqur
+
+cli-help-main-parked-snapshot = Fotografia e konfirmimit që shfaq krahasimi
+
+cli-help-main-parked-reason = Arsyeja që regjistrohet bashkë me zgjedhjen në gjurmën e auditimit
+
+cli-help-main-parked-supersede = Zgjidh një rezultat të mbajtur që përputhet me një mesazh të mëvonshëm nga e njëjta pajisje me ID të mostrës.
+
+cli-help-main-parked-open = Shfaq vetëm çështjet që ende kërkojnë shqyrtim
+
+cli-help-main-parked-resolved = Shfaq vetëm çështjet e zgjidhura
+
+cli-help-main-parked-show-after = Vazhdo pas regjistrimeve të lidhura tashmë të shfaqura
+
+cli-help-main-parked-raw = Shfaq bajtet origjinale të një regjistrimi të lidhur. Dalja mund të përmbajë të dhëna pacientësh dhe shikimi auditohet
+
+cli-help-main-parked-raw-target = ID-ja e regjistrimit të lidhur që shfaqet te çështja
+
+cli-help-main-parked-raw-source = Lexo mesazhin e ruajtur ose kornizat ashtu siç u morën
+
+cli-help-main-parked-raw-after = Vazhdo nga pozicioni i shfaqur për faqen tjetër
+
+cli-help-main-parked-raw-offset = Vazhdo nga zhvendosja në bajte e shfaqur për faqen tjetër
+
+cli-no-more-raw-evidence = Nuk ka bajte origjinale në këtë pozicion.
+
+cli-continue-with-options = Për të vazhduar, përsërit komandën me { $options }.
+
+cli-help-order-item = Shfaq historikun e një artikulli të porosisë së pajisjes. Shikimi auditohet dhe mund të përfshijë ID-në e mostrës
+
+cli-help-order-item-index = Indeksi i artikullit në këtë porosi të pajisjes
+
+cli-help-order-item-notes = Shfaq shënimet e pajisjes. Dalja auditohet dhe mund të përmbajë të dhëna pacientësh
+
+cli-help-receipt-reading = Shfaq si u lexua një mesazh i ruajtur, përfshirë devijimet nga standardi
+
+cli-help-receipt-reading-version = Numri i leximit, duke filluar nga 1
 
 cli-about = Shërbim për marrjen e të dhënave nga analizatorët
 

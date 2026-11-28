@@ -14,7 +14,7 @@ use crate::admin::view::{Tab, Tone, format, frame::Frame};
 use crate::deadline;
 use analyte_i18n::{message as tr_args, text as tr};
 use analyte_model::{DepartureEvidence, DepartureMeaning, ReceiptId, ReceiptMetadata};
-use analyte_store::{Interpretation, OperatorError, Reading};
+use analyte_store::{Handle, Interpretation, OperatorError, Reading};
 use axum::{
     Extension,
     extract::{Path, Query, State},
@@ -57,7 +57,7 @@ pub(in crate::admin) async fn receipt(
         return Problem::ReadingNumber.page(&state, session, Section::Machines(None));
     }
     let now = Timestamp::now();
-    match read_within(read(&state, id, version)).await {
+    match read_within(read(&state.store, id, version)).await {
         Ok(Some(read)) => {
             let machine = read
                 .metadata
@@ -78,12 +78,11 @@ pub(in crate::admin) async fn receipt(
 }
 
 async fn read(
-    state: &Context,
+    store: &Handle,
     id: ReceiptId,
     version: i64,
 ) -> Result<Option<Read>, crate::admin::Error> {
-    Ok(state
-        .store
+    Ok(store
         .read::<_, CommandError>(deadline()?, move |store| {
             let Some(interpretation) = store.interpretation(id, version)? else {
                 return Ok(None);
@@ -151,27 +150,7 @@ fn page(
             }),
         },
         notices,
-        facts: vec![
-            Fact {
-                term: tr("admin-reading-3"),
-                value: Value::Text(version.to_string()),
-            },
-            Fact {
-                term: tr("admin-read-by-2"),
-                value: Value::Text(format::driver(&interpretation.driver)),
-            },
-            Fact {
-                term: tr("admin-settings-label"),
-                value: Value::Text(interpretation.config_version.as_str().to_owned()),
-            },
-            Fact {
-                term: tr("admin-settings-version-2"),
-                value: Value::Code {
-                    shown: format::digest_short(&digest),
-                    exact: format::digest_hex(&digest),
-                },
-            },
-        ],
+        facts: reading_facts(&interpretation, version, &digest),
         enabled: interpretation.departures.as_ref().map(enabled),
         applied: interpretation.departures.as_ref().map(applied),
         statuses,
@@ -195,6 +174,132 @@ fn page(
         .chain(stored)
         .collect(),
     }
+}
+
+fn reading_facts(interpretation: &Interpretation, version: i64, digest: &[u8; 32]) -> Vec<Fact> {
+    vec![
+        Fact {
+            term: tr("admin-reading-3"),
+            value: Value::Text(version.to_string()),
+        },
+        Fact {
+            term: tr("admin-read-by-2"),
+            value: Value::Text(format::driver(&interpretation.driver)),
+        },
+        Fact {
+            term: tr("admin-settings-label"),
+            value: Value::Text(interpretation.config_version.as_str().to_owned()),
+        },
+        Fact {
+            term: tr("admin-settings-version-2"),
+            value: Value::Code {
+                shown: format::digest_short(digest),
+                exact: format::digest_hex(digest),
+            },
+        },
+    ]
+}
+
+/// Prints one stored reading and the same protocol evidence shown on its page.
+///
+/// # Errors
+/// Reports missing readings, store failures and output errors.
+pub async fn print_reading(
+    program: &crate::installation::config::Program,
+    id: ReceiptId,
+    version: i64,
+) -> Result<(), crate::admin::Error> {
+    use crate::admin::command::{evidence_line as say, facts};
+
+    let mut store = crate::open_system_store(program).await?;
+    let reading = read(&store, id, version).await;
+    store.shutdown(deadline()?).await?;
+    let Some(Read {
+        interpretation,
+        metadata,
+        next,
+    }) = reading?
+    else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            tr("admin-interpretation-not-found"),
+        )
+        .into());
+    };
+    if let Some(metadata) = metadata {
+        say(&format::arrived(
+            metadata.machine.as_str(),
+            metadata.received_at,
+            Timestamp::now(),
+        )
+        .plain())?;
+    }
+    let digest = analyte_contract::content_digest(&interpretation.config);
+    facts(&reading_facts(&interpretation, version, &digest))?;
+    let outcome = outcome(&interpretation);
+    for notice in outcome.notices {
+        say(&notice.title)?;
+        say(&notice.text)?;
+    }
+    print_departures(interpretation.departures.as_ref())?;
+    if let Some(statuses) = outcome.statuses {
+        say(tr("admin-result-statuses"))?;
+        if statuses.is_empty() {
+            say(tr("admin-this-reading-produced-no-results"))?;
+        }
+        for (sent, shown) in statuses {
+            let sent = if sent.is_empty() {
+                tr("admin-none-sent")
+            } else {
+                &sent
+            };
+            say(&format!("{sent} → {shown}"))?;
+        }
+    }
+    for (offset, label) in [
+        (-1, tr("admin-earlier-reading")),
+        (1, tr("admin-next-reading")),
+    ] {
+        if let Some(other) = version
+            .checked_add(offset)
+            .filter(|&other| other > 0 && (offset < 0 || next))
+        {
+            say(&format!("{label}: --version {other}"))?;
+        }
+    }
+    Ok(())
+}
+
+fn print_departures(evidence: Option<&DepartureEvidence>) -> Result<(), crate::admin::Error> {
+    use crate::admin::command::{evidence_line as say, facts};
+
+    say(tr("admin-differences-switched-on-for-this-machine"))?;
+    if let Some(evidence) = evidence {
+        let declarations = enabled(evidence);
+        if declarations.is_empty() {
+            say(tr("admin-none-were-switched-on"))?;
+        }
+        for declaration in declarations {
+            say(&declaration)?;
+        }
+        say(tr("admin-differences-used-for-this-message"))?;
+        for departure in applied(evidence) {
+            say(&departure.rule)?;
+            if let Some(note) = departure.note {
+                say(&note.title)?;
+                say(&note.text)?;
+            }
+            facts(&departure.facts)?;
+            for detail in departure.declaration {
+                say(&detail)?;
+            }
+        }
+    } else {
+        say(tr(
+            "admin-not-recorded-by-the-version-that-read-this-message",
+        ))?;
+    }
+    Ok(())
 }
 
 /// What a reading says beside its facts.
