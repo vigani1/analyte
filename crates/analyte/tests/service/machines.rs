@@ -341,12 +341,12 @@ async fn shipped_software_choices_show_warning_only_when_unchecked() -> Result<(
     Ok(())
 }
 
-// ADR 0036: each declared wire band is backed by firmware evidence, and the
-// active comparison uses exactly the tokens belonging to the selected band.
+// ADR 0036: a shipped wire selector respects unchecked choices and compares
+// only the evidenced tokens of an active checked band.
 #[test]
-fn shipped_wire_version_bands_use_evidenced_tokens() -> Result<(), Error> {
+fn shipped_wire_version_selectors_respect_software_coverage() -> Result<(), Error> {
     use analyte_config::software_version::Check;
-    let mut compared = 0;
+    let mut exercised = 0;
     for definition in shipped_definitions()? {
         let raw: toml::Table = definition.text.parse()?;
         let Some(selector) = raw.get("software_version") else {
@@ -359,6 +359,7 @@ fn shipped_wire_version_bands_use_evidenced_tokens() -> Result<(), Error> {
             let check = machine
                 .software_version()
                 .ok_or("wire declaration ignored")?;
+            exercised += 1;
             let evidence = &machine.evidence.capabilities;
             let version = checked
                 .effective()
@@ -414,10 +415,9 @@ fn shipped_wire_version_bands_use_evidenced_tokens() -> Result<(), Error> {
                 "{}: active wire tokens",
                 definition.path.display()
             );
-            compared += 1;
         }
     }
-    assert!(compared > 0, "no shipped wire comparisons exercised");
+    assert!(exercised > 0, "no shipped wire selectors exercised");
     Ok(())
 }
 
