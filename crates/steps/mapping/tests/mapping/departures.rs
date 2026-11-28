@@ -157,7 +157,7 @@ fn only_empty_astm_processing_id_uses_the_scoped_departure() -> TestResult {
 rule = "astm_absent_h12_means_production"
 [deviations.declaration]
 level = "documented"
-scope = { model = "synthetic", firmware = "test", mode = "upload", edition = { protocol = "astm" }, direction = "machine_to_host", message = "astm_results" }
+scope = { model = "synthetic", firmware = "unknown", mode = "upload", edition = { protocol = "astm" }, direction = "machine_to_host", message = "astm_results" }
 [[deviations.declaration.evidence]]
 kind = "manual"
 reference = "biolyte-service"
@@ -165,12 +165,12 @@ title = "Biolyte 2000 Service Manual"
 revision = "4.2A"
 section = "Appendix VI 7.1.12"
 guarantee = "absent_processing_id_production"
-covers_unknown_firmware = false
+covers_unknown_firmware = true
 contradicts = false
 
 [departure_scope]
 model = "synthetic"
-firmware = "test"
+firmware = "unknown"
 mode = "upload"
 edition = { protocol = "astm" }
 direction = "machine_to_host"

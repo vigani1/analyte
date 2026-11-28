@@ -1,14 +1,73 @@
 //! Checks named departures against installed applicability and selected settings.
-use crate::ParsedMachine;
+use crate::software_version::ExpectedVersions;
 use crate::{
     ChecksumHex, DepartureDirection, DepartureEdition, DepartureGuarantee, DepartureMessage,
     DepartureReference, DepartureScope, Encoding, Error, Escapes, EvidenceLevel, MachineDeparture,
     Priority, Terminator,
 };
+use crate::{MachineDocument, ParsedMachine};
 
 use crate::DepartureRefusal as Refusal;
 
 mod evidence;
+
+const ASTM_FRAME_LIMIT: usize = 64000;
+const ASTM_RECEIVE_TIMEOUT_MS: u32 = 30000;
+const ASTM_SEND_TIMEOUT_MS: u32 = 15000;
+
+/// Applies ADR 0036 to validated declarations after mode selection.
+pub(super) fn restrict_departures(
+    machine: &mut MachineDocument,
+    checked_band: Option<&ExpectedVersions>,
+) -> bool {
+    let mut changed = false;
+    machine.deviations.retain(|departure| {
+        let firmware = &departure.declaration().scope.firmware;
+        if firmware.as_str() == "unknown"
+            || checked_band.is_some_and(|band| band.checked.contains(firmware))
+        {
+            return true;
+        }
+        changed = true;
+        match departure {
+            MachineDeparture::AstmFrameLimit(_) => machine.framing.limit = ASTM_FRAME_LIMIT,
+            MachineDeparture::AstmReceiveTimeout(_) => {
+                machine.dialog.receive_timeout_ms = ASTM_RECEIVE_TIMEOUT_MS;
+            }
+            MachineDeparture::AstmSendTimeout(_) => {
+                machine.dialog.send_timeout_ms = ASTM_SEND_TIMEOUT_MS;
+            }
+            MachineDeparture::AstmHostContentionPriority(_) => {
+                machine.dialog.contention_priority = Some(Priority::Instrument);
+            }
+            MachineDeparture::AstmLowercaseChecksumHex(_) => {
+                machine.framing.checksum_hex = Some(ChecksumHex::Strict);
+            }
+            MachineDeparture::Hl7Utf8InV231(_) => machine.syntax.allow_utf8_in_v231 = false,
+            MachineDeparture::Hl7CrLfTerminators(_) | MachineDeparture::Hl7LfTerminators(_) => {
+                machine.syntax.terminator = Some(Terminator::Cr);
+            }
+            MachineDeparture::Hl7PreserveUnsupportedEscapes(_) => {
+                machine.syntax.escapes = Some(Escapes::Reject);
+            }
+            MachineDeparture::Hl7RecordDisplayQuery(_) => {
+                if let Some(orders) = &mut machine.orders {
+                    orders.query = None;
+                    orders.hl7 = None;
+                }
+            }
+            MachineDeparture::AstmPackedRecordsInFrame(_)
+            | MachineDeparture::AstmAbsentH12MeansProduction(_)
+            | MachineDeparture::AstmRepeatEnqAfterLostAck(_)
+            | MachineDeparture::Hl7AbsentObr25MeansFinal(_)
+            | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
+            | MachineDeparture::Hl7CategorizedOruResults(_)
+            | MachineDeparture::Hl7Msh16MessageCategory(_) => {}
+        }
+        false
+    });
+    changed
+}
 
 fn refusal(path: &str, rule: &str, reason: Refusal) -> Error {
     Error::Departure {
@@ -75,14 +134,17 @@ fn selected_settings(m: &ParsedMachine<'_>) -> [(&'static str, bool); 9] {
             "hl7_preserve_unsupported_escapes",
             s.escapes == Some(Escapes::Preserve),
         ),
-        ("astm_frame_limit", astm && m.framing.limit != 64000),
+        (
+            "astm_frame_limit",
+            astm && m.framing.limit != ASTM_FRAME_LIMIT,
+        ),
         (
             "astm_receive_timeout",
-            astm && m.dialog.receive_timeout_ms != 30000,
+            astm && m.dialog.receive_timeout_ms != ASTM_RECEIVE_TIMEOUT_MS,
         ),
         (
             "astm_send_timeout",
-            astm && m.dialog.send_timeout_ms != 15000,
+            astm && m.dialog.send_timeout_ms != ASTM_SEND_TIMEOUT_MS,
         ),
         (
             "astm_host_contention_priority",
