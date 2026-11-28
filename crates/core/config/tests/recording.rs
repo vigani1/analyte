@@ -549,9 +549,8 @@ fn ready_cobas_definition_packs_only_in_its_cobas_protocol_types() -> TestResult
 
 // BioCARE Biolyte 2000 Service Manual V4.2A Appendix VI 2.1 (p. 80) and
 // ADR 0034 (amendment of 2026-11-27): record only through the ready
-// definition accepts the analyzer's one repeated ENQ, a link rule; the empty
-// H.12 reading (Appendix VI p. 82) is interpretation and stays out, and no
-// analyzer mode is asked.
+// definition accepts the analyzer's one repeated ENQ as its sole departure.
+// Setup asks for no analyzer mode.
 #[test]
 fn ready_biolyte_definition_keeps_its_repeated_enq_only() -> TestResult {
     let text = include_str!("../../../../machines/biocare/biolyte-2000/machine.toml");
@@ -562,10 +561,13 @@ fn ready_biolyte_definition_keeps_its_repeated_enq_only() -> TestResult {
         ("machines/biocare/biolyte-2000/machine.toml", text),
         ("site.toml", &cobas_site("")),
     )?;
-    assert!(
-        !validated
-            .canonical()
-            .contains("astm_absent_h12_means_production")
-    );
+    let tags: Vec<&str> = validated
+        .effective()
+        .machine()
+        .deviations
+        .iter()
+        .map(analyte_config::MachineDeparture::tag)
+        .collect();
+    assert_eq!(tags, ["astm_repeat_enq_after_lost_ack"]);
     Ok(())
 }

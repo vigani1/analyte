@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Biolyte 2000 retains preliminary uploads with an unknown processing mode
+  for review. Both Setup selections keep the software warning, and the documented
+  ENQ retry works with either selection.
+
 - Headless installations can use `settings` for the active inventory and
   `machines show` for live machine detail and software confirmations.
   Order and delivery lists share the admin filters and counts, and deliveries

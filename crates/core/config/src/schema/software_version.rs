@@ -114,7 +114,7 @@ fn validate(document: &MachineDocument, path: &str) -> Result<(), Error> {
             || expected.any(|value| !declaration.bands.contains_key(&value.value))
         {
             return Err(refuse(
-                "declare wire tokens for every checked software version value and omit the unchecked value",
+                "declare wire tokens for every checked software version value and omit unchecked values",
             ));
         }
         for versions in declaration.bands.values() {

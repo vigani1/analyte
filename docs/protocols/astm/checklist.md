@@ -161,7 +161,8 @@ All cases use synthetic uploads in the [mapping suite](../../../crates/steps/map
 | Roche HIM v2.3 Tables 3 and 16, patient and generated IDs, QC names and ambiguous lot mode | `generated_and_qc_labels_never_become_patient_ids` |
 | Biolyte Appendix VI sections 9.4.16, 9.4.26, 10.1.3–4 and p. 86, method, padding, descriptor, report and observation status | `method_specimen_and_report_status_are_independent` |
 | Biolyte Appendix VI section 10.1.4, over-width text retention | `over_width_notation_is_kept_for_review` |
-| Biolyte Appendix VI section 11.1.3, sender abort and normal termination | `sender_abort_holds_retained_measurements` |
+| Biolyte Appendix VI sections 7.1.12 and 9.4.26, unused processing mode and preliminary result retention | `unused_h12_retains_preliminary_measurements_for_review` |
+| Biolyte Appendix VI section 13.1.3, sender abort and normal termination | `sender_abort_holds_retained_measurements` |
 
 ## Documented structured ASTM order profiles
 

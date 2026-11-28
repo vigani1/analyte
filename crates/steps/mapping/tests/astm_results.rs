@@ -8,6 +8,19 @@ fn upload(
     completion: &str,
     kind: Option<&str>,
 ) -> Result<Output, Box<dyn std::error::Error>> {
+    let config = config(&upload_definition(layout, kind))?;
+    let raw = format!(
+        "H|\\^&||||||||||P|LIS2-A2|20261115120000\rP|1||000PaT\r{order}\r{body}L|1|{completion}\r"
+    );
+    let messages = analyte_astm::parse(raw.as_bytes(), analyte_astm::Limits::default())?;
+    Ok(map_astm(
+        &settings::astm_mapping(&config),
+        messages.first().ok_or("message")?,
+        input(),
+    )?)
+}
+
+fn upload_definition(layout: &str, kind: Option<&str>) -> String {
     let mut definition = ASTM_CONFIG.replace(
         "correction_status_codes = [\"C\"]",
         "correction_status_codes = []",
@@ -28,16 +41,7 @@ fn upload(
         ));
     }
     definition.push_str(&format!("\n[mappings.astm_results]\nlayout='{layout}'\nevidence={{manual='Synthetic regression citation',section='Result upload'}}\n"));
-    let config = config(&definition)?;
-    let raw = format!(
-        "H|\\^&||||||||||P|LIS2-A2|20261115120000\rP|1||000PaT\r{order}\r{body}L|1|{completion}\r"
-    );
-    let messages = analyte_astm::parse(raw.as_bytes(), analyte_astm::Limits::default())?;
-    Ok(map_astm(
-        &settings::astm_mapping(&config),
-        messages.first().ok_or("message")?,
-        input(),
-    )?)
+    definition
 }
 
 const CARET: &str = "caret_dilution_and_alarm";
@@ -378,6 +382,37 @@ fn biolyte_order() -> String {
     fields.join("|")
 }
 
+// BioCARE Biolyte Service Manual V4.2A, Appendix VI §§7.1.12 and 9.4.26.
+#[test]
+fn unused_h12_retains_preliminary_measurements_for_review() -> TestResult {
+    let definition = upload_definition(MARKER, None);
+    let order = biolyte_order();
+    let result_record = "R|1|^^^SYN^M| 1.20 |mmol/L\r";
+    let output = astm_with_order(&order, result_record, "", &definition)?;
+    let result = &output.results.first().ok_or("missing result")?.content;
+    assert_eq!(result.processing, ProcessingMode::Unknown);
+    let part = first(&output)?;
+    assert_eq!(part.status, ResultStatus::Unknown);
+    assert_eq!(
+        part.details
+            .as_ref()
+            .and_then(|details| details.report_status),
+        Some(ResultStatus::Preliminary)
+    );
+    assert!(
+        output
+            .findings
+            .iter()
+            .any(|finding| finding.problem == Problem::UnknownProcessing)
+    );
+    assert!(output.requires_parking());
+    assert!(!result.may_deliver_to_production());
+    let unsupported = astm_with_order(&order, result_record, "Z", &definition)
+        .expect_err("a present, unsupported mode still fails mapping");
+    assert!(unsupported.to_string().contains("unknown processing mode"));
+    Ok(())
+}
+
 // BioCARE Biolyte Service Manual 4.2A Appendix VI sections 9.4.16, 9.4.26, 10.1.3–4 and p. 86.
 #[test]
 fn method_specimen_and_report_status_are_independent() -> TestResult {
@@ -429,7 +464,7 @@ fn over_width_notation_is_kept_for_review() -> TestResult {
     Ok(())
 }
 
-// BioCARE Biolyte Service Manual 4.2A Appendix VI section 11.1.3.
+// BioCARE Biolyte Service Manual 4.2A Appendix VI section 13.1.3 (p. 85).
 #[test]
 fn sender_abort_holds_retained_measurements() -> TestResult {
     for (code, completion) in [

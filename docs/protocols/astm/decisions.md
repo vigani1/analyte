@@ -248,6 +248,8 @@ layouts do not qualify a measurement identity recipe (ADR 0035).
   forms as text and hold them. O.16 supplies the specimen descriptor and
   O.26 P declares preliminary report status. R.9 supplies no release or
   correction. L.3 T records a sender abort and holds every mapped result.
+  Appendix VI §7.1.12 lists H.12 as unused. Keep measurements from that
+  layout with unknown processing and a review finding when H.12 is empty.
   The wire layout supplies no QC classifier.
 
 These are documented-level rules. Synthetic tests exercise the mapping
