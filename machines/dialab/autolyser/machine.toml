@@ -11,21 +11,22 @@ deviations = []
 [transport]
 # Rev18 §23.1 and §23.4: RS-232 from the analyzer's PC, the host polls. The
 # manual does not state the installed serial values, so there is no
-# [transport.serial] suggestion: the lab chooses all five from the
-# analyzer's Utility / Setup Analyzer / Serial screen (ADR 0031).
+# [transport.serial] suggestion. Read COM, baud and handshake on Utility >
+# Setup Analyzer > Serial (Rev18 p.119); confirm data bits, parity and stop
+# bits separately (ADR 0031).
 kind = "serial"
 # Analyte's bound on one transport read or write (AGENTS rule 7).
-operation_timeout_ms = 10000
+operation_timeout_ms = 20000
 
 [framing]
-# Rev18 §§23.2-23.3: the largest response layout (controls block, 999
-# results, checksum and EOT).
+# Rev18 §§23.2-23.3: the widths give 49 + 11 × 999 = 11,038 bytes with
+# controls, checksum and EOT.
 limit = 11038
 
 [dialog]
 # Analyte's own bounds; Rev18 §§23.1-23.2 give no numbers. They match the
 # response and acknowledgment deadlines in [autolyser].
-receive_timeout_ms = 10000
+receive_timeout_ms = 20000
 send_timeout_ms = 5000
 
 [syntax]
@@ -34,6 +35,7 @@ bytes = 11038
 # One report per response; every count below is bounded by its bytes.
 records = 1
 record_bytes = 11038
+# Generic syntax bookkeeping; the three-digit report count bounds results.
 fields = 999
 # Rev18 §23.1: a work list names at most 99 tests (two digits).
 repetitions = 99
@@ -44,13 +46,16 @@ components = 1
 # manual gives no interval, so there is no suggestion.
 poll_ms = "site"
 # Analyte's deadlines (AGENTS rule 7); Rev18 §§23.1-23.2 give no numbers.
+# At the utility's 9,600 baud (§23.6), assuming 8N1, 11,038 × 10 bits
+# take about 11.5 s. Allow 20 s total for transmission and pauses, with
+# a separate 5 s silence bound. Qualify both on the installed serial link.
 acknowledgment_ms = 5000
-response_ms = 10000
+response_ms = 20000
 interbyte_ms = 5000
 storage_ms = 5000
-# Work lists stay off. Rev18 §23.1 work lists need the lab app's patient
-# namespace and a clone policy, which only the lab can give and which Setup
-# cannot ask for an Autolyser yet; see README "Implementation gaps".
+# Work lists stay off. Analyte needs the lab app's patient namespace and
+# an explicit choice for the clone flag (Rev18 §23.1). Setup cannot ask for
+# these for an Autolyser yet; see README "Gaps still open".
 download = false
 
 [codes]
@@ -60,19 +65,44 @@ download = false
 test_system = "dialab-autolyser"
 units = []
 
-# Rev18 p.119 and §23.2: "Send also the controls" changes the layout of every
-# report, so it is read from the analyzer, never detected (decisions.md 4).
+# Rev18 title page and Figure 21-1: the main screen shows the installed
+# version; §§23.1-23.2 define no version field on the wire.
 [[choices]]
-name = "controls"
-kind = "mode"
-label = "On the Autolyser PC, Utility > Setup Analyzer > Serial: is \"Send also the controls\" ticked?"
+name = "software_version"
+kind = "software_version"
+label = "Which software version is shown on the Autolyser PC main screen?"
 [[choices.values]]
-value = "off"
-label = "Not ticked: reports carry patient results only"
+value = "v21-18"
+label = "21.18"
+[[choices.values]]
+value = "v21-18m"
+label = "21.18M"
+[[choices.values]]
+value = "other"
+label = "Other version (not checked)"
+checked = false
+
+# Rev18 p.119 and §23.2: the controls setting selects the layout, and the
+# release workflow is recorded alongside the required serial confirmations.
+[[choices]]
+name = "serial_reports"
+kind = "mode"
+label = "Autolyser PC, Utility > Setup Analyzer > Serial: confirm Present, Internal protocol and <NC> sending. Is \"Send also the controls\" on, and how are reports released?"
+[[choices.values]]
+value = "patient-manual"
+label = "Confirmed: controls off, staff release reports from Utility > RS232"
 autolyser = { controls = false }
 [[choices.values]]
-value = "on"
-label = "Ticked: reports also carry controls, with level and lot"
+value = "patient-automatic"
+label = "Confirmed: controls off, automatic report release enabled"
+autolyser = { controls = false }
+[[choices.values]]
+value = "controls-manual"
+label = "Confirmed: controls on, staff release reports from Utility > RS232"
+autolyser = { controls = true }
+[[choices.values]]
+value = "controls-automatic"
+label = "Confirmed: controls on, automatic report release enabled"
 autolyser = { controls = true }
 
 # Rev18 §23.2: L asks again for the last report after a reception problem.
@@ -80,10 +110,10 @@ autolyser = { controls = true }
 [[choices]]
 name = "recovery"
 kind = "mode"
-label = "After a damaged report, should Analyte ask the Autolyser for the last report (L) at the next poll?"
+label = "If a complete report fails validation while the connection stays open, should Analyte request the last report (L)?"
 [[choices.values]]
 value = "ask-last"
-label = "Yes: ask for the last report again at the next poll"
+label = "Yes: request the last report at the next poll on this connection"
 autolyser = { recover_last_on_poll = true }
 [[choices.values]]
 value = "stop"

@@ -50,6 +50,8 @@ pub fn map(
             )?;
             continue;
         };
+        // Rev18 §22.4: the analyzer can apply external dilution. The internal
+        // report (§23.2) supplies neither the factor nor whether it was applied.
         let mut source = map_part(test, value, time)?;
         source.details = Some(details.clone());
         if is_control {

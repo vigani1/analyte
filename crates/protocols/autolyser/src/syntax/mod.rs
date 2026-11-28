@@ -226,7 +226,7 @@ pub struct Control {
     pub is_control: bool,
     /// True for K, false for U.
     pub known: bool,
-    /// Exact three decimal digits.
+    /// Exact three decimal digits: 001–003 for controls, 001 for ordinary samples.
     pub level: Field<3>,
     /// Exact twenty-byte lot field.
     pub lot: Field<20>,
@@ -282,7 +282,10 @@ impl Report {
                 _ => return Err(Error::Field("known")),
             };
             let level = Field::new(c.take(3)?)?;
-            number(level.bytes())?;
+            // Rev18 §§22.3–22.4 and §23.2: QC levels are 1–3 in a three-byte field.
+            if is_control && !matches!(level.bytes(), b"001" | b"002" | b"003") {
+                return Err(Error::Field("control level"));
+            }
             let lot = Field::new(c.take(20)?)?;
             if !is_control
                 && (!known || level.bytes() != b"001" || lot.bytes() != b"                    ")
