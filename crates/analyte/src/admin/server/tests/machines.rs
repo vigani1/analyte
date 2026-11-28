@@ -58,6 +58,7 @@ fn running(
     }
     Ok(Machine {
         software: None,
+        evidence: analyte_config::EvidenceLevel::Documented,
         rules: Vec::new(),
         digest: [0xab; 32],
         id: Identifier::new(name)?,
@@ -1369,6 +1370,7 @@ async fn record_only_machine_says_nothing_goes_to_a_lab_app() -> Result<(), Erro
     reporter.record_failed();
     let recorder = Machine {
         software: None,
+        evidence: analyte_config::EvidenceLevel::Documented,
         rules: Vec::new(),
         digest: [0xab; 32],
         id: Identifier::new("net-1")?,

@@ -74,6 +74,8 @@ impl From<Outcome> for ExitCode {
 /// Why a command stopped; printed as "Fix this: …".
 #[derive(Debug, thiserror::Error)]
 enum Failure {
+    #[error(transparent)]
+    LiveView(#[from] Box<crate::admin::Error>),
     #[error("{0}")]
     Setup(#[from] SetupError),
     #[error("{}", analyte_i18n::message("cli-setup-settings-do-not-load", [("error", (.0).to_string().into())]))]
@@ -128,7 +130,8 @@ impl Failure {
             | Self::NotConfirmed
             | Self::EngineUnreachable(_)
             | Self::EngineRefused(_)
-            | Self::EngineKeysNotStored(_) => None,
+            | Self::EngineKeysNotStored(_)
+            | Self::LiveView(_) => None,
         }
     }
 

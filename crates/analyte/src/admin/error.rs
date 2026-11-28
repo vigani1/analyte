@@ -2,6 +2,15 @@
 /// Failures at the authenticated local administration boundary.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// The running engine could not be reached or its reply was invalid.
+    #[error(transparent)]
+    Engine(#[from] super::engine::EngineError),
+    /// The outcome of a request to the running engine.
+    #[error(transparent)]
+    EnginePost(#[from] super::engine::PostError),
+    /// The running engine reported why it could not complete the request.
+    #[error("{0}")]
+    EngineReport(Box<str>),
     /// The host could not represent the storage request deadline.
     #[error(transparent)]
     Deadline(#[from] crate::DeadlineError),
@@ -23,12 +32,9 @@ pub enum Error {
     /// looked up or issued until the program restarts.
     #[error("{}", analyte_i18n::text("admin-error-admin-session-lock-poisoned"))]
     AdminSessionLockPoisoned,
-    /// The setup page asked for a restart; the server drained and stopped so the
+    /// An operator asked for a restart; the server drained and stopped so the
     /// service manager starts the program again with the saved settings.
-    #[error(
-        "{}",
-        analyte_i18n::text("setup-restart-requested-on-the-setup-page-to-apply-saved")
-    )]
+    #[error("{}", analyte_i18n::text("setup-engine-restart-requested"))]
     RestartRequested,
     /// A hold form asked for an operation other than placing or releasing a hold.
     #[error("{}", analyte_i18n::text("admin-error-choose-place-or-release"))]

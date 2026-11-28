@@ -494,7 +494,7 @@ setup-tested-with-a-simulator = Mit einem Simulator getestet
 
 setup-tested-on-the-real-machine = Am realen Gerät getestet
 
-setup-restart-requested-on-the-setup-page-to-apply-saved = Neustart auf der Einrichtungsseite angefordert, um gespeicherte Einstellungen anzuwenden
+setup-engine-restart-requested = Neustart des Dienstes wurde angefordert
 
 setup-how-it-was-checked = Wie es geprüft wurde
 

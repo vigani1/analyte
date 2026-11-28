@@ -567,3 +567,23 @@ cli-deidentify-vidas-outside-packets = bajte jashtë paketave VIDAS
 cli-program-file-not-found = nuk u gjet skedar programi; u kërkua në { $looked }. Jepni --config <file> ose vendosni { $variable }
 
 cli-program-file-unreadable = nuk mund të kontrollohet { $path }: { $error }. Skedari i instaluar i programit lexohet vetëm nga administratorët: ekzekutojeni komandën si administrator (një PowerShell me të drejta të ngritura në Windows, sudo në Linux), ose jepni --config <file>
+
+cli-help-settings = Shfaq cilësimet që përdor motori në punë.
+
+cli-help-restart = Regjistro një kërkesë për rinisje dhe nis ndalimin e rregullt të motorit.
+
+cli-help-restart-reason = Arsyeja që ruhet në regjistrin e auditimit.
+
+cli-help-machines-show = Shfaq hollësitë për këtë pajisje nga motori në punë.
+
+cli-help-orders-show = Shfaq të gjitha porositë, ato me përfundim të panjohur ose ato të anuluara.
+
+cli-help-deliveries-list = Rendit dërgesat te aplikacionet e laboratorit me ID-të e mostrave, gjendjet dhe përpjekjet e regjistruara.
+
+cli-help-deliveries-after = Vazhdo pas këtij numri në radhë.
+
+cli-help-deliveries-show = Shfaq të gjitha dërgesat ose ato që nuk janë dorëzuar.
+
+cli-help-deliveries-reason = Arsyeja e shikimit të dërgesave, e ruajtur në regjistrin e auditimit.
+
+cli-next-list-after = Për faqen tjetër, përsërit komandën me --after { $after }.

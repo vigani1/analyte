@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Headless installations can use `settings` for the active inventory and
+  `machines show` for live machine detail and software confirmations.
+  Order and delivery lists share the admin filters and counts, and deliveries
+  include the sample, queue sequence and recorded tries. `restart --reason`
+  records the operator's request before the engine's bounded shutdown.
+
 - The command line now explains each Needs review choice in all five
   languages and has help for every `parked` command. It can also show review
   history, audited original messages and analyzer notes, and stored readings.

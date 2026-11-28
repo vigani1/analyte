@@ -13,6 +13,16 @@ pub struct SoftwareWarning {
     pub first_seen: Timestamp,
 }
 
+/// The current retained unexpected report for the active definition.
+pub struct SoftwareObservation {
+    /// Exact software token and first observed receipt time.
+    pub warning: SoftwareWarning,
+    /// Receipt time of the most recent report of this version.
+    pub last_seen: Timestamp,
+    /// Whether an operator checked the settings for this report.
+    pub confirmed: bool,
+}
+
 impl Store {
     /// Records an unexpected version without reopening the same confirmed version.
     /// Older receipts cannot replace a later observation for the same definition.
@@ -65,23 +75,49 @@ impl Store {
         machine: &Identifier,
         revision: Digest,
     ) -> Result<Option<SoftwareWarning>, Error> {
+        Ok(self
+            .software_observation(machine, revision)?
+            .filter(|observation| !observation.confirmed)
+            .map(|observation| observation.warning))
+    }
+
+    /// Reads the current unexpected report for this active definition, including
+    /// an observation whose warning was already confirmed.
+    /// # Errors
+    /// Reports SQLite errors and invalid stored metadata.
+    pub fn software_observation(
+        &self,
+        machine: &Identifier,
+        revision: Digest,
+    ) -> Result<Option<SoftwareObservation>, Error> {
         let row = self
             .db
             .query_row(
-                "SELECT reported,first_seen FROM machine_software_warning
-             WHERE machine=?1 AND revision=?2 AND confirmed=0",
+                "SELECT reported,first_seen,last_seen,confirmed FROM machine_software_warning
+             WHERE machine=?1 AND revision=?2",
                 params![machine.as_str(), revision.0.as_slice()],
-                |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?)),
+                |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get(3)?,
+                    ))
+                },
             )
             .optional()?;
-        row.map(|(reported, first_seen)| {
-            Ok(SoftwareWarning {
-                reported: reported
-                    .as_deref()
-                    .map(Identifier::new)
-                    .transpose()
-                    .map_err(|_| Error::Corruption)?,
-                first_seen: first_seen.parse().map_err(|_| Error::Corruption)?,
+        row.map(|(reported, first_seen, last_seen, confirmed)| {
+            Ok(SoftwareObservation {
+                warning: SoftwareWarning {
+                    reported: reported
+                        .as_deref()
+                        .map(Identifier::new)
+                        .transpose()
+                        .map_err(|_| Error::Corruption)?,
+                    first_seen: first_seen.parse().map_err(|_| Error::Corruption)?,
+                },
+                last_seen: last_seen.parse().map_err(|_| Error::Corruption)?,
+                confirmed,
             })
         })
         .transpose()

@@ -228,17 +228,38 @@ impl Store {
         target: &Identifier,
         action: &Identifier,
     ) -> Result<(Vec<crate::Audit>, bool), Error> {
+        self.audits_for_target(target, action, false)
+    }
+
+    /// The newest audit entries with `target` as their first target, oldest first.
+    /// This distinguishes the subject of a change from its secondary targets.
+    /// # Errors
+    /// Reports database failures or corrupt audit entries.
+    pub fn audits_with_primary_target(
+        &self,
+        target: &Identifier,
+        action: &Identifier,
+    ) -> Result<(Vec<crate::Audit>, bool), Error> {
+        self.audits_for_target(target, action, true)
+    }
+
+    fn audits_for_target(
+        &self,
+        target: &Identifier,
+        action: &Identifier,
+        primary: bool,
+    ) -> Result<(Vec<crate::Audit>, bool), Error> {
         let page = self.limits.page_rows;
         let limit = i64::try_from(page.checked_add(1).ok_or(Error::InvalidOperatorInput)?)
             .map_err(|_| Error::InvalidOperatorInput)?;
         // The quoted target narrows the scan before each entry's targets are read.
         let quoted = serde_json::to_string(target.as_str())?;
         let mut stmt = self.db.prepare(
-            "SELECT evidence FROM audit WHERE instr(evidence,?1)>0 AND json_extract(evidence,'$.action')=?2 AND EXISTS(SELECT 1 FROM json_each(evidence,'$.targets') t WHERE t.value=?3) ORDER BY sequence DESC LIMIT ?4",
+            "SELECT evidence FROM audit WHERE instr(evidence,?1)>0 AND json_extract(evidence,'$.action')=?2 AND EXISTS(SELECT 1 FROM json_each(evidence,'$.targets') t WHERE t.value=?3 AND (?5=0 OR t.key=0)) ORDER BY sequence DESC LIMIT ?4",
         )?;
         let mut rows = stmt
             .query_map(
-                params![quoted, action.as_str(), target.as_str(), limit],
+                params![quoted, action.as_str(), target.as_str(), limit, primary],
                 |r| r.get::<_, String>(0),
             )?
             .map(|row| Ok(serde_json::from_str::<crate::Audit>(&row?)?))

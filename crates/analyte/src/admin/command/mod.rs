@@ -6,9 +6,10 @@
 //! from the engine itself through the `admin::engine` client. Output holds names, counts and,
 //! where the page shows them, sample IDs; never result values, keys or tokens.
 pub(in crate::admin) mod doctor;
+pub(in crate::admin) mod live;
 mod logs;
 mod overview;
-mod pages;
+pub(in crate::admin) mod pages;
 
 use crate::installation::config::Program;
 use analyte_i18n::text as tr;
@@ -24,6 +25,16 @@ const ACTIVITY_LIMIT: u16 = 200;
 /// The commands that show what the admin pages show, and IT's checks.
 #[derive(Subcommand)]
 pub enum Command {
+    /// Prints the Settings inventory from the running engine.
+    #[command(about = tr("cli-help-settings"))]
+    Settings,
+    /// Records a restart request and begins the engine's bounded shutdown.
+    #[command(about = tr("cli-help-restart"))]
+    Restart {
+        /// Operator reason retained in the audit.
+        #[arg(long, value_parser = analyte_model::Reason::new, help = tr("cli-help-restart-reason"))]
+        reason: analyte_model::Reason,
+    },
     /// The Overview in plain words: "All good", or each thing that needs you
     /// with the page and the command that fixes it. Asks the running engine.
     /// Exit code: 0 all good, 1 needs a look, 2 a problem stops data, 3 unknown.
@@ -151,6 +162,12 @@ pub enum Alerts {
 /// their output and exit code instead.
 pub async fn run(config: &Path, actor: Identifier, command: Command) -> Result<ExitCode, Error> {
     let shown = match command {
+        Command::Settings => live::read(&Program::load(config)?, "/command/settings")
+            .await?
+            .print(),
+        Command::Restart { reason } => live::restart(&Program::load(config)?, actor, reason)
+            .await?
+            .print(),
         Command::Overview { json } => return overview::run(&Program::load(config)?, json).await,
         Command::Doctor { json } => return doctor::run(config, json).await,
         Command::ConfirmSoftware { machine, version } => {
@@ -209,6 +226,8 @@ pub async fn cancelled(
 ) -> Result<(), Error> {
     pages::cancelled(program, actor, after, json).await
 }
+
+pub use super::more::{DeliveryShow, OrderShow, print_deliveries, print_orders};
 
 /// Each set-up machine's model, by ID, as the pages name it.
 pub(super) fn models(program: &Program) -> BTreeMap<String, String> {

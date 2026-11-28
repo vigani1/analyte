@@ -484,7 +484,7 @@ setup-tested-with-a-simulator = Testuar me një simulator
 
 setup-tested-on-the-real-machine = Testuar në pajisje reale
 
-setup-restart-requested-on-the-setup-page-to-apply-saved = Rinisja kërkohet në faqen e konfigurimit për të aplikuar cilësimet e ruajtura
+setup-engine-restart-requested = operatori kërkoi rinisjen e motorit
 
 setup-how-it-was-checked = Si u kontrollua
 

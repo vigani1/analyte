@@ -55,6 +55,8 @@ pub(super) struct Machine {
     /// The running settings version: the digest of its effective configuration.
     pub(super) digest: [u8; 32],
     pub(super) software: Option<analyte_config::software_version::Check>,
+    /// Evidence supporting the running definition.
+    pub(super) evidence: analyte_config::EvidenceLevel,
     /// The model's name for people, read once at startup from its definition
     /// (`setup::model_name`); none when the definition gives none.
     pub(super) model: Option<String>,
@@ -292,7 +294,7 @@ pub(crate) async fn prepare(
 impl Server {
     /// Shutdown stops admission and drains active requests; the service bounds and
     /// joins this owner. Cancellation can leave an already submitted read running.
-    /// A restart requested on the setup page drains the same way and then
+    /// An audited restart request drains the same way and then
     /// returns [`Error::RestartRequested`], so the service stops for its manager to
     /// start it again.
     pub(crate) async fn run(self, mut stop: watch::Receiver<bool>) -> Result<(), Error> {
@@ -404,6 +406,7 @@ fn running_machines(program: &Program, seams: &super::setup::Seams) -> Result<Ve
                 rules: super::machines::rules(&m.snapshot)?,
                 digest: m.snapshot().digest(),
                 software: effective.machine().software_version().cloned(),
+                evidence: effective.machine().evidence.level,
                 id: m.id().clone(),
                 running: Arc::new(AtomicBool::new(true)),
                 status: m.status.subscribe(),
@@ -430,6 +433,10 @@ fn machine_routes() -> Router<Arc<Context>> {
         .route("/machines.json", get(super::machines::live))
         .route("/machines/{id}", get(super::machines::detail))
         .route(
+            "/command/machines/{id}",
+            get(super::machines::command_detail),
+        )
+        .route(
             "/machines/{id}/confirm-software",
             post(super::machines::software_version::submit),
         )
@@ -450,6 +457,7 @@ fn router(state: Arc<Context>) -> Router {
             get(super::more::retention::show_page).post(super::more::retention::hold),
         )
         .route("/settings", get(super::more::settings))
+        .route("/command/settings", get(super::more::command_settings))
         .route("/settings/language", post(language::change))
         .route("/activity", get(super::activity::activity))
         .route("/events", get(live::events))
@@ -469,6 +477,11 @@ fn router(state: Arc<Context>) -> Router {
             get(super::more::confirm_resend).post(super::more::resend),
         )
         .route("/setup", get(super::setup::index))
+        .merge(
+            Router::new()
+                .route("/command/restart", post(super::setup::command_restart))
+                .layer(DefaultBodyLimit::max(super::setup::RESTART_BODY_LIMIT)),
+        )
         .merge(
             Router::new()
                 .route("/setup/restart", post(super::setup::restart))
@@ -648,7 +661,7 @@ struct Csrf {
     csrf: String,
 }
 
-/// A route under `/command/`: the command line's writes through the engine
+/// A route under `/command/`: the command line's requests to the engine
 /// (ADR 0028), admitted by the admin key in the header only.
 fn command(request: &Request) -> bool {
     request.uri().path().starts_with("/command/")

@@ -93,7 +93,7 @@ pub(super) struct Detail {
     pub(super) frame: Frame,
     pub(super) head: Head,
     pub(super) actions: Vec<Button>,
-    pub(super) software: Option<super::software_version::Panel>,
+    pub(super) software: super::software_version::Software,
     pub(super) notices: Vec<Notice>,
     /// What to do for a machine that is not set up yet.
     pub(super) todo: Option<Todo>,
@@ -132,7 +132,7 @@ pub(super) struct Message {
     pub(super) sample: Option<(String, String)>,
     pub(super) reading: Status,
     /// The open Needs review item naming it.
-    pub(super) review: Option<Button>,
+    pub(super) review: Option<Review>,
     /// How its deliveries stand; none when nothing was queued for it.
     pub(super) delivery: Option<Delivery>,
     /// What the delivery cell says when nothing was queued: "Nothing yet"
@@ -140,6 +140,12 @@ pub(super) struct Message {
     pub(super) no_delivery: &'static str,
     /// How it was read, for a message that was.
     pub(super) href: Option<String>,
+}
+
+/// The review item's identity and the page that opens it.
+pub(super) struct Review {
+    pub(super) id: i64,
+    pub(super) href: String,
 }
 
 /// How a message's deliveries stand: the state that most needs someone, in

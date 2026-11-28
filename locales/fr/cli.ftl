@@ -574,3 +574,23 @@ cli-deidentify-vidas-outside-packets = des octets hors des paquets VIDAS
 cli-program-file-not-found = aucun fichier du programme trouvé ; emplacements recherchés : { $looked }. Indiquez --config <file> ou définissez { $variable }
 
 cli-program-file-unreadable = impossible de vérifier { $path } : { $error }. Le fichier du programme installé n’est lisible que par les administrateurs : exécutez la commande en tant qu’administrateur (un PowerShell élevé sous Windows, sudo sous Linux), ou indiquez --config <file>
+
+cli-help-settings = Afficher les réglages utilisés par le moteur en cours d’exécution.
+
+cli-help-restart = Consigner une demande de redémarrage et lancer l’arrêt ordonné du moteur.
+
+cli-help-restart-reason = Motif consigné dans le journal d’audit.
+
+cli-help-machines-show = Afficher les détails de cet automate fournis par le moteur en cours d’exécution.
+
+cli-help-orders-show = Afficher toutes les demandes, celles dont l’issue est inconnue ou celles qui ont été annulées.
+
+cli-help-deliveries-list = Lister les transmissions aux applications de laboratoire avec les ID d’échantillon, le statut et les tentatives enregistrées.
+
+cli-help-deliveries-after = Reprendre après ce numéro dans la file.
+
+cli-help-deliveries-show = Afficher toutes les transmissions ou celles qui n’ont pas abouti.
+
+cli-help-deliveries-reason = Motif de consultation des transmissions, consigné dans le journal d’audit.
+
+cli-next-list-after = Pour la page suivante, relancez la commande avec --after { $after }.

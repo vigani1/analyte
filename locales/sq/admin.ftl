@@ -2272,3 +2272,27 @@ admin-alert-count-waits =
 admin-alert-cannot-deliver-not-configured = Nuk mund të dërgohet: asnjë pajisje dhe asnjë aplikacion laboratori nuk përdor destinacionin { $destination }; { $waiting }. Shtoni aplikacionin e laboratorit { $destination } në faqen Aplikacionet e laboratorit dhe rinisni, ose riktheni cilësimet e tij; rezultatet ruhen dhe do të dërgohen sapo të konfigurohet.
 
 admin-alert-cannot-deliver-keys-missing = Nuk mund të dërgohet: mungon çelësi API ose çelësi i nënshkrimit për destinacionin e aplikacionit të laboratorit { $destination }; { $waiting }, në pauzë. Vendosni çelësin API dhe çelësin e nënshkrimit për aplikacionin e laboratorit { $destination } në faqen Aplikacionet e laboratorit ose në mjedisin e shërbimit, pastaj rinisni; rezultatet ruhen dhe do të dërgohen sapo të vendosen çelësat.
+
+admin-definition-evidence = Dëshmitë për përkufizimin
+
+admin-reading-version = leximi { $version }
+
+admin-software-versions-checked = Versionet e softuerit të kontrolluara
+
+admin-software-version = Versioni i softuerit
+
+admin-last-unexpected-software-version = Versioni i fundit i papritur i softuerit
+
+admin-last-seen = Parë për herë të fundit
+
+admin-software-confirmation = { $actor } kontrolloi cilësimet për softuerin { $version } më { $time }
+
+admin-software-confirmation-history = Historiku i konfirmimeve të versioneve të softuerit
+
+admin-older-software-confirmations-kept = Konfirmimet më të vjetra ruhen në regjistrin e auditimit.
+
+admin-reported-software-warning = Pajisja { $machine } raporton softuerin { $version }. Cilësimet e saj janë kontrolluar me { $checked }. Kontrolloni cilësimet para se të mbështeteni tek ato.
+
+admin-unknown-software-warning = Versioni i softuerit që raporton pajisja { $machine } nuk dihet. Cilësimet e saj janë kontrolluar me { $checked }. Kontrolloni cilësimet para se të mbështeteni tek ato.
+
+admin-delivery-position = Numri në radhë { $sequence } · Përpjekjet e regjistruara { $tries }

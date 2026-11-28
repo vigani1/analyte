@@ -504,7 +504,7 @@ fn level_and_state(definition: &Definition) -> (Hover, Status, Icon) {
 }
 
 /// How a model was checked, in words.
-fn evidence_words(level: analyte_config::EvidenceLevel) -> &'static str {
+pub(super) fn evidence_words(level: analyte_config::EvidenceLevel) -> &'static str {
     match level {
         analyte_config::EvidenceLevel::Documented => tr("setup-built-from-the-manuals"),
         analyte_config::EvidenceLevel::Simulated => tr("setup-tested-with-a-simulator"),
@@ -663,13 +663,25 @@ async fn audit_as(
     id: &str,
     reason: &str,
 ) -> Result<(), SetupError> {
+    let reason = Reason::new(&reason.chars().take(1000).collect::<String>())
+        .map_err(|error| SetupError::Audit(AuditFailure::Text(error)))?;
+    record_audit(store, actor, action, id, reason).await
+}
+
+async fn record_audit(
+    store: &analyte_store::Handle,
+    actor: &Identifier,
+    action: &str,
+    id: &str,
+    reason: Reason,
+) -> Result<(), SetupError> {
     let failed = |error| SetupError::Audit(AuditFailure::Text(error));
     let audit = analyte_store::Audit {
         actor: actor.clone(),
         action: Identifier::new(action).map_err(failed)?,
         targets: vec![Identifier::new(id).map_err(failed)?],
         time: Timestamp::now().as_second(),
-        reason: Reason::new(&reason.chars().take(1000).collect::<String>()).map_err(failed)?,
+        reason,
     };
     let written = async {
         let until = crate::deadline()?;
@@ -817,19 +829,19 @@ pub(super) async fn restart(
     Extension(session): Extension<Arc<Session>>,
     Form(_): Form<Csrf>,
 ) -> Response {
-    if let Err(error) = audit(
+    let Some(actor) = session.actor() else {
+        let error = SetupError::Audit(AuditFailure::NotSignedIn);
+        return refused(&state, Some(&session), None, &error);
+    };
+    if let Err(error) = request_restart(
         &state,
-        &session,
-        "setup-restart",
-        "service",
-        "restart requested on the setup page to apply saved settings".into(),
+        actor,
+        "restart requested on the setup page to apply saved settings",
     )
     .await
     {
         return refused(&state, Some(&session), None, &error);
     }
-    tracing::info!("restart requested on the setup page");
-    state.setup.restart.send_replace(true);
     let page = page::Restart {
         frame: Frame::new(
             &state,
@@ -852,6 +864,60 @@ pub(super) async fn restart(
         header::HeaderValue::from_static("close"),
     );
     response
+}
+
+/// The authenticated CLI supplies the audit identity and reason.
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::admin) struct RestartRequest {
+    pub(in crate::admin) actor: String,
+    pub(in crate::admin) reason: String,
+}
+
+/// JSON strings can escape every byte in the bounded actor and reason.
+pub(super) const RESTART_BODY_LIMIT: usize = 8192;
+
+pub(super) async fn command_restart(
+    State(state): State<Arc<Context>>,
+    axum::Json(request): axum::Json<RestartRequest>,
+) -> Response {
+    let mut lines = super::command::live::Lines::default();
+    let Ok(actor) = crate::admin::command_line_actor(&request.actor) else {
+        lines.push(tr("setup-the-command-named-no-valid-actor"));
+        return lines.response(StatusCode::BAD_REQUEST);
+    };
+    let status = match request_restart(&state, &actor, &request.reason).await {
+        Ok(()) => {
+            lines.push(restarting());
+            StatusCode::OK
+        }
+        Err(error) => {
+            lines.push(error.to_string());
+            StatusCode::CONFLICT
+        }
+    };
+    let mut response = lines.response(status);
+    response.headers_mut().insert(
+        header::CONNECTION,
+        header::HeaderValue::from_static("close"),
+    );
+    response
+}
+
+/// Commit the audit before signaling the existing service shutdown path.
+/// Cancellation during the write may leave the request recorded. The engine
+/// signals shutdown only after receiving confirmation that the write committed.
+async fn request_restart(
+    state: &Context,
+    actor: &Identifier,
+    reason: &str,
+) -> Result<(), SetupError> {
+    let reason =
+        Reason::new(reason).map_err(|error| SetupError::Audit(AuditFailure::Text(error)))?;
+    record_audit(&state.store, actor, "setup-restart", "service", reason).await?;
+    tracing::info!("operator requested an engine restart");
+    state.setup.restart.send_replace(true);
+    Ok(())
 }
 
 /// Confirms that setup kept a dated backup.

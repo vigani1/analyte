@@ -1,5 +1,6 @@
 //! The command line shows what the pages show: the running engine's Overview verdict, Activity, alerts, Data keeping and Cancelled by machine in the pages' words; doctor's checks are in `doctor`.
 mod doctor;
+mod parity;
 
 use super::more::{MACHINES, Scene};
 use super::*;

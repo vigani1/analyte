@@ -14,12 +14,6 @@ fn documented_admin_commands_exist() {
             continue;
         };
         for name in commands.split('`').skip(1).step_by(2) {
-            if matches!(
-                name,
-                "Restart-Service Analyte" | "systemctl restart analyte"
-            ) {
-                continue;
-            }
             let mut words = name.split_whitespace();
             assert_eq!(words.next(), Some("analyte"), "{name}");
             let mut command = &root;

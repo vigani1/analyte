@@ -27,7 +27,7 @@ mod sql_types;
 
 pub use alerts::{AlertKey, AlertState, AlertTransition, Undeliverable};
 pub use operator::notifications::{AlertEndpointStatus, AlertEventId, AlertFailure, PendingAlert};
-pub use operator::software_version::SoftwareWarning;
+pub use operator::software_version::{SoftwareObservation, SoftwareWarning};
 pub use transfers::{FrameSequence, TransferOutcome};
 
 pub use reprocess::Reprocess;

@@ -20,7 +20,7 @@ pub(super) struct Page {
 }
 
 /// Opens the store, runs `work` on it and closes it on every path.
-async fn with_store<T, F>(program: &Program, work: F) -> Result<T, Error>
+pub(in crate::admin) async fn with_store<T, F>(program: &Program, work: F) -> Result<T, Error>
 where
     F: AsyncFnOnce(&Handle) -> Result<T, Error>,
 {
@@ -31,7 +31,12 @@ where
 }
 
 /// Records that `actor` read `what` from the command line.
-async fn audit(store: &Handle, actor: Identifier, action: &str, why: &str) -> Result<(), Error> {
+pub(in crate::admin) async fn audit(
+    store: &Handle,
+    actor: Identifier,
+    action: &str,
+    why: &str,
+) -> Result<(), Error> {
     let audit = Audit {
         actor,
         action: Identifier::new(action)?,

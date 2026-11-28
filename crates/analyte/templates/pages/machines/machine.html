@@ -15,7 +15,7 @@
 {%- for notice in notices %}
 {% call feedback::alert(notice.tone, notice.title, notice.text) %}{% endcall %}
 {%- endfor %}
-{%- if let Some(warning) = software %}
+{%- if let Some(warning) = software.warning %}
 {% call feedback::alert(warning.tone, analyte_i18n::text("admin-check-the-machine-s-software-version"), warning.text) %}{% endcall %}
 <p>{{ analyte_i18n::text("admin-first-seen") }} {{ warning.first_seen }}</p>
 {%- if let Some(form) = warning.confirm %}
@@ -36,7 +36,21 @@
 {%- for fact in facts %}
 {% call display::fact(fact) %}{% endcall %}
 {%- endfor %}
+{%- for fact in software.facts %}
+{% call display::fact(fact) %}{% endcall %}
+{%- endfor %}
 </dl>
+{%- if !software.history.is_empty() %}
+<h3>{{ analyte_i18n::text("admin-software-confirmation-history") }}</h3>
+<ul class="rows">
+{%- for line in software.history %}
+<li>{{ line }}</li>
+{%- endfor %}
+</ul>
+{%- endif %}
+{%- if software.older %}
+<p>{{ analyte_i18n::text("admin-older-software-confirmations-kept") }}</p>
+{%- endif %}
 {% endcall %}
 {%- if let Some(rules) = rules %}
 {% call layout::titled_card("md-diff", analyte_i18n::text("admin-accepted-differences-from-the-standard"), "", "stack") %}
@@ -63,7 +77,7 @@
 {%- for message in recent %}
 <tr>{% call display::cell("num") %}{% call display::time(message.when) %}{% endcall %}{% endcall %}
 {%- if let Some((shown, all)) = message.sample %}{% call display::cell("num") %}{% call display::hover(shown, all) %}{% endcall %}{% endcall %}{% else %}{% call display::cell("num subtle") %}—{% endcall %}{% endif %}
-{%- call display::cell("") %}{% call display::status_with(message.reading.tone, message.reading.icon, message.reading.word, message.reading.exact) %}{% endcall %}{% if let Some(review) = message.review %}<div class="cell-sub cell-note"><a class="link" href="{{ review.href }}">{{ review.label }}</a></div>{% endif %}{% endcall %}
+{%- call display::cell("") %}{% call display::status_with(message.reading.tone, message.reading.icon, message.reading.word, message.reading.exact) %}{% endcall %}{% if let Some(review) = message.review %}<div class="cell-sub cell-note"><a class="link" href="{{ review.href }}">{{ analyte_i18n::text("admin-in-needs-review") }}</a></div>{% endif %}{% endcall %}
 {%- if let Some(delivery) = message.delivery %}{% call display::cell("") %}{% call display::status_with(delivery.look.tone, delivery.look.icon, delivery.words, delivery.exact) %}{% endcall %}{% endcall %}{% else %}{% call display::cell("subtle") %}{{ message.no_delivery }}{% endcall %}{% endif %}
 {%- if let Some(href) = message.href %}{% call display::cell("") %}<a class="link" href="{{ href }}">{{ analyte_i18n::text("admin-how-it-was-read") }}</a>{% endcall %}{% else %}{% call display::cell("subtle") %}—{% endcall %}{% endif %}</tr>
 {%- endfor %}

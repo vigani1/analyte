@@ -23,9 +23,11 @@ Set-Alias analyte "C:\Program Files\Analyte\analyte.exe"   # only without the PA
   error names every place looked. The examples below rely on this.
 - On a PC with only the engine installed (no desktop app), the first steps
   are in [Install without the app](install.md#install-without-the-app).
-- Commands that change something, and reads that show sample IDs, record who
-  ran them: pass `--actor <your name>`. Changes also need `--reason "<why>"`,
-  which the audit keeps.
+- `settings`, `machines show` and `restart` use the running engine's local
+  `[admin]` listener and the protected admin key. They work from the terminal
+  with no desktop app or browser open.
+- Pass `--actor <your name>` for commands that ask who to record in the audit.
+  When a command takes `--reason "<why>"`, the audit keeps that reason.
 - `--json` (where offered) prints the same answer for scripts.
 - Long lists come in pages: each page ends with the exact command for the
   next one (`--after` or `--before`).
@@ -42,6 +44,7 @@ Set-Alias analyte "C:\Program Files\Analyte\analyte.exe"   # only without the PA
 | Is everything OK? The Overview in words, with where and how to fix each thing. Exit code 0 all good, 1 needs a look, 2 a problem stops data, 3 unknown. | `analyte overview` |
 | One read-only check of the whole installation: program file, engine, each machine's port, each lab app (address, HTTPS certificate, keys, last order list), disk, Windows sign-in group, firewall rule. Exit code 0 OK, 1 warning, 2 failure. | `analyte doctor` |
 | Check a program file before using it | `analyte check-config C:\ProgramData\Analyte\config\analyte.toml` |
+| Show active engine settings, store and time limits, alert settings, and where keys are found | `analyte settings` |
 | Technical health lines for support | `analyte status C:\ProgramData\Analyte\config\analyte.toml` |
 | Active alerts, each with its reason and fix | `analyte alerts list` |
 | Confirm that you checked the current settings for the exact software version shown on the machine's warning. The action is audited. | `analyte --actor NAME confirm-software MACHINE VERSION` |
@@ -62,12 +65,13 @@ if ($LASTEXITCODE -ge 2) { Write-Warning "Analyte needs someone now" }
 ## Machines
 
 These use the Setup page's own checks and write the same audit row; changes
-apply after `Restart-Service Analyte`. Options for each (models, ports,
+apply after a restart. Options for each (models, ports,
 addresses, `--dry-run`, `--anyway`) are in [Connect](connect.md#from-the-command-line).
 
 | Task | Command |
 | --- | --- |
 | List machines, with the live state when the engine runs | `analyte machines list` |
+| Show one machine's active connection and choices, evidence, recent messages, refused connections, and retained software reports and confirmations | `analyte machines show hl7-1` |
 | List machine models, ready or not | `analyte machines models` |
 | List serial ports with adapter and USB serial number | `analyte machines ports` |
 | Add a machine (not set up yet) | `analyte --actor it-anna machines add hl7-1` |
@@ -153,6 +157,7 @@ If confirmation reports a changed comparison, read it again.
 | Task | Command |
 | --- | --- |
 | List deliveries to lab apps | `analyte --actor it-anna deliveries list --reason "Daily check"` |
+| Show deliveries still undelivered, with the filter counts, samples, queue sequence and recorded tries | `analyte --actor it-anna deliveries list --show undelivered --reason "Daily check"` |
 | Send a delivery again, with its original ID and bytes | `analyte --actor it-anna deliveries resend <delivery-id> --reason "Lab app fixed"` |
 | Send alert messages again after the relay is repaired | `analyte --actor it-anna retry-alerts lab-relay --reason "Relay repaired"` |
 
@@ -161,11 +166,16 @@ If confirmation reports a changed comparison, read it again.
 | Task | Command |
 | --- | --- |
 | List machine orders and their state | `analyte --actor it-anna orders list` |
+| Show unknown outcomes and counts by filter for one machine | `analyte --actor it-anna orders list --show unknown --machine hl7-1` |
 | Orders a machine cancelled on its own (shows sample IDs, as the page does) | `analyte --actor it-anna orders cancelled` |
 | Show an order item's history (audited, may show a sample ID) | `analyte --actor it-anna order-item 7 1` |
 | Reveal the analyzer's original notes (audited, may show patient data) | `analyte --actor it-anna order-item 7 1 --notes --reason "Checking analyzer history"` |
 | Record what really happened to an order with an unknown outcome | `analyte --actor it-anna orders reconcile 7 --as accepted --reason "Seen on the machine"` |
 | Resume order sending after a restore, once reconciled | `analyte --actor it-anna orders resume-after-restore --reason "All machines reconciled"` |
+
+Use `--show cancelled` for cancellations confirmed by a machine after a lab
+app request. Repeat either list command with the printed `--after` cursor and
+the same filter to continue.
 
 ## Data keeping
 
@@ -187,20 +197,25 @@ See [Protect and recover](recovery.md) before restoring.
 
 ## The engine service
 
-Windows runs the engine as the `Analyte` service; use Windows' own commands
-for it (Analyte does not wrap them).
+Windows runs the engine as the `Analyte` service.
 
 | Task | Command |
 | --- | --- |
 | Start the engine | `Start-Service Analyte` |
 | Stop the engine (wait for Stopped before maintenance) | `Stop-Service Analyte` |
-| Restart, for example to apply saved settings | `Restart-Service Analyte` |
+| Request an audited restart, for example to apply saved settings | `analyte --actor it-anna restart --reason "Apply saved settings"` |
 | Is it running? | `Get-Service Analyte` |
 | Run the engine in this window instead, for a test (Ctrl+C stops it) | `analyte run` |
 | Make a new admin key (prints it once; restart afterwards) | `analyte admin token --rotate` |
 
 On Linux: `sudo systemctl start analyte`, `stop`, `restart` and
 `status`; the log is `journalctl -u analyte`.
+
+The CLI restart writes the same audit action as **Restart now** in Setup,
+then asks the engine to shut down within its configured bound. The installed
+service manager starts it again. For a foreground `analyte run`, start it
+again after it exits. If the CLI loses the answer, check service state and
+the audit before repeating the request.
 
 ## Users
 
@@ -225,8 +240,7 @@ settings. `machines list --json` exposes the saved
 
 Every registered route appears here. The layout check compares this table with
 the router, and a CLI test checks the listed commands and options against Clap.
-Browser controls and internal endpoints are marked by purpose. The notes
-identify the information that is still specific to a page.
+Browser controls and internal endpoints are marked by purpose.
 
 | Method | Route | Command | Notes |
 | --- | --- | --- | --- |
@@ -234,7 +248,8 @@ identify the information that is still specific to a page.
 | GET | `/overview/verdict` | `analyte overview --json` | |
 | GET | `/machines` | `analyte machines list` | |
 | GET | `/machines.json` | `analyte machines list --json` | |
-| GET | `/machines/{id}` | `analyte machines list`, `analyte activity --machine`, `analyte receipts reading` | These cover live status, stored activity and readings. The page’s complete live detail and software-version history are pending a shared engine view. |
+| GET | `/machines/{id}` | `analyte machines show`, `analyte receipts reading` | The machine page and terminal use the engine's live detail. |
+| GET | `/command/machines/{id}` | `analyte machines show` | Internal authenticated engine read. |
 | POST | `/machines/{id}/confirm-software` | `analyte confirm-software` | |
 | GET | `/receipts/{id}/departures` | `analyte receipts reading` | |
 | GET | `/static/{*path}` | — | Internal page assets. |
@@ -246,7 +261,8 @@ identify the information that is still specific to a page.
 | POST | `/logout` | — | Closes a browser session. |
 | GET | `/retention` | `analyte data-keeping` | |
 | POST | `/retention` | `analyte holds receipt`, `analyte holds order` | Use `--release` to release the hold. |
-| GET | `/settings` | `analyte doctor`, `analyte lab-apps list` | These cover diagnostics and key sources. The full inventory of settings loaded by the running engine has no CLI view yet. |
+| GET | `/settings` | `analyte settings` | Active settings from the running engine. |
+| GET | `/command/settings` | `analyte settings` | Internal authenticated engine read. |
 | POST | `/settings/language` | `analyte --lang` | Language is scoped to the command on the CLI and saved to the browser profile on the page. |
 | GET | `/activity` | `analyte activity` | |
 | GET | `/events` | — | Internal browser refresh stream. |
@@ -259,15 +275,16 @@ identify the information that is still specific to a page.
 | POST | `/parked/{id}/measurement` | `analyte parked decide` | |
 | GET | `/parked/{id}/resolve` | `analyte parked resolve --help` | Confirmation form. |
 | POST | `/parked/{id}/resolve` | `analyte parked resolve` | |
-| GET | `/orders` | `analyte orders list` | |
+| GET | `/orders` | `analyte orders list --show --after` | All, unknown or cancelled; each filter count is shown. |
 | GET | `/analyzer-cancelled` | `analyte orders cancelled` | |
 | GET | `/awos/{order}/{item}` | `analyte order-item` | |
 | POST | `/awos/{order}/{item}/raw` | `analyte order-item --notes` | |
-| GET | `/deliveries` | `analyte deliveries list` | |
+| GET | `/deliveries` | `analyte deliveries list --show --after` | All or undelivered; each filter count is shown. |
 | GET | `/deliveries/{id}/resend` | `analyte deliveries resend --help` | Confirmation form. |
 | POST | `/deliveries/{id}/resend` | `analyte deliveries resend` | |
 | GET | `/setup` | `analyte machines list`, `analyte lab-apps list` | |
-| POST | `/setup/restart` | `Restart-Service Analyte`, `systemctl restart analyte` | Restart through the OS service manager. The page’s restart audit is specific to its signed-in session. |
+| POST | `/setup/restart` | `analyte restart --reason` | Both record the actor and reason before bounded shutdown. |
+| POST | `/command/restart` | `analyte restart --reason` | Internal authenticated engine request. |
 | GET | `/setup/lab-apps` | `analyte lab-apps list` | |
 | GET | `/setup/lab-apps/new` | `analyte lab-apps add --help` | |
 | POST | `/setup/lab-apps/new` | `analyte lab-apps add` | |

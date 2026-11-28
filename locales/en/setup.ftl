@@ -484,7 +484,7 @@ setup-tested-with-a-simulator = Tested with a simulator
 
 setup-tested-on-the-real-machine = Tested on the real machine
 
-setup-restart-requested-on-the-setup-page-to-apply-saved = restart requested on the setup page to apply saved settings
+setup-engine-restart-requested = operator requested an engine restart
 
 setup-how-it-was-checked = How it was checked
 

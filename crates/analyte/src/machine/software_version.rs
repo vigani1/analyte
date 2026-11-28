@@ -1,6 +1,7 @@
 //! Reads analyzer software metadata through the installed framing and syntax.
 use analyte_config::Validated;
 use analyte_config::software_version::{Check, ExpectedVersions, Selector, reported};
+use analyte_i18n::message as tr_args;
 use analyte_model::{Digest, Identifier};
 
 /// The warning for a software version outside the definition's manual coverage.
@@ -90,24 +91,23 @@ pub(crate) fn message(
         .map(Identifier::as_str)
         .collect::<Vec<_>>()
         .join(", ");
-    let report = warning.reported.as_ref().map_or_else(
-        || {
-            format!(
-                "The software version reported by {} is unknown",
-                machine.as_str()
-            )
-        },
-        |version| {
-            format!(
-                "The {} reports software {}",
-                machine.as_str(),
-                version.as_str()
-            )
-        },
-    );
-    format!(
-        "{report}; its settings were checked with {checked}. Check its settings before relying on it."
-    )
+    match &warning.reported {
+        Some(version) => tr_args(
+            "admin-reported-software-warning",
+            [
+                ("machine", machine.as_str().into()),
+                ("version", version.as_str().into()),
+                ("checked", checked.into()),
+            ],
+        ),
+        None => tr_args(
+            "admin-unknown-software-warning",
+            [
+                ("machine", machine.as_str().into()),
+                ("checked", checked.into()),
+            ],
+        ),
+    }
 }
 
 #[cfg(test)]

@@ -448,6 +448,16 @@ impl From<crate::admin::Error> for Problem {
 }
 
 impl Problem {
+    /// Sends the page's explanation and support detail to the authenticated CLI.
+    pub(in crate::admin) fn command_response(&self, section: Section<'_>) -> Response {
+        let (_, alert, text) = self.words(section);
+        let mut lines = crate::admin::command::live::Lines::default();
+        lines.push(alert);
+        lines.push(text);
+        lines.extend(self.detail(section));
+        lines.response(self.status())
+    }
+
     /// Its status code: what went wrong in HTTP's terms.
     pub(in crate::admin) const fn status(&self) -> StatusCode {
         match self {

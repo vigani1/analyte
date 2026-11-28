@@ -16,7 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use analyte::runtime::{DeliveryCommandError, ParkedCommandError};
+use analyte::runtime::ParkedCommandError;
 
 #[cfg(test)]
 mod cli_tests;
@@ -287,11 +287,14 @@ enum Receipts {
 }
 #[derive(Subcommand)]
 enum Deliveries {
+    #[command(about = tr("cli-help-deliveries-list"))]
     List {
-        #[arg(long, default_value_t = 0)]
-        after: i64,
-        #[arg(long)]
-        reason: String,
+        #[arg(long, default_value_t = 0, help = tr("cli-help-deliveries-after"))]
+        after: u64,
+        #[arg(long, value_enum, default_value = "all", help = tr("cli-help-deliveries-show"))]
+        show: analyte::admin::command::DeliveryShow,
+        #[arg(long, value_parser = Reason::new, help = tr("cli-help-deliveries-reason"))]
+        reason: Reason,
     },
     Resend {
         #[arg(value_parser = delivery_id)]
@@ -424,6 +427,7 @@ fn run(cli: Cli) -> Result<ExitCode, Error> {
             pages,
             analyte::admin::command::Command::ConfirmSoftware { .. }
                 | analyte::admin::command::Command::OrderItem { .. }
+                | analyte::admin::command::Command::Restart { .. }
         ) {
             required_actor(actor)?
         } else {
@@ -836,48 +840,25 @@ async fn deliveries(
 ) -> Result<(), Error> {
     let actor = required_actor(actor)?;
     let program = Program::load(config)?;
-    let mut store = analyte::open_system_store(&program).await?;
-    let result = async {
-        match command {
-            Deliveries::List { after, reason } => {
-                let audit = Audit {
-                    actor,
-                    action: Identifier::new("deliveries-list")?,
-                    targets: Vec::new(),
-                    time: jiff::Timestamp::now().as_second(),
-                    reason: Reason::new(&reason)?,
-                };
-                let rows = store
-                    .request::<_, DeliveryCommandError>(analyte::deadline()?, move |s| {
-                        let rows = s.deliveries(after)?;
-                        s.audit(&audit)?;
-                        Ok(rows)
-                    })
-                    .await?;
-                for row in rows {
-                    analyte::operator::display::line(&format!(
-                        "{} {} {} {}",
-                        row.sequence,
-                        uuid::Uuid::from(row.id),
-                        row.destination.as_str(),
-                        row.state
-                    ))?;
-                }
-                Ok::<_, Error>(())
-            }
-            Deliveries::Resend { id, reason } => {
-                analyte::operator::recovery::resend(&store, id, true, actor, Reason::new(&reason)?)
-                    .await?;
-                analyte::operator::display::line(tr(
-                    "cli-delivery-queued-with-its-original-id-and-bytes",
-                ))?;
-                Ok(())
-            }
+    let (id, reason) = match command {
+        Deliveries::List {
+            after,
+            show,
+            reason,
+        } => {
+            return Ok(analyte::admin::command::print_deliveries(
+                &program, actor, after, show, reason,
+            )
+            .await?);
         }
-    }
-    .await;
+        Deliveries::Resend { id, reason } => (id, Reason::new(&reason)?),
+    };
+    let mut store = analyte::open_system_store(&program).await?;
+    let result = analyte::operator::recovery::resend(&store, id, true, actor, reason).await;
     store.shutdown(analyte::deadline()?).await?;
-    result
+    result?;
+    analyte::operator::display::line(tr("cli-delivery-queued-with-its-original-id-and-bytes"))?;
+    Ok(())
 }
 
 async fn restore(
