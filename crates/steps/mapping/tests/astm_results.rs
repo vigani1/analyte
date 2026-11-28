@@ -51,6 +51,31 @@ const MARKER: &str = "measurement_marker";
 const CARET_PATIENT: &str = "O|1|000aBc|7^A1^1^^SAMPLE^NORMAL||||||||X";
 const SLASH_PATIENT: &str = "O|1|000aBc|7^A1^1^^S1^SC||||||||N";
 
+// Roche e 411 HIM v2.3 section 6 Table 18 (p. 41) and v2.2 section E, R.9.
+#[test]
+fn elecsys_keeps_source_status_without_claiming_finality() -> TestResult {
+    for (source, summary) in [
+        ("F", ResultStatus::Unknown),
+        ("X", ResultStatus::NotPerformed),
+        ("R", ResultStatus::Unknown),
+        ("V", ResultStatus::Unknown),
+        ("Y", ResultStatus::Unknown),
+        ("+", ResultStatus::Unknown),
+    ] {
+        let output = upload(
+            CARET,
+            CARET_PATIENT,
+            &format!("R|1|^^^SYN^1^0|0.12|mg/L||||{source}\r"),
+            "N",
+            None,
+        )?;
+        let part = first(&output)?;
+        assert_eq!(part.source_status.as_str(), source);
+        assert_eq!(part.status, summary, "{source}");
+    }
+    Ok(())
+}
+
 // Roche e 411 HIM v2.3 section 6 Table 18.
 #[test]
 fn qualitative_code_and_cutoff_keep_distinct_meanings() -> TestResult {
