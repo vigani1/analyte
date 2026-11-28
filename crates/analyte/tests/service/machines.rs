@@ -611,6 +611,8 @@ async fn replay_holds_empty_astm_processing_id_when_software_is_unchecked() -> R
                 deliveries: i64::from(enabled),
                 enabled_departures: Some(i64::from(enabled)),
                 failure_reason: (!enabled).then(|| "unknown processing mode".into()),
+                review_reason: None,
+                part: None,
             }),
             ..ReplaySettings::default()
         };
