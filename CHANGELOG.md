@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Machine departures scoped to a specific firmware now follow the software
+  version selected in Setup. Unchecked versions use the standard behavior
+  and any departures with explicit manual coverage for unknown firmware.
+
 - The Roche cobas e 411 definition asks which manual covers the installed
   interface, uses the standard ASTM host receive timeout, retains Elecsys
   release status as sent and covers both cobas QC label settings in replay.
