@@ -25,6 +25,7 @@ software_version = "v4-2a"
 receipts = 1
 results = 1
 deliveries = 0
+enabled_departures = 1
 
 ["lost-establishment-ack-other.rec.jsonl".choices]
 software_version = "other"
@@ -33,6 +34,7 @@ software_version = "other"
 receipts = 1
 results = 1
 deliveries = 0
+enabled_departures = 1
 
 ["patient.rec.jsonl".choices]
 software_version = "v4-2a"

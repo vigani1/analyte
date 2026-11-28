@@ -12,7 +12,7 @@ kind = "serial"
 # Analyte's transport I/O budget, separate from the ASTM link deadlines.
 operation_timeout_ms = 10000
 
-# The suggestion Setup shows (ADR 0031): p. 14 states 9600 baud, 8 data bits,
+# The suggestion Setup shows (ADR 0031): pp. 13-14 give 9600 baud, 8 data bits,
 # no parity and one stop bit. The manual lists the handshake pins but not
 # which handshake the analyzer uses, so flow control has no suggestion and
 # the lab chooses it.

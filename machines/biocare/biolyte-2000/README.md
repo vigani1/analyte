@@ -67,7 +67,7 @@ transfer of stored data is the documented workflow.
 | Wire field | Documented meaning and how the definition uses it |
 | --- | --- |
 | H.5.3 / H.5.4 | Software version and analyzer serial number. H.5.3 remains the selector for a future evidenced comparison. The example summary on p. 85 lists `2.1.1.1`, while the serialized header on p. 86 contains `1.2.1.1`. Neither token is paired with the version screen. H.14 is transmission time. H.3 and H.12 are unused. |
-| P.4 | The laboratory-assigned ID, blank when none was entered. It is the sample ID, kept exactly as sent, including padding and leading zeros. |
+| P.4 | The laboratory-assigned ID, blank when unavailable. It is the sample ID, kept exactly as sent, including padding and leading zeros. |
 | O.3 / O.4 | O.3 is unused. O.4 is the analyzer's sample serial number. Its reuse behavior is unverified, and Analyte keeps it out of the identity key. |
 | O.16 / O.26 | Specimen descriptor (Serum/Plasma, Whole Blood or Urine) and preliminary report code P, kept as result details. One P and one O record per message, each with record sequence 1. |
 | R.3 | Component 4 carries the BioCARE analyte code, passed through under `test_system = "biocare/biolyte-2000"` (ADR 0029). Component 5 is the measured (M) or calculated (C) marker. The lab app owns the names and test list; none ships. |
@@ -135,8 +135,9 @@ analyzer (Appendix VI §2.1, p. 80).
 The machine replay suite replays them through the definition, with the
 site answers in [replay.toml](replay.toml). Each lost-ACK recording checks a
 different software selection. The suite checks wire replies, retained
-measurements and zero result deliveries. A shared de-identified recording
-from a real analyzer is needed to raise the level to proven.
+measurements and zero result deliveries. Each lost-ACK replay also checks
+that the ENQ retry is the one enabled departure. A shared de-identified
+recording from a real analyzer is needed to raise the level to proven.
 
 ## Open questions
 
