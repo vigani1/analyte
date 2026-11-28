@@ -896,6 +896,29 @@ async fn replay_ready(
     .await
 }
 
+// YHLO LIS V1.1 §1.1; iFlash 1200 service manual §6.3.2.1.
+#[test]
+fn iflash_departures_apply_only_to_the_documented_software_band() -> Result<(), Error> {
+    let definition = include_str!("../../../../machines/yhlo/iflash-1200/machine.toml");
+    for mode in ["one-way", "two-way"] {
+        for (version, departures) in [("v1-01-10-01-10", 3), ("other", 0)] {
+            let settings = format!(
+                "[choices]\ncommunication_type = '{mode}'\nencoding = 'ascii'\nsoftware_version = '{version}'"
+            );
+            let answers = toml::from_str(&settings)?;
+            let validated = ready_definition(definition, &answers)?;
+            assert_eq!(validated.effective().machine().deviations.len(), departures);
+            let analyte_config::Stack::Hl7(analyte_config::RecordTransport::Stream(stack)) =
+                validated.effective().stack()
+            else {
+                return Err("expected an HL7 stream stack".into());
+            };
+            assert!(stack.orders().is_none());
+        }
+    }
+    Ok(())
+}
+
 /// Loads a shipped `machine.toml` with the replay's site choices, as a lab PC would.
 fn ready_definition(
     text: &str,

@@ -424,14 +424,20 @@ These capabilities matter to a literal “complete” claim and to future equipm
   reference. LIS V1.1 sections 2.3.5 and 2.4.1.1.
   Tests `both_retains_quantity_and_call_as_values_of_one_observation`
   and `empty_primary_preserves_the_reported_qualitative_call`.
-- [x] Match SI component values and raw readings, hold malformed arrays.
-  LIS V1.1 section 2.3.5. Test
-  `interference_parts_keep_their_matching_reported_and_raw_values`.
+- [x] Hold composite OBX values until the SI channel is confirmed.
+  LIS V1.1 section 2.3.5 and iFlash 1200 service manual §6.4.2.2. Test
+  `composite_readings_without_a_confirmed_si_channel_are_held`.
 - [x] Classify OBR-only QC, require matching counts and channels, keep
   calibration held. LIS V1.1 sections 2.3.1, 2.3.4.2 and 2.4.1.2.
   Test `qc_counts_and_columns_keep_each_lot_and_level_with_its_value`.
 - [x] Require named layout evidence and the category departure.
   Test `categorized_layout_requires_its_header_departure_and_evidence`.
+- [x] Echo the numeric control ID and category with MSA-6 in categorized ACKs
+  after durable custody. LIS V1.1 §§2.3.2 and 2.4.1; ADR 0010.
+  Test `categorized_result_ack_echoes_wire_fields_after_durable_hold`.
+- [x] Reject an unsupported version with AR and ERR even with a numeric MSH-16.
+  HL7 2.5.1 §2.9.2.1 b and table 0357.
+  Test `unsupported_version_with_result_category_still_gets_ar_and_err`.
 - [ ] Confirm the local code page, incomplete transitions, measurement
   identity, report completion and ACK compatibility on installed software.
 

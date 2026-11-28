@@ -245,7 +245,13 @@ fn check_choice(
     path: &str,
 ) -> Result<Vec<ChoiceBlock>, Error> {
     let key = format!("choices.{}", choice.name);
-    if !(2..=MAX_CHOICE_VALUES).contains(&choice.values.len()) {
+    let encoding_confirmation = choice.values.len() == 1
+        && choice.suggested.is_none()
+        && choice
+            .values
+            .first()
+            .is_some_and(|value| value.blocks() == [ChoiceBlock::Encoding]);
+    if !(2..=MAX_CHOICE_VALUES).contains(&choice.values.len()) && !encoding_confirmation {
         return Err(invalid(path, &key, "offer 2 to 16 values"));
     }
     if let Some(suggested) = &choice.suggested
@@ -505,6 +511,27 @@ pub(crate) fn applied(document: &MachineDocument, combination: &[usize]) -> Mach
         if let Some(value) = choice.values.get(*index) {
             apply(&mut applied, value);
         }
+    }
+    // A definition that scopes its installed setting to one of its offered
+    // software bands cannot apply those declarations on another version.
+    if let Some(scope) = &applied.departure_scope
+        && let Some((choice, selected)) = choices
+            .iter()
+            .zip(combination)
+            .find(|(choice, _)| choice.kind == ChoiceKind::SoftwareVersion)
+        && choice
+            .values
+            .iter()
+            .any(|value| value.value.as_str() == scope.firmware.as_str())
+        && !choice
+            .values
+            .get(*selected)
+            .is_some_and(|value| value.value.as_str() == scope.firmware.as_str())
+    {
+        applied
+            .deviations
+            .retain(|rule| rule.declaration().scope.firmware != scope.firmware);
+        applied.departure_scope = None;
     }
     applied.choice_departures.clear();
     applied

@@ -48,7 +48,13 @@ pub(crate) fn part(
     let qc_class = classify(source, index, config, output)?;
     let ancestors = source.ancestors(index)?;
     let path = source_path(source, index)?;
-    let times = source_times(source, &ancestors, position, output)?;
+    let obr_times: &[usize] = if config.categorized_patient {
+        // YHLO LIS V1.1 §2.3.4.1 places collection time in OBR-6.
+        &[6, 7, 8, 14, 22]
+    } else {
+        &[7, 8, 14, 22]
+    };
+    let times = source_times(source, &ancestors, obr_times, position, output)?;
     let mut comments = Vec::new();
     for ancestor in &ancestors {
         let Some(node) = source.nodes.get(*ancestor) else {
@@ -191,6 +197,7 @@ fn classify(
 pub(crate) fn source_times(
     source: &Source<'_>,
     ancestors: &[usize],
+    obr_times: &[usize],
     position: crate::Position,
     output: &mut Output,
 ) -> Result<Vec<NamedSourceTime>, Error> {
@@ -205,7 +212,7 @@ pub(crate) fn source_times(
             "O" => &[7, 8, 9, 15, 23],
             "R" => &[10, 12, 13],
             "MSH" => &[7],
-            "OBR" => &[7, 8, 14, 22],
+            "OBR" => obr_times,
             "OBX" => &[12, 14, 19],
             "SPM" => &[17, 18, 19],
             _ => &[],

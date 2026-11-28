@@ -26,6 +26,7 @@ when_untrusted = "error"
 sample_field = 8
 sample_suffix = ""
 filters = [{field=9,value="OTH"},{field=12,value="T"}]
-record_location = "SynthPC"
+# LIS V1.1 §2.4.2.1 uses this example model; it is unverified for a 1200.
+record_location = "iFlash3000"
 acknowledgment_ms = 15000
 lines = []

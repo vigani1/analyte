@@ -51,20 +51,26 @@ pub fn acknowledgment(
     .ok_or(crate::Error::AckMode)?;
     let d = request.message.delimiters();
     let mut output = Vec::new();
+    // LIS V1.1 §§2.3.2, 2.4.2.1: MSA-6 carries the outcome. DSR pages
+    // copy this MSA from the successful QCK.
+    let outcome = (request.profile == Profile::RecordDisplay).then_some(
+        if answer == CacheAnswer::Unavailable {
+            crate::APPLICATION_INTERNAL_ERROR
+        } else {
+            b"0"
+        },
+    );
     encode_response_segments(
         &mut output,
         &ack,
         msh.version(),
         (b"QCK", b"Q02", b"QCK_Q02"),
+        outcome,
     );
-    if request.profile == Profile::RecordDisplay {
+    if let Some(outcome) = outcome {
         output.extend_from_slice(b"ERR");
         output.push(d.field);
-        output.extend_from_slice(if answer == CacheAnswer::Unavailable {
-            b"207"
-        } else {
-            b"0"
-        });
+        output.extend_from_slice(outcome);
         output.push(b'\r');
     }
     output.extend_from_slice(b"QAK");
@@ -121,6 +127,7 @@ pub fn display(
         &qck,
         Msh::new(request.message)?.version(),
         (b"DSR", b"Q03", b"DSR_Q03"),
+        None,
     );
     output.extend_from_slice(request.definition.raw());
     output.push(b'\r');
@@ -160,6 +167,7 @@ pub fn record_display(
         &qck,
         Version::V231,
         (b"DSR", b"Q03", b"DSR_Q03"),
+        None,
     );
     // YHLO LIS V1.1 section 2.4.2 places the barcode in DSP-21.
     for (index, field) in request
@@ -226,12 +234,13 @@ fn encode_lines(
     Ok(())
 }
 
-// Both query replies retain the acknowledgment fields and replace only MSH-9.
+// Both query replies replace MSH-9 and carry the agreed acknowledgment outcome.
 fn encode_response_segments(
     output: &mut Vec<u8>,
     message: &Message,
     version: Version,
     kind: (&[u8], &[u8], &[u8]),
+    outcome: Option<&[u8]>,
 ) {
     let (message_type, event, structure) = kind;
     let d = message.delimiters();
@@ -254,6 +263,10 @@ fn encode_response_segments(
             }
         } else {
             output.extend_from_slice(segment.raw());
+            if let Some(outcome) = outcome.filter(|_| segment.id() == b"MSA") {
+                output.extend_from_slice(&[d.field; 4]);
+                output.extend_from_slice(outcome);
+            }
         }
         output.push(b'\r');
     }

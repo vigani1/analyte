@@ -1597,6 +1597,7 @@ admin-empty-h-12-in-a-documented-upload-is-treated = Empty H.12 in a documented 
 admin-one-repeated-enq-before-any-frame-can-recover-a = One repeated ENQ before any frame can recover a lost establishment ACK.
 
 admin-answer-record-format-hl7-barcode-queries = Answer record-format HL7 barcode queries
+admin-echoes-result-category-and-control-id-in-ack = Echo the upload category and control ID in the result acknowledgment
 
 admin-reads-combined-patient-values-and-divides-control-uploads-into = Reads combined patient values and divides control uploads into their original rows.
 

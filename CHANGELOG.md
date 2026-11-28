@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The documented iFlash 1200 profile echoes upload IDs and categories in
+  result acknowledgments and keeps QC lot identifiers as text. Setup confirms
+  ASCII, and barcode order replies remain off pending site evidence.
+
 - Headless installations can use `settings` for the active inventory and
   `machines show` for live machine detail and software confirmations.
   Order and delivery lists share the admin filters and counts, and deliveries

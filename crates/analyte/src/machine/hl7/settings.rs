@@ -84,6 +84,11 @@ pub(crate) fn dialog(
         )),
         1,
     )?;
+    let config = if settings.settings().syntax().categorized_result_ack() {
+        config.with_categorized_result_ack()
+    } else {
+        config
+    };
     Ok((options, config))
 }
 

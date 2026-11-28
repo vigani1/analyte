@@ -191,6 +191,7 @@ fn validate_scope(m: &ParsedMachine<'_>, departure: &MachineDeparture) -> Result
         MachineDeparture::Hl7AbsentObr25MeansFinal(_)
         | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
         | MachineDeparture::Hl7CategorizedOruResults(_)
+        | MachineDeparture::Hl7CategorizedResultAck(_)
         | MachineDeparture::Hl7RecordDisplayQuery(_)
         | MachineDeparture::Hl7Msh16MessageCategory(_)
         | MachineDeparture::Hl7Utf8InV231(_)
@@ -223,6 +224,7 @@ fn validate_scope(m: &ParsedMachine<'_>, departure: &MachineDeparture) -> Result
         departure,
         MachineDeparture::Hl7Msh16MessageCategory(_)
             | MachineDeparture::Hl7CategorizedOruResults(_)
+            | MachineDeparture::Hl7CategorizedResultAck(_)
     );
     if hl7
         && scope.message
@@ -267,7 +269,8 @@ fn validate_rule(
                 return Err(Refusal::InactiveSetting);
             }
         }
-        MachineDeparture::Hl7CategorizedOruResults(_) => {
+        MachineDeparture::Hl7CategorizedOruResults(_)
+        | MachineDeparture::Hl7CategorizedResultAck(_) => {
             validate_category_edition(scope.edition)?;
             if !m
                 .deviations

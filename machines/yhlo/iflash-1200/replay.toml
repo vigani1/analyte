@@ -1,6 +1,7 @@
 # Site answers for replaying each recording through machine.toml.
 ["barcode-query.rec.jsonl".choices]
 communication_type = "one-way"
+encoding = "ascii"
 software_version = "other"
 
 # ADR 0010: a held upload gets AA and keeps its interpretation with no delivery.
@@ -8,29 +9,36 @@ software_version = "other"
 interpretation = { receipts = 1, results = 0, deliveries = 0 }
 ["malformed.rec.jsonl".choices]
 communication_type = "one-way"
+encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
 ["qualitative.rec.jsonl"]
 interpretation = { receipts = 1, results = 1, deliveries = 0 }
 ["qualitative.rec.jsonl".choices]
 communication_type = "one-way"
+encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
 ["quality-control.rec.jsonl"]
 interpretation = { receipts = 1, results = 1, deliveries = 0 }
 ["quality-control.rec.jsonl".choices]
 communication_type = "one-way"
+encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
 ["quantitative.rec.jsonl"]
 interpretation = { receipts = 1, results = 1, deliveries = 0 }
 ["quantitative.rec.jsonl".choices]
 communication_type = "one-way"
+encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
+# Service §6.4.3.1: the installed QRF-1 and page correlation are unconfirmed,
+# so the shipped two-way selection refuses queries.
 ["query-unavailable.rec.jsonl".choices]
-communication_type = "one-way"
-software_version = "other"
+communication_type = "two-way"
+encoding = "ascii"
+software_version = "v1-01-10-01-10"
 
 # Synthetic normal-mode query replays with the settings in replay-orders.toml.
 ["barcode-orders.rec.jsonl"]
@@ -38,3 +46,7 @@ order_cache = "seeded"
 
 ["orders-unavailable.rec.jsonl"]
 order_cache = "unavailable"
+
+# LIS V1.1 §2.3.7: the query model must match the configured record profile.
+["orders-mismatched-location.rec.jsonl"]
+order_cache = "mismatched_location"

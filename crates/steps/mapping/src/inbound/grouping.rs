@@ -66,7 +66,6 @@ pub(crate) fn message(
     config: &RecordSettings<'_>,
     input: Input<'_>,
     law: Option<&analyte_hl7::law::Results<'_>>,
-    categorized_patient: bool,
 ) -> Result<Output, Error> {
     if source.nodes.len() > config.limits.records() {
         return Err(Error::Limit {
@@ -91,15 +90,9 @@ pub(crate) fn message(
         if node.name != "R" && node.name != "OBX" {
             continue;
         }
-        if let Some(mapped) = observation_part(
-            source,
-            index,
-            config,
-            input,
-            law.as_ref(),
-            categorized_patient,
-            &mut output,
-        )? {
+        if let Some(mapped) =
+            observation_part(source, index, config, input, law.as_ref(), &mut output)?
+        {
             append_result(&mut output, &mut groups, input, mode, mapped)?;
         }
     }
@@ -115,7 +108,6 @@ fn observation_part(
     config: &RecordSettings<'_>,
     input: Input<'_>,
     law: Option<&std::collections::BTreeMap<usize, &analyte_hl7::law::Observation<'_>>>,
-    categorized_patient: bool,
     output: &mut Output,
 ) -> Result<Option<MappedPart>, Error> {
     crate::reserve_evidence(output, source, index)?;
@@ -138,7 +130,7 @@ fn observation_part(
     } else {
         identity::sample(source, index, config, output)?
     };
-    let readings = if categorized_patient {
+    let readings = if config.categorized_patient {
         crate::hl7::categorized::patient_values(source, index, output)?
     } else {
         None
@@ -155,7 +147,7 @@ fn observation_part(
     else {
         return Ok(None);
     };
-    let observation = if categorized_patient && config.mappings.identity.evidence.is_none() {
+    let observation = if config.categorized_patient && config.mappings.identity.evidence.is_none() {
         finding(
             output,
             position,
@@ -177,7 +169,7 @@ fn observation_part(
     };
     let mut part = result::part(source, index, config, input, test, values, output)?;
     let policy = &config.mappings.identity;
-    let correction = !categorized_patient && apply_status_policy(&mut part, policy);
+    let correction = !config.categorized_patient && apply_status_policy(&mut part, policy);
     part.dilution = dilution;
     if let Some(layout) = layout {
         astm_results::enrich(
@@ -198,24 +190,14 @@ fn observation_part(
     } else {
         order
     };
-    let panel = if categorized_patient {
-        crate::hl7::categorized::patient_part(
-            source,
-            index,
-            &mut part,
-            sample.as_mut(),
-            readings,
-            output,
-        )?
-    } else {
-        None
-    };
+    if config.categorized_patient {
+        crate::hl7::categorized::patient_part(source, index, &mut part, sample.as_mut(), output)?;
+    }
     Ok(Some(MappedPart {
         order,
         observation,
         sample,
         part,
-        panel,
         correction,
         position,
         finding_start,
@@ -242,7 +224,7 @@ fn observation_values(
     index: usize,
     config: &RecordSettings<'_>,
     layout: Option<AstmResultLayout>,
-    readings: Option<&crate::hl7::categorized::PatientValues>,
+    readings: Option<&EvidenceList<ResultValue>>,
     details: &mut ResultDetails,
     output: &mut Output,
 ) -> Result<Option<ObservationValues>, Error> {
@@ -260,7 +242,7 @@ fn observation_values(
             crate::value_kind(config.mappings, test)
         });
     let values = if let Some(readings) = readings {
-        readings.values(source.position(index, value_field))?
+        readings.clone()
     } else if let Some(layout) = layout.filter(|layout| astm_results::is_structured(*layout)) {
         astm_results::structured_values(source, index, layout, expected, details, output)?
     } else if layout == Some(AstmResultLayout::MeasurementMarker) {
@@ -445,7 +427,6 @@ struct MappedPart {
     observation: Option<ObservationIdentity>,
     sample: Option<SampleIdentity>,
     part: ResultPart,
-    panel: Option<[ResultPart; 2]>,
     correction: bool,
     position: Position,
     finding_start: usize,
@@ -463,12 +444,10 @@ fn append_result(
         observation,
         sample,
         part,
-        panel,
         correction,
         position,
         finding_start,
     } = mapped;
-    let incoming = std::iter::once(part).chain(panel.into_iter().flatten());
     let existing = observation.as_ref().and_then(|key| {
         groups
             .iter()
@@ -489,7 +468,7 @@ fn append_result(
             });
         }
         let mut parts = result.content.parts.as_slice().to_vec();
-        parts.extend(incoming);
+        parts.push(part);
         if parts.len() > 256 {
             return Err(Error::Limit {
                 position,
@@ -510,15 +489,14 @@ fn append_result(
         };
         // Keep group slots aligned with result slots, including unresolved units.
         groups.push((order, observation));
-        let parts: Vec<_> = incoming.collect();
-        let corrections = list(vec![correction; parts.len()], position)?;
+        let corrections = list(vec![correction], position)?;
         output.results.push(MappedResult {
             content: ResultContent {
                 receipt: input.receipt,
                 sample,
                 processing: mode,
                 identity,
-                parts: nonempty(parts, position)?,
+                parts: nonempty(vec![part], position)?,
             },
             corrections,
         });
