@@ -481,7 +481,7 @@ admin-help-audited = Cada opción pide un motivo y registra quién la tomó y cu
 
 admin-help-left-alone = Un elemento sobre el que nadie decide se queda aquí. Analyte nunca lo envía ni lo borra por sí solo.
 
-admin-help-notices = Si los avisos de Requiere revisión están activados para una aplicación del laboratorio, esa aplicación muestra los elementos que esperan aquí y recibe un aviso de cierre cuando cada uno se resuelve. La decisión se sigue tomando solo aquí.
+admin-help-notices = Si los avisos de Requiere revisión están activados para una aplicación del laboratorio, esa aplicación muestra los elementos pendientes de revisión y recibe un aviso de cierre cuando cada uno se resuelve. El personal toma la decisión en Analyte.
 
 admin-left-every-byte-exactly-in-hex-right-the-same = Izquierda: cada byte exactamente, en hexadecimal. Derecha: los mismos bytes como texto; los bytes que no son letras o signos simples se muestran como puntos.
 
@@ -1980,10 +1980,6 @@ admin-the-lab-app-sent-other-content-under-version-of = La aplicación del labor
 admin-not-named-in-its-definition = No se indica en su definición
 
 admin-only-when-its-program-entry-has-capture-true = Solo cuando su entrada en el programa tiene capture = true
-
-admin-awos = awos:{ $order }:{ $item }
-
-admin-notes-after = notes-after:{ $after }
 
 admin-not-recorded-older-data-analyte-does-not-guess-them = No registrado (datos anteriores); Analyte no los adivina
 

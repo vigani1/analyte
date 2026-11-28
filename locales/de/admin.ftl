@@ -481,7 +481,7 @@ admin-help-audited = Jede Wahl verlangt einen Grund und hält fest, wer sie wann
 
 admin-help-left-alone = Ein Eintrag, über den niemand entscheidet, bleibt hier. Analyte sendet oder löscht ihn nie von selbst.
 
-admin-help-notices = Sind Hinweise zu „Prüfung erforderlich“ für eine Labor-App eingeschaltet, zeigt diese Labor-App die hier wartenden Einträge an und erhält einen abschließenden Hinweis, sobald jeder geklärt ist. Entschieden wird weiterhin nur hier.
+admin-help-notices = Sind Hinweise zu „Prüfung erforderlich“ für eine Labor-App eingeschaltet, zeigt diese Labor-App die offenen Einträge an und erhält einen abschließenden Hinweis, sobald ein Eintrag geklärt ist. Das Personal trifft die Entscheidung in Analyte.
 
 admin-left-every-byte-exactly-in-hex-right-the-same = Links: jedes Byte genau, hexadezimal. Rechts: dieselben Bytes als Text, wobei Bytes, die keine einfachen Buchstaben oder Zeichen sind, als Punkte erscheinen.
 
@@ -1964,10 +1964,6 @@ admin-the-lab-app-sent-other-content-under-version-of = Die Labor-App hat unter 
 admin-not-named-in-its-definition = In seiner Definition nicht genannt
 
 admin-only-when-its-program-entry-has-capture-true = Nur wenn sein Programmeintrag capture = true enthält
-
-admin-awos = awos:{ $order }:{ $item }
-
-admin-notes-after = notes-after:{ $after }
 
 admin-not-recorded-older-data-analyte-does-not-guess-them = Nicht aufgezeichnet (ältere Daten); Analyte errät sie nicht
 

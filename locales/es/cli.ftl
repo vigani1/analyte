@@ -31,10 +31,6 @@ cli-actor-is-required-for-recovery-commands = --actor es obligatorio para los co
 
 cli-dispatched-in-main = despachado en main
 
-cli-reprocess-must-use-the-recovery-entry-point = reprocess debe usar el punto de entrada de recuperación
-
-cli-resolve-must-use-the-recovery-entry-point = resolve debe usar el punto de entrada de recuperación
-
 cli-no-machines-add-one-on-the-setup-page = no hay equipos: añada uno en la página de configuración
 
 cli-delivery-queued-with-its-original-id-and-bytes = Entrega puesta en cola con su ID y sus bytes originales.
@@ -133,7 +129,9 @@ cli-help-main-command-status = Líneas técnicas de estado para soporte: alertas
 
 cli-help-main-command-parked = Requiere revisión: elementos que Analyte conservó pero no pudo procesar. `review` y `parked` son el mismo comando
 
-cli-help-main-command-receipts = Reprocesa un mensaje guardado con la configuración actual
+cli-help-main-command-receipts = Consulta las lecturas guardadas o procesa de nuevo un mensaje guardado
+
+cli-help-receipt-reading-id = ID del mensaje guardado
 
 cli-help-main-command-deliveries = Entregas a las aplicaciones del laboratorio: listar, volver a enviar
 
@@ -152,6 +150,56 @@ cli-help-main-parked-suggestions = Lista sugerencias de muestras que faltan para
 cli-help-main-parked-decide = Confirma una comparación de mediciones mostrada
 
 cli-help-main-parked-list-after = Continúa después del último ID de una página limitada anterior
+
+cli-help-main-parked-explain = Explica cada opción de «Requiere revisión»
+
+cli-help-main-parked-list = Lista los elementos que requieren revisión
+
+cli-help-main-parked-show = Muestra un elemento que requiere revisión y las referencias de las pruebas conservadas
+
+cli-help-main-parked-reprocess = Procesa de nuevo el mensaje original con la configuración actual
+
+cli-help-main-parked-resolve = Marca un elemento como resuelto y lo conserva en el historial
+
+cli-help-main-parked-id = ID del elemento en la lista «Requiere revisión»
+
+cli-help-main-parked-decision = Opción que se registrará para la comparación mostrada
+
+cli-help-main-parked-snapshot = Instantánea de confirmación que muestra la comparación
+
+cli-help-main-parked-reason = Motivo que se registra con su opción en el registro de auditoría
+
+cli-help-main-parked-supersede = Resuelve un resultado retenido que coincide con un mensaje posterior del mismo equipo con ID de muestra.
+
+cli-help-main-parked-open = Muestra solo los elementos pendientes de revisión
+
+cli-help-main-parked-resolved = Muestra solo los elementos resueltos
+
+cli-help-main-parked-show-after = Continúa después de los registros vinculados ya mostrados
+
+cli-help-main-parked-raw = Muestra los bytes originales de un registro vinculado. La salida puede contener datos de pacientes y la consulta queda registrada
+
+cli-help-main-parked-raw-target = ID del registro vinculado que se muestra en el elemento
+
+cli-help-main-parked-raw-source = Lee el mensaje guardado o las tramas tal como se recibieron
+
+cli-help-main-parked-raw-after = Continúa en la posición indicada para la página siguiente
+
+cli-help-main-parked-raw-offset = Continúa en el desplazamiento en bytes indicado para la página siguiente
+
+cli-no-more-raw-evidence = No hay bytes originales en esta posición.
+
+cli-continue-with-options = Para continuar, repita el comando con { $options }.
+
+cli-help-order-item = Muestra el historial de un elemento del pedido del equipo. La consulta queda registrada y puede mostrar un ID de muestra
+
+cli-help-order-item-index = Índice del elemento en este pedido del equipo
+
+cli-help-order-item-notes = Muestra las notas del equipo. La salida queda registrada y puede contener datos de pacientes
+
+cli-help-receipt-reading = Muestra cómo se leyó un mensaje guardado, incluidas las desviaciones de la norma
+
+cli-help-receipt-reading-version = Número de lectura, a partir de 1
 
 cli-about = Servicio fiel de recepción de analizadores
 

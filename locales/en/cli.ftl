@@ -22,10 +22,6 @@ cli-actor-is-required-for-recovery-commands = --actor is required for recovery c
 
 cli-dispatched-in-main = dispatched in main
 
-cli-reprocess-must-use-the-recovery-entry-point = reprocess must use the recovery entry point
-
-cli-resolve-must-use-the-recovery-entry-point = resolve must use the recovery entry point
-
 cli-no-machines-add-one-on-the-setup-page = no machines: add one on the setup page
 
 cli-delivery-queued-with-its-original-id-and-bytes = Delivery queued with its original ID and bytes.
@@ -124,7 +120,9 @@ cli-help-main-command-status = Technical health lines for support: alerts, queue
 
 cli-help-main-command-parked = Needs review: items Analyte kept but could not process. `review` and `parked` are the same command
 
-cli-help-main-command-receipts = Reprocesses one stored message with the current settings
+cli-help-main-command-receipts = Inspect stored readings or process a stored message again
+
+cli-help-receipt-reading-id = ID of the stored message
 
 cli-help-main-command-deliveries = Deliveries to lab apps: list, send again
 
@@ -143,6 +141,56 @@ cli-help-main-parked-suggestions = List missing-sample suggestions for one page 
 cli-help-main-parked-decide = Confirm a displayed measurement comparison
 
 cli-help-main-parked-list-after = Continue after the last ID of a previous bounded page
+
+cli-help-main-parked-explain = Show what each Needs review choice means
+
+cli-help-main-parked-list = List items in Needs review
+
+cli-help-main-parked-show = Show a Needs review item and its stored evidence references
+
+cli-help-main-parked-reprocess = Process the original message again with the current settings
+
+cli-help-main-parked-resolve = Mark an item resolved and keep it in the history
+
+cli-help-main-parked-id = Item ID from the Needs review list
+
+cli-help-main-parked-decision = Choice to record for the displayed comparison
+
+cli-help-main-parked-snapshot = Confirmation snapshot printed by the comparison
+
+cli-help-main-parked-reason = Reason recorded with your choice in the audit trail
+
+cli-help-main-parked-supersede = Resolve a held result matched to a later message from the same machine that has a sample ID.
+
+cli-help-main-parked-open = Show only items that still need review
+
+cli-help-main-parked-resolved = Show only resolved items
+
+cli-help-main-parked-show-after = Continue after the linked records already shown
+
+cli-help-main-parked-raw = Show original bytes for a linked record. The output can contain patient data and the view is audited
+
+cli-help-main-parked-raw-target = Linked record ID from the item
+
+cli-help-main-parked-raw-source = Read the stored message or the frames as received
+
+cli-help-main-parked-raw-after = Continue at the position printed for the next page
+
+cli-help-main-parked-raw-offset = Continue at the byte offset printed for the next page
+
+cli-no-more-raw-evidence = No original bytes at this position.
+
+cli-continue-with-options = To continue, repeat the command with { $options }.
+
+cli-help-order-item = Show the history of a machine-order item. The view is audited and may include a sample ID
+
+cli-help-order-item-index = Item index on this machine order
+
+cli-help-order-item-notes = Show the machine’s notes. The audited output may contain patient data
+
+cli-help-receipt-reading = Show how a stored message was read, including departures from the standard
+
+cli-help-receipt-reading-version = Reading number, starting at 1
 
 cli-about = Faithful analyzer receive service
 

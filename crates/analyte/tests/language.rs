@@ -1,6 +1,43 @@
 //! Checks the language selected through the command-line executable.
 #![forbid(unsafe_code)]
 
+// ADR 0039: the full Needs review guidance uses the admin catalog, and help
+// works even when there is no installation to open.
+#[test]
+fn review_help_and_explain_use_the_admin_guidance() -> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    for language in analyte_i18n::Language::installed() {
+        let (title, correction, pending) = language.sync_scope(|| {
+            (
+                analyte_i18n::text("admin-help-what-each-choice-means"),
+                analyte_i18n::text("admin-help-correction-does"),
+                analyte_i18n::text("admin-help-left-alone"),
+            )
+        });
+        for command in [&["decide", "--help"][..], &["explain"][..]] {
+            let output = std::process::Command::new(env!("CARGO_BIN_EXE_analyte"))
+                .args(["--lang", language.tag(), "--config"])
+                .arg(directory.path().join("missing.toml"))
+                .arg("parked")
+                .args(command)
+                .output()?;
+            assert!(output.status.success(), "{command:?}: {:?}", output.stderr);
+            let stdout = String::from_utf8(output.stdout)?;
+            let plain = stdout.split_whitespace().collect::<Vec<_>>().join(" ");
+            for message in [title, correction, pending] {
+                let expected = message.split_whitespace().collect::<Vec<_>>().join(" ");
+                assert!(plain.contains(&expected), "{command:?}: {stdout}");
+            }
+            if command == ["decide", "--help"] {
+                for value in ["resend", "rerun", "correction", "supersede"] {
+                    assert!(stdout.contains(&format!("{value}:")), "{stdout}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 // ADR 0039: the explicit tag scopes the command's diagnostic output.
 #[test]
 fn doctor_renders_in_albanian() -> Result<(), Box<dyn std::error::Error>> {

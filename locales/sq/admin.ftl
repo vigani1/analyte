@@ -479,7 +479,7 @@ admin-help-audited = Çdo zgjedhje kërkon një arsye dhe regjistron kush e bër
 
 admin-help-left-alone = Një artikull për të cilin askush nuk vendos mbetet këtu. Analyte nuk e dërgon dhe nuk e fshin kurrë vetë.
 
-admin-help-notices = Nëse njoftimet për shqyrtim janë aktive për një aplikacion laboratori, ai aplikacion shfaq artikujt që presin këtu dhe merr një njoftim mbyllës sapo secili zgjidhet. Vendimi merret gjithmonë vetëm këtu.
+admin-help-notices = Nëse njoftimet për shqyrtim janë aktive për një aplikacion laboratori, ai aplikacion shfaq çështjet që presin shqyrtim dhe merr një njoftim mbyllës sapo secila zgjidhet. Stafi e merr vendimin në Analyte.
 
 admin-left-every-byte-exactly-in-hex-right-the-same = Majtas: çdo bajt saktësisht, në heks. Djathtas: të njëjtat bajtë si teksti, me bajtë që nuk janë shkronja të thjeshta ose shenja të shfaqura si pika.
 
@@ -1958,10 +1958,6 @@ admin-the-lab-app-sent-other-content-under-version-of = Aplikacioni i laboratori
 admin-not-named-in-its-definition = Nuk përmendet në përkufizimin e tij
 
 admin-only-when-its-program-entry-has-capture-true = Vetëm kur hyrja e tij në program ka kapje = e vërtetë
-
-admin-awos = awos:{ $order }:{ $item }
-
-admin-notes-after = shënime-pas:{ $after }
 
 admin-not-recorded-older-data-analyte-does-not-guess-them = I pa regjistruar (të dhëna më të vjetra); Analyte nuk i merr me mend ato
 

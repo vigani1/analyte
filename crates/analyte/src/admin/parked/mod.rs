@@ -14,6 +14,7 @@ mod raw;
 pub(super) use dialog::checked;
 pub(super) use page::RawRequest;
 pub(super) use raw::{RAW_VIEW, RawError};
+pub use raw::{Request as RawRequestArgs, print as print_raw};
 
 /// What an item is about in a few words, written for the middle of an
 /// Activity line, and its tone, as its card on Needs review shows them.
@@ -559,6 +560,73 @@ async fn read_item(state: &Context, id: i64, after: u64) -> Result<Option<ItemRe
         .store
         .read::<_, CommandError>(deadline()?, move |s| query.run(s))
         .await?)
+}
+
+/// Prints one page of a Needs review item, using its stored history and linked records.
+///
+/// # Errors
+/// Reports invalid cursors, missing items, store and audit failures, and output errors.
+pub async fn print_item(
+    program: &Program,
+    actor: Identifier,
+    id: i64,
+    after: u64,
+) -> Result<(), Error> {
+    use crate::admin::command::evidence_line as say;
+
+    let query = ItemQuery::new(id, after)?;
+    let audit = Audit {
+        actor,
+        action: Identifier::new("parked-show")?,
+        targets: vec![Identifier::new(&id.to_string())?],
+        time: Timestamp::now().as_second(),
+        reason: analyte_model::Reason::new("operator inspected parked item")?,
+    };
+    let mut store = crate::open_system_store(program).await?;
+    let read = store
+        .request::<_, CommandError>(deadline()?, move |store| {
+            store.audit(&audit)?;
+            query.run(store)
+        })
+        .await;
+    store.shutdown(deadline()?).await?;
+    let read = read?
+        .ok_or(OperatorError::Conflict)
+        .map_err(CommandError::from)?;
+    let category = Category::of(&read.parked);
+    let settled = resolution(read.resolution.as_deref());
+    say(&category.shown)?;
+    say(if read.resolution.is_none() {
+        tr("admin-open")
+    } else {
+        tr("admin-resolved")
+    })?;
+    say(&format!("{}{}", category.why.lead, category.why.text.shown))?;
+    if read.resolution.is_none() {
+        say(category.guidance)?;
+    }
+    let now = Timestamp::now();
+    for pair in linked_pairs(&read.linked, now) {
+        say(&format!("{}: {}", pair.term, pair.value.plain()))?;
+    }
+    for entry in history(&read, settled.as_ref(), now) {
+        if let Some(when) = entry.when {
+            say(&when.shown)?;
+        }
+        say(&format!("{} — {}", entry.text, entry.who))?;
+    }
+    for detail in support(&read, category.support, settled.as_ref()) {
+        say(&detail)?;
+    }
+    let next = read.after.saturating_add(read.linked.len());
+    if next < read.parked.targets.len() {
+        let options = format!("--after {next}");
+        say(&tr_args(
+            "cli-continue-with-options",
+            [("options", options.into())],
+        ))?;
+    }
+    Ok(())
 }
 
 async fn item(

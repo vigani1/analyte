@@ -479,7 +479,7 @@ admin-help-audited = Chaque choix demande une raison et enregistre qui l’a fai
 
 admin-help-left-alone = Un élément sur lequel personne ne décide reste ici. Analyte ne l’envoie ni ne le supprime jamais de lui-même.
 
-admin-help-notices = Si les avis À vérifier sont activés pour une application de laboratoire, celle-ci affiche les éléments qui attendent ici et reçoit un avis de clôture dès que chacun est réglé. La décision se prend toujours ici seulement.
+admin-help-notices = Si les avis À vérifier sont activés pour une application de laboratoire, celle-ci affiche les éléments en attente de vérification et reçoit un avis de clôture dès que chacun est réglé. Le personnel prend la décision dans Analyte.
 
 admin-left-every-byte-exactly-in-hex-right-the-same = À gauche : chaque octet exactement, en hexadécimal. À droite : les mêmes octets sous forme de texte, les octets qui ne sont pas de simples lettres ou signes étant affichés sous forme de points.
 
@@ -1978,10 +1978,6 @@ admin-the-lab-app-sent-other-content-under-version-of = L’application de labor
 admin-not-named-in-its-definition = Non nommé dans sa définition
 
 admin-only-when-its-program-entry-has-capture-true = Uniquement si son entrée dans le fichier du programme a capture = true
-
-admin-awos = awos:{ $order }:{ $item }
-
-admin-notes-after = notes-after:{ $after }
 
 admin-not-recorded-older-data-analyte-does-not-guess-them = Non enregistré (données plus anciennes) ; Analyte ne les devine pas
 

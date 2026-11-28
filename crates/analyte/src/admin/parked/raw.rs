@@ -64,10 +64,15 @@ const RAW_PAGE: usize = 4096;
 /// text; Activity does not list these views as changes.
 pub(in crate::admin) const RAW_VIEW: &str = "admin-raw-view";
 
-#[derive(Deserialize)]
+/// Which protected bytes to display for a parked item's linked record.
+#[derive(clap::ValueEnum, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Source {
+    /// The complete message as stored.
+    #[value(help = tr("admin-the-message-as-stored"))]
     Receipt,
+    /// Individual frames as received.
+    #[value(help = tr("admin-the-pieces-as-they-arrived-from-the-machine"))]
     Frames,
 }
 
@@ -85,6 +90,21 @@ pub(in crate::admin) struct RawForm {
     reason: String,
 }
 
+/// The linked record and cursor for an audited view of protected bytes.
+#[derive(clap::Args)]
+pub struct Request {
+    #[arg(help = tr("cli-help-main-parked-raw-target"), value_parser = Identifier::new)]
+    target: Identifier,
+    #[arg(long, value_enum, help = tr("cli-help-main-parked-raw-source"))]
+    source: Source,
+    #[arg(long, default_value_t = 0, help = tr("cli-help-main-parked-raw-after"))]
+    after: u64,
+    #[arg(long, default_value_t = 0, help = tr("cli-help-main-parked-raw-offset"))]
+    offset: u64,
+    #[arg(long, help = tr("cli-help-main-parked-reason"))]
+    reason: String,
+}
+
 struct RawPage {
     bytes: Vec<u8>,
     next: Option<RawCursor>,
@@ -96,7 +116,7 @@ struct RawCursor {
     offset: u64,
 }
 
-fn read_raw(s: &Store, form: &RawForm) -> Result<Option<RawPage>, RawError> {
+fn read_raw(s: &Store, form: &Request) -> Result<Option<RawPage>, RawError> {
     match form.source {
         Source::Receipt => {
             if form.offset != 0 {
@@ -200,6 +220,13 @@ pub(in crate::admin) async fn raw(
     if !session.csrf_valid(&form.csrf) {
         return Problem::FormExpired.page(&state, Some(&session), Section::NeedsReview(Some(id)));
     }
+    let form = Request {
+        target: form.target,
+        source: form.source,
+        after: form.after,
+        offset: form.offset,
+        reason: form.reason,
+    };
     let target = form.target.clone();
     let source = form.source.as_str();
     let what = form.source.what();
@@ -208,44 +235,7 @@ pub(in crate::admin) async fn raw(
         offset: form.offset,
     };
     let typed = form.reason.clone();
-    let shown = async {
-        let reason = Reason::new(if form.reason.is_empty() {
-            "operator requested raw evidence"
-        } else {
-            &form.reason
-        })?;
-        let audit = Audit {
-            actor: actor.clone(),
-            action: Identifier::new(RAW_VIEW)?,
-            targets: vec![
-                Identifier::new(&format!("parked:{id}"))?,
-                target.clone(),
-                Identifier::new(&format!("{source}-offset:{}:{}", form.after, form.offset))?,
-            ],
-            time: Timestamp::now().as_second(),
-            reason,
-        };
-        Ok::<_, Error>(
-            state
-                .store
-                .request::<_, RawError>(deadline()?, move |s| {
-                    let Some(row) = s.parked_item(id)? else {
-                        return Ok(Shown::NoItem);
-                    };
-                    let evidence = row.details().map_err(OperatorError::from)?;
-                    if !evidence.targets.contains(&form.target) {
-                        return Err(OperatorError::AuditMismatch.into());
-                    }
-                    let Some(page) = read_raw(s, &form)? else {
-                        return Ok(Shown::Nothing);
-                    };
-                    s.audit(&audit)?;
-                    Ok(Shown::Page(page, s.parked_counts()?))
-                })
-                .await?,
-        )
-    }
-    .await;
+    let shown = read_audited(&state.store, id, actor.clone(), form).await;
     let (page, counts) = match shown {
         Ok(Shown::Page(page, counts)) => (page, counts),
         Ok(Shown::NoItem) => {
@@ -286,6 +276,86 @@ pub(in crate::admin) async fn raw(
         StatusCode::OK,
         view.render(),
     )
+}
+
+/// Show one bounded, audited page of original bytes. Output can contain patient data.
+///
+/// # Errors
+/// Reports invalid evidence or cursor, store and audit failures, and output errors.
+pub async fn print(
+    program: &crate::installation::config::Program,
+    id: i64,
+    actor: Identifier,
+    request: Request,
+) -> Result<(), Error> {
+    use crate::operator::display::line;
+
+    let mut store = crate::open_system_store(program).await?;
+    let shown = read_audited(&store, id, actor, request).await;
+    store.shutdown(deadline()?).await?;
+    match shown? {
+        Shown::NoItem => Err(OperatorError::Conflict.into()),
+        Shown::Nothing => Ok(line(tr("cli-no-more-raw-evidence"))?),
+        Shown::Page(page, _) => {
+            line(tr("setup-bytes-received-may-contain-patient-data"))?;
+            for text in dump(&page.bytes) {
+                line(&text)?;
+            }
+            if let Some(next) = page.next {
+                let options = format!("--after {} --offset {}", next.after, next.offset);
+                line(&tr_args(
+                    "cli-continue-with-options",
+                    [("options", options.into())],
+                ))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+async fn read_audited(
+    store: &analyte_store::Handle,
+    id: i64,
+    actor: Identifier,
+    form: Request,
+) -> Result<Shown, Error> {
+    let reason = Reason::new(if form.reason.is_empty() {
+        "operator requested raw evidence"
+    } else {
+        &form.reason
+    })?;
+    let audit = Audit {
+        actor,
+        action: Identifier::new(RAW_VIEW)?,
+        targets: vec![
+            Identifier::new(&format!("parked:{id}"))?,
+            form.target.clone(),
+            Identifier::new(&format!(
+                "{}-offset:{}:{}",
+                form.source.as_str(),
+                form.after,
+                form.offset
+            ))?,
+        ],
+        time: Timestamp::now().as_second(),
+        reason,
+    };
+    Ok(store
+        .request::<_, RawError>(deadline()?, move |s| {
+            let Some(row) = s.parked_item(id)? else {
+                return Ok(Shown::NoItem);
+            };
+            let evidence = row.details().map_err(OperatorError::from)?;
+            if !evidence.targets.contains(&form.target) {
+                return Err(OperatorError::AuditMismatch.into());
+            }
+            let Some(page) = read_raw(s, &form)? else {
+                return Ok(Shown::Nothing);
+            };
+            s.audit(&audit)?;
+            Ok(Shown::Page(page, s.parked_counts()?))
+        })
+        .await?)
 }
 
 /// The page showing `page`'s bytes of `target`, read from `source` at `cursor`,

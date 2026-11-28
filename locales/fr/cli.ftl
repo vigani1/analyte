@@ -29,10 +29,6 @@ cli-actor-is-required-for-recovery-commands = --actor est obligatoire pour les c
 
 cli-dispatched-in-main = distribué dans main
 
-cli-reprocess-must-use-the-recovery-entry-point = le retraitement doit passer par le point d’entrée de récupération
-
-cli-resolve-must-use-the-recovery-entry-point = la résolution doit passer par le point d’entrée de récupération
-
 cli-no-machines-add-one-on-the-setup-page = aucun automate : ajoutez-en un sur la page Configuration
 
 cli-delivery-queued-with-its-original-id-and-bytes = Transmission mise en file d’attente avec son ID et ses octets d’origine.
@@ -131,7 +127,9 @@ cli-help-main-command-status = Lignes techniques d’état pour le support : al
 
 cli-help-main-command-parked = À vérifier : éléments qu’Analyte a conservés mais n’a pas pu traiter. `review` et `parked` sont la même commande
 
-cli-help-main-command-receipts = Retraite un message stocké avec les paramètres actuels
+cli-help-main-command-receipts = Consulter les lectures conservées ou traiter de nouveau un message
+
+cli-help-receipt-reading-id = ID du message conservé
 
 cli-help-main-command-deliveries = Transmissions aux applications de laboratoire : lister, renvoyer
 
@@ -150,6 +148,56 @@ cli-help-main-parked-suggestions = Lister les suggestions d’échantillons manq
 cli-help-main-parked-decide = Confirmer une comparaison de mesures affichée
 
 cli-help-main-parked-list-after = Continuer après le dernier ID d’une page limitée précédente
+
+cli-help-main-parked-explain = Expliquer chaque choix de la rubrique « À vérifier »
+
+cli-help-main-parked-list = Lister les éléments à vérifier
+
+cli-help-main-parked-show = Afficher un élément à vérifier et les références des preuves conservées
+
+cli-help-main-parked-reprocess = Traiter de nouveau le message d’origine avec les paramètres actuels
+
+cli-help-main-parked-resolve = Marquer un élément comme résolu et le conserver dans l’historique
+
+cli-help-main-parked-id = ID de l’élément dans la liste « À vérifier »
+
+cli-help-main-parked-decision = Choix à enregistrer pour la comparaison affichée
+
+cli-help-main-parked-snapshot = Instantané de confirmation affiché par la comparaison
+
+cli-help-main-parked-reason = Motif conservé avec votre choix dans le journal d’audit
+
+cli-help-main-parked-supersede = Résoudre un résultat retenu qui correspond à un message ultérieur du même automate avec un ID d’échantillon.
+
+cli-help-main-parked-open = Afficher uniquement les éléments qui restent à vérifier
+
+cli-help-main-parked-resolved = Afficher uniquement les éléments résolus
+
+cli-help-main-parked-show-after = Reprendre après les enregistrements liés déjà affichés
+
+cli-help-main-parked-raw = Afficher les octets d’origine d’un enregistrement lié. La sortie peut contenir des données de patients et la consultation est auditée
+
+cli-help-main-parked-raw-target = ID de l’enregistrement lié indiqué dans l’élément
+
+cli-help-main-parked-raw-source = Lire le message conservé ou les trames telles qu’elles ont été reçues
+
+cli-help-main-parked-raw-after = Reprendre à la position affichée pour la page suivante
+
+cli-help-main-parked-raw-offset = Reprendre au décalage en octets affiché pour la page suivante
+
+cli-no-more-raw-evidence = Aucun octet d’origine à cette position.
+
+cli-continue-with-options = Pour continuer, relancez la commande avec { $options }.
+
+cli-help-order-item = Afficher l’historique d’un élément de commande automate. La consultation est auditée et peut afficher un ID d’échantillon
+
+cli-help-order-item-index = Indice de l’élément dans cette commande automate
+
+cli-help-order-item-notes = Afficher les notes de l’automate. La sortie est auditée et peut contenir des données de patients
+
+cli-help-receipt-reading = Montrer comment un message conservé a été lu, y compris les écarts par rapport à la norme
+
+cli-help-receipt-reading-version = Numéro de lecture, à partir de 1
 
 cli-about = Service fidèle de réception des analyseurs
 

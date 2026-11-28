@@ -472,7 +472,7 @@ admin-help-audited = Every choice asks for a reason and records who made it and 
 
 admin-help-left-alone = An item that nobody decides on stays here. Analyte never sends or deletes it by itself.
 
-admin-help-notices = If Needs review notices are on for a lab app, that lab app shows the items waiting here and gets a closing notice once each one is settled. The decision is still made only here.
+admin-help-notices = If Needs review notices are on for a lab app, that lab app shows the items waiting for review and gets a closing notice once each one is settled. Staff make the decision in Analyte.
 
 admin-left-every-byte-exactly-in-hex-right-the-same = Left: every byte exactly, in hex. Right: the same bytes as text, with bytes that are not plain letters or signs shown as dots.
 
@@ -1955,10 +1955,6 @@ admin-the-lab-app-sent-other-content-under-version-of = The lab app sent other c
 admin-not-named-in-its-definition = Not named in its definition
 
 admin-only-when-its-program-entry-has-capture-true = Only when its program entry has capture = true
-
-admin-awos = awos:{ $order }:{ $item }
-
-admin-notes-after = notes-after:{ $after }
 
 admin-not-recorded-older-data-analyte-does-not-guess-them = Not recorded (older data); Analyte does not guess them
 

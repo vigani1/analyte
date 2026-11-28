@@ -1,9 +1,8 @@
 # Commands
 
-Everything the admin pages and the desktop app show or do can also be done
-from PowerShell with `analyte.exe`. This page lists every command, grouped by
-task, with one example each. The pages and the commands use the same rules
-and the same words; only the layout differs.
+Run the engine and manage the lab from PowerShell with `analyte.exe`.
+This page lists commands by task and records how they correspond to the
+admin pages in the [route table](#admin-routes-and-commands).
 
 ## Before you start
 
@@ -30,8 +29,9 @@ Set-Alias analyte "C:\Program Files\Analyte\analyte.exe"   # only without the PA
 - `--json` (where offered) prints the same answer for scripts.
 - Long lists come in pages: each page ends with the exact command for the
   next one (`--after` or `--before`).
-- No command prints a key, a token or a result value. Lists that show sample
-  IDs say so in their help (`analyte <command> --help`).
+- Treat review comparisons, original messages, analyzer notes and lists that
+  show sample IDs as protected output. Token rotation prints the new admin
+  credential once.
 - Tab completion: `analyte completions powershell | Out-String | Invoke-Expression`
   (add it to your PowerShell profile to keep it).
 
@@ -116,24 +116,34 @@ reads them from standard input. Details are in [Connect](connect.md#from-the-com
 
 `review` and `parked` are the same command.
 
+Run `analyte parked explain` or `analyte parked decide --help` for the same
+choice guidance shown on the admin pages. Add `--lang <tag>` to choose a
+language for the command.
+
 Use `analyte --actor OPERATOR parked compare ITEM` to inspect an eligible
 comparison and get its snapshot. Use `analyte --actor OPERATOR parked
 suggestions` to list missing-tube-ID suggestions for one page of open
 items. Follow the printed `--after` cursor for more.
 
 Confirm with `analyte --actor OPERATOR parked decide ITEM ACTION --snapshot
-SNAPSHOT --reason "Checked analyzer history"`. Use `resend`, `rerun`,
-`correction` or `supersede` for ACTION. `correction` is offered only when
-the comparison prints `"correctable": true`; the lab app then replaces the
-earlier value, so check the machine first. Both comparison and confirmation
-are audited. Keep
-the command output in a protected location because it shows result data.
+SNAPSHOT --reason "Checked analyzer history"`. Both comparison and
+confirmation are audited. Keep comparison output in a protected location
+because it shows result data.
 If confirmation reports a changed comparison, read it again.
+
+| Decision | Effect |
+| --- | --- |
+| `resend` | Records that the analyzer sent the same result again. No new result goes to the lab app. |
+| `rerun` | Records a new measurement from the same sample and test, and sends it as a new result. The earlier result remains in the lab app. |
+| `correction` | Sends a new revision of the earlier result so the lab app replaces its earlier value. Check the analyzer first, then use this choice only when the comparison reports `"correctable": true`. |
+| `supersede` | Resolves a held result without a sample ID when it matches a later message from the same analyzer with a sample ID. The later message counts and nothing extra is sent. |
 
 | Task | Command |
 | --- | --- |
-| List items that need review | `analyte --actor it-anna review list` |
-| Show one item (protected evidence) | `analyte --actor it-anna review show 12` |
+| List review items, with optional `--open` or `--resolved` filters | `analyte --actor it-anna review list --open` |
+| Show one item, its history and linked record IDs | `analyte --actor it-anna review show 12` |
+| Show one audited page of original bytes, which can contain patient data | `analyte --actor it-anna review raw 12 <record-id> --source receipt --reason "Checking analyzer history"` |
+| Show one reading of a stored message and its departures from the standard | `analyte receipts reading <message-id> --version 1` |
 | Process an item again with the current settings | `analyte --actor it-anna review reprocess 12 --reason "Definition fixed"` |
 | Mark an item resolved (nothing is deleted) | `analyte --actor it-anna review resolve 12 --reason "Checked with the lab"` |
 | Process one stored message again | `analyte --actor it-anna receipts reprocess <message-id> --reason "Definition fixed"` |
@@ -152,6 +162,8 @@ If confirmation reports a changed comparison, read it again.
 | --- | --- |
 | List machine orders and their state | `analyte --actor it-anna orders list` |
 | Orders a machine cancelled on its own (shows sample IDs, as the page does) | `analyte --actor it-anna orders cancelled` |
+| Show an order item's history (audited, may show a sample ID) | `analyte --actor it-anna order-item 7 1` |
+| Reveal the analyzer's original notes (audited, may show patient data) | `analyte --actor it-anna order-item 7 1 --notes --reason "Checking analyzer history"` |
 | Record what really happened to an order with an unknown outcome | `analyte --actor it-anna orders reconcile 7 --as accepted --reason "Seen on the machine"` |
 | Resume order sending after a restore, once reconciled | `analyte --actor it-anna orders resume-after-restore --reason "All machines reconciled"` |
 
@@ -208,3 +220,72 @@ For an Autolyser model that leaves the poll cadence to the lab, pass
 `machines models` lists the question alongside any `--choice NAME=VALUE`
 settings. `machines list --json` exposes the saved
 `autolyser_poll_seconds` and `doctor` reports the interval in use.
+
+## Admin routes and commands
+
+Every registered route appears here. The layout check compares this table with
+the router, and a CLI test checks the listed commands and options against Clap.
+Browser controls and internal endpoints are marked by purpose. The notes
+identify the information that is still specific to a page.
+
+| Method | Route | Command | Notes |
+| --- | --- | --- | --- |
+| GET | `/` | `analyte overview` | |
+| GET | `/overview/verdict` | `analyte overview --json` | |
+| GET | `/machines` | `analyte machines list` | |
+| GET | `/machines.json` | `analyte machines list --json` | |
+| GET | `/machines/{id}` | `analyte machines list`, `analyte activity --machine`, `analyte receipts reading` | These cover live status, stored activity and readings. The page’s complete live detail and software-version history are pending a shared engine view. |
+| POST | `/machines/{id}/confirm-software` | `analyte confirm-software` | |
+| GET | `/receipts/{id}/departures` | `analyte receipts reading` | |
+| GET | `/static/{*path}` | — | Internal page assets. |
+| GET | `/status` | `analyte overview --json` | |
+| GET | `/proof` | — | Internal engine authentication for the CLI. |
+| GET | `/login` | — | Browser sign-in. The CLI uses local OS file permissions and records the supplied actor. |
+| POST | `/login` | — | Opens a browser session. |
+| GET | `/login/windows` | — | Opens a browser session with Windows sign-in. |
+| POST | `/logout` | — | Closes a browser session. |
+| GET | `/retention` | `analyte data-keeping` | |
+| POST | `/retention` | `analyte holds receipt`, `analyte holds order` | Use `--release` to release the hold. |
+| GET | `/settings` | `analyte doctor`, `analyte lab-apps list` | These cover diagnostics and key sources. The full inventory of settings loaded by the running engine has no CLI view yet. |
+| POST | `/settings/language` | `analyte --lang` | Language is scoped to the command on the CLI and saved to the browser profile on the page. |
+| GET | `/activity` | `analyte activity` | |
+| GET | `/events` | — | Internal browser refresh stream. |
+| GET | `/parked` | `analyte parked list --open`, `analyte parked list --resolved`, `analyte parked explain` | |
+| GET | `/parked/{id}` | `analyte parked show` | |
+| POST | `/parked/{id}/raw` | `analyte parked raw` | |
+| GET | `/parked/{id}/reprocess` | `analyte parked reprocess --help` | Confirmation form. |
+| POST | `/parked/{id}/reprocess` | `analyte parked reprocess` | |
+| GET | `/parked/{id}/measurement` | `analyte parked compare`, `analyte parked suggestions` | |
+| POST | `/parked/{id}/measurement` | `analyte parked decide` | |
+| GET | `/parked/{id}/resolve` | `analyte parked resolve --help` | Confirmation form. |
+| POST | `/parked/{id}/resolve` | `analyte parked resolve` | |
+| GET | `/orders` | `analyte orders list` | |
+| GET | `/analyzer-cancelled` | `analyte orders cancelled` | |
+| GET | `/awos/{order}/{item}` | `analyte order-item` | |
+| POST | `/awos/{order}/{item}/raw` | `analyte order-item --notes` | |
+| GET | `/deliveries` | `analyte deliveries list` | |
+| GET | `/deliveries/{id}/resend` | `analyte deliveries resend --help` | Confirmation form. |
+| POST | `/deliveries/{id}/resend` | `analyte deliveries resend` | |
+| GET | `/setup` | `analyte machines list`, `analyte lab-apps list` | |
+| POST | `/setup/restart` | `Restart-Service Analyte`, `systemctl restart analyte` | Restart through the OS service manager. The page’s restart audit is specific to its signed-in session. |
+| GET | `/setup/lab-apps` | `analyte lab-apps list` | |
+| GET | `/setup/lab-apps/new` | `analyte lab-apps add --help` | |
+| POST | `/setup/lab-apps/new` | `analyte lab-apps add` | |
+| GET | `/setup/lab-apps/{name}` | `analyte lab-apps list`, `analyte lab-apps set --help` | |
+| POST | `/setup/lab-apps/{name}` | `analyte lab-apps set`, `analyte lab-apps keys` | |
+| GET | `/setup/lab-apps/{name}/remove` | `analyte lab-apps remove --help` | Confirmation form. |
+| POST | `/setup/lab-apps/{name}/remove` | `analyte lab-apps remove` | |
+| GET | `/setup/first` | `analyte machines models`, `analyte machines add --help` | |
+| GET | `/setup/listen` | `analyte machines test` | The CLI prints progress in the terminal that started the test. |
+| POST | `/setup/listen/stop` | `analyte machines test` | Stop a CLI test with Ctrl+C in its terminal. |
+| GET | `/setup/add` | `analyte machines add --help` | |
+| POST | `/setup/add` | `analyte machines add` | |
+| GET | `/setup/{id}` | `analyte machines models`, `analyte machines set --help` | |
+| POST | `/setup/{id}` | `analyte machines set` | |
+| GET | `/setup/{id}/connection` | `analyte machines ports`, `analyte machines set --help` | |
+| GET | `/setup/{id}/test` | `analyte machines test --help` | |
+| GET | `/setup/{id}/save` | `analyte machines set --dry-run` | |
+| POST | `/setup/{id}/listen` | `analyte machines test` | |
+| GET | `/setup/{id}/remove` | `analyte machines remove --help` | Confirmation form. |
+| POST | `/setup/{id}/remove` | `analyte machines remove` | |
+| POST | `/command/lab-apps` | `analyte lab-apps add`, `analyte lab-apps set`, `analyte lab-apps keys`, `analyte lab-apps remove` | Internal relay for these CLI commands. |

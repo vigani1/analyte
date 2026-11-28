@@ -8,8 +8,9 @@ Status on 2026-11-18, in plain words:
   work lists through one order path that never resends, delivers to apps under
   contract v1 and replays recordings. LAW status notices
   ([ADR 0016](adr/0016-awos-status-notifications.md)) show on the admin page
-  only. Service installs, backup and restore, the admin page, alerts with named
-  responders, retention, the release process and the guides exist too.
+  and through `analyte order-item`. Service installs, backup and restore,
+  the admin page, alerts with named responders, retention, the release
+  process and the guides exist too.
 - **Not yet:** no machine config is qualified, and nothing has met a real
   machine. Since 2026-11-26, five first-lab models ship full definitions
   written from their manuals, at level documented. Each protocol checklist
