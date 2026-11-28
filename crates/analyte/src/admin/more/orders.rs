@@ -1,15 +1,21 @@
 //! Serves Machine orders (GET /orders): the All, Unknown and Cancelled filters with their counts, then one row per order Analyte sent to a machine with its four separate states.
 use super::next_href;
-use super::page::{Look, OrderRow, Orders};
+use super::page::{List, Look, OrderRow, Orders};
+use crate::admin::command::{
+    self,
+    live::Lines,
+    pages::{audit, with_store},
+};
 use crate::admin::error::CommandError;
 use crate::admin::server::sessions::Session;
 use crate::admin::view::list::{Empty, PAGE, cursor_value, one_page};
 use crate::admin::view::{Tab, format, frame::Frame, report::Chip};
 use crate::admin::{Error, server::Context};
 use crate::deadline;
+use crate::installation::config::Program;
 use analyte_i18n::{message as tr_args, text as tr};
-use analyte_model::OrderState;
-use analyte_store::{CachedOrder, MachineOrder, MachineOrderFilter};
+use analyte_model::{Identifier, OrderState};
+use analyte_store::{CachedOrder, Handle, MachineOrder, MachineOrderFilter};
 use askama::Template as _;
 use axum::{
     Extension,
@@ -21,18 +27,22 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 /// Which orders the list shows; the sidebar's link opens them all.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
-enum Show {
+pub enum OrderShow {
+    /// Every machine order.
     #[default]
+    #[value(help = tr("admin-all"))]
     All,
     /// Orders whose outcome is unknown: check the machine.
+    #[value(help = tr("admin-unknown"))]
     Unknown,
     /// Orders the lab app cancelled and the machine confirmed.
+    #[value(help = tr("admin-cancelled"))]
     Cancelled,
 }
 
-impl Show {
+impl OrderShow {
     const fn state(self) -> Option<OrderState> {
         match self {
             Self::All => None,
@@ -55,7 +65,7 @@ impl Show {
 #[serde(deny_unknown_fields)]
 pub(in crate::admin) struct OrdersQuery {
     #[serde(default)]
-    show: Show,
+    show: OrderShow,
     #[serde(default, deserialize_with = "cursor_value")]
     after: u64,
 }
@@ -78,22 +88,81 @@ pub(in crate::admin) async fn orders(
         &state,
         session.as_ref(),
         Tab::MachineOrders,
-        read(&state, query),
-        |read, session, now| page(&state, session, show, &read, now).render(),
+        read(&state.store, show, query.after, None),
+        |read, session, now| {
+            Orders {
+                frame: Frame::new(
+                    &state,
+                    Tab::MachineOrders,
+                    Tab::MachineOrders.label(),
+                    None,
+                    session,
+                    now,
+                ),
+                paused: read.paused,
+                list: list(show, &read, now, |machine| {
+                    state.machine_model(machine).map(str::to_owned)
+                }),
+            }
+            .render()
+        },
     )
     .await
 }
 
-async fn read(state: &Context, query: OrdersQuery) -> Result<Read, Error> {
-    let after = i64::try_from(query.after)?;
-    let filter = move |after| MachineOrderFilter {
-        after,
-        machine: None,
-        state: query.show.state(),
-    };
-    Ok(state
-        .store
+/// Prints the bounded order list and records the local operator before revealing sample IDs.
+/// # Errors
+/// Reports store, audit, cursor and output failures.
+pub async fn print_orders(
+    program: &Program,
+    actor: Identifier,
+    after: u64,
+    machine: Option<Identifier>,
+    show: OrderShow,
+) -> Result<(), Error> {
+    order_lines(program, actor, after, machine, show)
+        .await?
+        .print()
+}
+
+pub(in crate::admin) async fn order_lines(
+    program: &Program,
+    actor: Identifier,
+    after: u64,
+    machine: Option<Identifier>,
+    show: OrderShow,
+) -> Result<Lines, Error> {
+    let read = with_store(program, async |store| {
+        let rows = read(store, show, after, machine).await?;
+        audit(
+            store,
+            actor,
+            "orders-list",
+            "operator inspected machine orders",
+        )
+        .await?;
+        Ok(rows)
+    })
+    .await?;
+    let models = command::models(program);
+    let list = list(show, &read, Timestamp::now(), |id| models.get(id).cloned());
+    Ok(super::printed::orders(list, read.paused))
+}
+
+async fn read(
+    store: &Handle,
+    show: OrderShow,
+    after: u64,
+    machine: Option<Identifier>,
+) -> Result<Read, Error> {
+    let after = i64::try_from(after)?;
+    Ok(store
         .read::<_, CommandError>(deadline()?, move |s| {
+            let filter = |after| MachineOrderFilter {
+                after,
+                machine: machine.clone(),
+                state: show.state(),
+            };
             let (orders, more) = one_page::<_, CommandError>(
                 s.machine_orders_up_to(&filter(after), PAGE + 1)?,
                 PAGE,
@@ -108,7 +177,7 @@ async fn read(state: &Context, query: OrdersQuery) -> Result<Read, Error> {
                 .collect::<Result<_, _>>()?;
             Ok(Read {
                 paused: s.restore_unreconciled()?,
-                counts: s.machine_order_counts()?,
+                counts: s.machine_order_counts_for(machine.as_ref())?,
                 orders,
                 more,
             })
@@ -116,13 +185,12 @@ async fn read(state: &Context, query: OrdersQuery) -> Result<Read, Error> {
         .await?)
 }
 
-fn page(
-    state: &Context,
-    session: Option<&Session>,
-    show: Show,
+fn list(
+    show: OrderShow,
     read: &Read,
     now: Timestamp,
-) -> Orders {
+    model: impl Fn(&str) -> Option<String>,
+) -> List<OrderRow> {
     let count = |wanted: Option<OrderState>| -> u64 {
         read.counts
             .iter()
@@ -131,9 +199,9 @@ fn page(
             .sum()
     };
     let chips = [
-        (Show::All, tr("admin-all")),
-        (Show::Unknown, tr("admin-unknown")),
-        (Show::Cancelled, tr("admin-cancelled")),
+        (OrderShow::All, tr("admin-all")),
+        (OrderShow::Unknown, tr("admin-unknown")),
+        (OrderShow::Cancelled, tr("admin-cancelled")),
     ]
     .into_iter()
     .map(|(filter, label)| Chip {
@@ -147,26 +215,24 @@ fn page(
         .orders
         .last()
         .filter(|_| read.more)
-        .map(|(last, _)| next_href(show.href(), last.id));
+        .map(|(last, _)| (last.id, next_href(show.href(), last.id)));
     let empty = read
         .orders
         .is_empty()
         .then(|| empty(show, count(show.state())));
-    Orders {
-        frame: Frame::new(
-            state,
-            Tab::MachineOrders,
-            Tab::MachineOrders.label(),
-            None,
-            session,
-            now,
-        ),
+    List {
         chips,
-        paused: read.paused,
         rows: read
             .orders
             .iter()
-            .map(|(order, cached)| row(state, order, cached.as_ref(), now))
+            .map(|(order, cached)| {
+                row(
+                    order,
+                    cached.as_ref(),
+                    now,
+                    model(order.key.machine.as_str()),
+                )
+            })
             .collect(),
         empty,
         next,
@@ -174,33 +240,33 @@ fn page(
 }
 
 /// What a filter with nothing on this page says.
-fn empty(show: Show, shown: u64) -> Empty {
+fn empty(show: OrderShow, shown: u64) -> Empty {
     if shown > 0 {
         return Empty {
             good: false,
             title: tr("admin-no-more-orders"),
             text: tr("admin-this-page-is-past-the-last-order"),
-            link: Some((Show::All.href(), format::first_page().into())),
+            link: Some((OrderShow::All.href(), format::first_page().into())),
         };
     }
     match show {
-        Show::All => Empty {
+        OrderShow::All => Empty {
             good: false,
             title: tr("admin-no-orders-yet"),
             text: tr("admin-orders-analyte-sends-from-a-lab-app-to-a"),
             link: None,
         },
-        Show::Unknown => Empty {
+        OrderShow::Unknown => Empty {
             good: false,
             title: tr("admin-no-order-with-an-unknown-outcome"),
             text: tr("admin-every-order-sent-to-a-machine-has-a-known"),
-            link: Some((Show::All.href(), tr("admin-show-all-orders").into())),
+            link: Some((OrderShow::All.href(), tr("admin-show-all-orders").into())),
         },
-        Show::Cancelled => Empty {
+        OrderShow::Cancelled => Empty {
             good: false,
             title: tr("admin-no-cancelled-order"),
             text: tr("admin-no-order-was-cancelled-by-the-lab-app-and"),
-            link: Some((Show::All.href(), tr("admin-show-all-orders").into())),
+            link: Some((OrderShow::All.href(), tr("admin-show-all-orders").into())),
         },
     }
 }
@@ -208,10 +274,10 @@ fn empty(show: Show, shown: u64) -> Empty {
 /// One order's row: Analyte's own number, its lab app and the version sent
 /// stay on hover; test codes never leave the store.
 fn row(
-    state: &Context,
     order: &MachineOrder,
     cached: Option<&CachedOrder>,
     now: Timestamp,
+    model: Option<String>,
 ) -> OrderRow {
     let first = order.items.first();
     let machine_cancelled = order
@@ -253,9 +319,7 @@ fn row(
         ),
         sample: cached.map(|cached| cached.sample.as_str().to_owned()),
         machine: order.key.machine.as_str().to_owned(),
-        model: state
-            .machine_model(order.key.machine.as_str())
-            .map(str::to_owned),
+        model,
         tests: tests(order),
         status,
         link,

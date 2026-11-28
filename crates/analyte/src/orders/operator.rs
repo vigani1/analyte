@@ -3,7 +3,7 @@ use crate::operator::Error;
 use crate::{deadline, installation::config::Program};
 use analyte_i18n::text as tr;
 use analyte_model::{Identifier, OrderState, Reason};
-use analyte_store::{Audit, MachineOrderFilter};
+use analyte_store::Audit;
 use clap::{Subcommand, ValueEnum};
 
 /// Store boundaries combined by the operator's order command.
@@ -40,11 +40,14 @@ pub enum Command {
         /// Continue after this local machine-order ID.
         #[arg(help = tr("cli-help-operator-command-list-after"))]
         #[arg(long, default_value_t = 0)]
-        after: i64,
+        after: u64,
         /// Restrict the page to one installed machine.
         #[arg(help = tr("cli-help-operator-command-list-machine"))]
         #[arg(long,value_parser=Identifier::new)]
         machine: Option<Identifier>,
+        /// Lifecycle filter shared with the Machine orders page.
+        #[arg(long, value_enum, default_value = "all", help = tr("cli-help-orders-show"))]
+        show: crate::admin::command::OrderShow,
     },
     /// The Cancelled by machine page: order items a machine cancelled on its
     /// own, to check with the lab and the lab app. Shows each item's sample ID
@@ -115,11 +118,21 @@ pub async fn run(program: &Program, actor: Identifier, command: Command) -> Resu
             Vec::new(),
             Reason::new(reason)?,
         ),
-        Command::List { .. } => (
-            "orders-list",
-            Vec::new(),
-            Reason::new("operator inspected machine orders")?,
-        ),
+        Command::List {
+            after,
+            machine,
+            show,
+        } => {
+            return crate::admin::command::print_orders(
+                program,
+                actor,
+                *after,
+                machine.clone(),
+                *show,
+            )
+            .await
+            .map_err(|error| Error::Page(Box::new(error)));
+        }
         Command::Reconcile { id, reason, .. } => (
             "orders-reconcile",
             vec![Identifier::new(&id.to_string())?],
@@ -145,18 +158,10 @@ pub async fn run(program: &Program, actor: Identifier, command: Command) -> Resu
     let result = store
         .request::<_, CommandError>(deadline()?, move |store| match command {
             // Answered above, before the store opened; nothing to do here.
-            Command::Cancelled { .. } => Ok(Vec::new()),
+            Command::Cancelled { .. } | Command::List { .. } => Ok(Vec::new()),
             Command::ResumeAfterRestore { .. } => {
                 store.resume_after_restore(&audit)?;
                 Ok(Vec::new())
-            }
-            Command::List { after, machine } => {
-                store.audit(&audit)?;
-                Ok(store.machine_orders(&MachineOrderFilter {
-                    after,
-                    machine,
-                    state: None,
-                })?)
             }
             Command::Reconcile { id, outcome, .. } => {
                 let reason = audit.reason.as_str().to_owned();

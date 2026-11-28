@@ -576,3 +576,23 @@ cli-deidentify-vidas-outside-packets = Bytes außerhalb von VIDAS-Paketen
 cli-program-file-not-found = keine Programmdatei gefunden; gesucht wurde { $looked }. Geben Sie --config <Datei> an oder setzen Sie { $variable }
 
 cli-program-file-unreadable = { $path } kann nicht geprüft werden: { $error }. Die installierte Programmdatei ist nur für Administratoren lesbar: Führen Sie den Befehl als Administrator aus (eine PowerShell mit erhöhten Rechten unter Windows, sudo unter Linux), oder geben Sie --config <Datei> an
+
+cli-help-settings = Die Einstellungen anzeigen, die der laufende Dienst verwendet.
+
+cli-help-restart = Einen Neustart anfordern, im Auditprotokoll erfassen und den Dienst geordnet beenden.
+
+cli-help-restart-reason = Grund, der im Auditprotokoll erfasst wird.
+
+cli-help-machines-show = Die Angaben des laufenden Dienstes zu diesem Gerät anzeigen.
+
+cli-help-orders-show = Alle Aufträge, Aufträge mit unbekanntem Ausgang oder stornierte Aufträge anzeigen.
+
+cli-help-deliveries-list = Übermittlungen an Labor-Apps mit Proben-IDs, Status und erfassten Versuchen auflisten.
+
+cli-help-deliveries-after = Nach dieser Warteschlangennummer fortfahren.
+
+cli-help-deliveries-show = Alle oder noch nicht übermittelten Einträge anzeigen.
+
+cli-help-deliveries-reason = Grund für die Einsicht in die Übermittlungen, der im Auditprotokoll erfasst wird.
+
+cli-next-list-after = Für die nächste Seite den Befehl mit --after { $after } wiederholen.

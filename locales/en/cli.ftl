@@ -567,3 +567,23 @@ cli-deidentify-vidas-outside-packets = bytes outside VIDAS packets
 cli-program-file-not-found = no program file found; looked for { $looked }. Pass --config <file> or set { $variable }
 
 cli-program-file-unreadable = cannot check { $path }: { $error }. The installed program file is readable only by administrators: run the command as administrator (an elevated PowerShell on Windows, sudo on Linux), or pass --config <file>
+
+cli-help-settings = Show the settings in use by the running engine.
+
+cli-help-restart = Record a restart request and begin graceful engine shutdown.
+
+cli-help-restart-reason = Reason recorded in the audit.
+
+cli-help-machines-show = Show the running engine’s detail for this machine.
+
+cli-help-orders-show = Show all, unknown, or cancelled orders.
+
+cli-help-deliveries-list = List deliveries to lab apps, with sample IDs, status and recorded tries.
+
+cli-help-deliveries-after = Continue after this queue sequence.
+
+cli-help-deliveries-show = Show all or undelivered deliveries.
+
+cli-help-deliveries-reason = Reason for viewing deliveries, recorded in the audit.
+
+cli-next-list-after = For the next page, repeat the command with --after { $after }.

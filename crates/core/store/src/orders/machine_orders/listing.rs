@@ -72,10 +72,20 @@ impl Store {
     /// # Errors
     /// Reports database failures or corrupt stored states and counts.
     pub fn machine_order_counts(&self) -> Result<Vec<(OrderState, u64)>, Error> {
+        self.machine_order_counts_for(None)
+    }
+
+    /// Counts orders per lifecycle state for the selected machine, or all machines.
+    /// # Errors
+    /// Reports database failures or corrupt stored states and counts.
+    pub fn machine_order_counts_for(
+        &self,
+        machine: Option<&Identifier>,
+    ) -> Result<Vec<(OrderState, u64)>, Error> {
         let rows: Vec<(SqlOrderState, i64)> = self
             .db
-            .prepare("SELECT state,count(*) FROM machine_orders GROUP BY state ORDER BY state")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .prepare("SELECT state,count(*) FROM machine_orders WHERE (?1 IS NULL OR machine=?1) GROUP BY state ORDER BY state")?
+            .query_map([machine.map(Identifier::as_str)], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
         rows.into_iter()
             .map(|(SqlOrderState(state), count)| {

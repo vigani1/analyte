@@ -2274,3 +2274,27 @@ admin-alert-count-waits =
 admin-alert-cannot-deliver-not-configured = Übermittlung nicht möglich: Kein Gerät und keine Labor-App verwendet das Ziel { $destination }; { $waiting }. Fügen Sie Labor-App { $destination } auf der Seite „Labor-Apps“ hinzu und starten Sie neu, oder stellen Sie ihre Einstellungen wieder her; die Ergebnisse werden aufbewahrt und gesendet, sobald sie konfiguriert ist.
 
 admin-alert-cannot-deliver-keys-missing = Übermittlung nicht möglich: Der API-Schlüssel oder Signaturschlüssel für das Labor-App-Ziel { $destination } fehlt; { $waiting }, angehalten. Geben Sie den API-Schlüssel und den Signaturschlüssel für Labor-App { $destination } auf der Seite „Labor-Apps“ oder in der Umgebung des Dienstes ein und starten Sie dann neu; die Ergebnisse werden aufbewahrt und gesendet, sobald die Schlüssel gesetzt sind.
+
+admin-definition-evidence = Nachweise zur Definition
+
+admin-reading-version = Auswertung { $version }
+
+admin-software-versions-checked = Geprüfte Softwareversionen
+
+admin-software-version = Softwareversion
+
+admin-last-unexpected-software-version = Letzte unerwartete Softwareversion
+
+admin-last-seen = Zuletzt gesehen
+
+admin-software-confirmation = { $actor } hat die Einstellungen für Software { $version } am { $time } geprüft
+
+admin-software-confirmation-history = Bestätigungsverlauf der Softwareversionen
+
+admin-older-software-confirmations-kept = Ältere Bestätigungen bleiben im Auditprotokoll erhalten.
+
+admin-reported-software-warning = Das Gerät { $machine } meldet Software { $version }. Seine Einstellungen wurden mit { $checked } geprüft. Prüfen Sie die Einstellungen, bevor Sie sich darauf verlassen.
+
+admin-unknown-software-warning = Die vom Gerät { $machine } gemeldete Softwareversion ist unbekannt. Seine Einstellungen wurden mit { $checked } geprüft. Prüfen Sie die Einstellungen, bevor Sie sich darauf verlassen.
+
+admin-delivery-position = Warteschlangennummer { $sequence } · Erfasste Versuche { $tries }

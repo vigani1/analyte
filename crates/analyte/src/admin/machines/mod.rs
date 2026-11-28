@@ -8,6 +8,7 @@
 //! [`crate::admin::view::READ_BUDGET`] with the error page in the same look.
 pub(super) mod departures;
 mod page;
+mod printed;
 
 pub(super) use page::{DialogItem, RemoveDialog, Removed, Rule};
 
@@ -501,6 +502,16 @@ pub(super) async fn detail(
     page(&state, session, &id, None).await
 }
 
+pub(super) async fn command_detail(
+    State(state): State<Arc<Context>>,
+    Path(id): Path<String>,
+) -> Response {
+    match read_page(&state, None, &id, None).await {
+        Ok(detail) => printed::detail(detail).response(StatusCode::OK),
+        Err(problem) => problem.command_response(Section::Machines(Some(&id))),
+    }
+}
+
 /// The machine's page with the Remove dialog drawn over it.
 pub(in crate::admin) async fn with_dialog(
     state: &Arc<Context>,
@@ -540,26 +551,35 @@ async fn page(
     id: &str,
     dialog: Option<RemoveDialog>,
 ) -> Response {
+    match read_page(state, session, id, dialog).await {
+        Ok(detail) => respond(
+            state,
+            session,
+            Section::Machines(Some(id)),
+            StatusCode::OK,
+            detail.render(),
+        ),
+        Err(problem) => problem.page(state, session, Section::Machines(Some(id))),
+    }
+}
+
+async fn read_page(
+    state: &Arc<Context>,
+    session: Option<&Session>,
+    id: &str,
+    dialog: Option<RemoveDialog>,
+) -> Result<Detail, Problem> {
     let now = Timestamp::now();
-    let (listed, mut recent) = match read_within(read_detail(state, id)).await {
-        Ok(read) => read,
-        Err(problem) => return problem.page(state, session, Section::Machines(Some(id))),
-    };
+    let (listed, mut recent) = read_within(read_detail(state, id)).await?;
     let entries = roster(state, listed.as_deref().ok());
     let Some(entry) = entries.iter().find(|entry| entry.id() == id) else {
-        return match listed {
-            Ok(_) => Problem::NotFound.page(state, session, Section::Machines(None)),
-            Err(error) => Problem::Settings(error).page(state, session, Section::Machines(None)),
-        };
+        return Err(listed.err().map_or(Problem::NotFound, Problem::Settings));
     };
     let more = recent.len() > RECENT;
     recent.truncate(RECENT);
     let detail = detail_page(state, session, entry, &recent, now, dialog);
-    let software = match read_within(software_version::detail(state, session, id)).await {
-        Ok(software) => software,
-        Err(problem) => return problem.page(state, session, Section::Machines(Some(id))),
-    };
-    let detail = Detail {
+    let software = read_within(software_version::detail(state, session, id, now)).await?;
+    Ok(Detail {
         software,
         recent_note: more.then(|| {
             tr_args(
@@ -580,14 +600,7 @@ async fn page(
             .collect(),
         support: detail.support.into_iter().chain(listed.err()).collect(),
         ..detail
-    };
-    respond(
-        state,
-        session,
-        Section::Machines(Some(id)),
-        StatusCode::OK,
-        detail.render(),
-    )
+    })
 }
 
 /// A machine's page from what was read.
@@ -673,7 +686,7 @@ fn detail_page(
         },
         actions: actions(entry),
         notices,
-        software: None,
+        software: software_version::Software::default(),
         todo: matches!(entry, Entry::Waiting { set_up: false, .. }).then(|| Todo {
             text: format::set_up_advice(),
             href: format::setup_href(id, ""),
@@ -731,6 +744,10 @@ fn running_facts(
                     .clone()
                     .unwrap_or_else(|| tr("admin-not-named-in-its-definition").into()),
             ),
+        },
+        Fact {
+            term: tr("admin-definition-evidence"),
+            value: Value::Text(super::setup::evidence_words(machine.evidence).into()),
         },
         Fact {
             term: format::connected_by(),
@@ -903,7 +920,10 @@ fn recent_message(message: &RecentReceipt, now: Timestamp) -> Message {
                 RecentOutcome::Results { .. } => Tone::Good,
                 RecentOutcome::Failed => Tone::Problem,
             },
-            format!("reading {}", reading.version),
+            tr_args(
+                "admin-reading-version",
+                [("version", reading.version.to_string().into())],
+            ),
         ),
     };
     Message {
@@ -919,10 +939,9 @@ fn recent_message(message: &RecentReceipt, now: Timestamp) -> Message {
             exact,
             note: None,
         },
-        review: message.review.map(|item| Button {
-            href: format!("{}/{item}", Tab::NeedsReview.href()),
-            label: tr("admin-in-needs-review"),
-            class: "link",
+        review: message.review.map(|id| page::Review {
+            id,
+            href: format::parked_href(id),
         }),
         delivery: format::deliveries(&message.deliveries).map(|(worst, words, exact)| Delivery {
             look: format::delivery_look(worst),

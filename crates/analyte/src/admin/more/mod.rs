@@ -10,14 +10,17 @@ use axum::{Extension, http::StatusCode, response::Response};
 use jiff::Timestamp;
 use std::sync::Arc;
 pub(super) mod awos;
-mod deliveries;
+pub(super) mod deliveries;
+pub use deliveries::{DeliveryShow, print_deliveries};
 pub(super) use deliveries::{confirm_resend, deliveries, resend};
-mod orders;
+pub(super) mod orders;
 pub(super) use orders::orders;
+pub use orders::{OrderShow, print_orders};
 mod page;
 pub(super) mod retention;
 mod settings;
-pub(super) use settings::{Installed, settings};
+pub(super) use settings::{Installed, command_settings, settings};
+mod printed;
 
 /// Runs a page's reads within [`crate::admin::view::READ_BUDGET`] and draws
 /// the page from what they returned, for the request's session, now; a read that fails

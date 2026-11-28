@@ -491,7 +491,7 @@ setup-tested-with-a-simulator = Testé avec un simulateur
 
 setup-tested-on-the-real-machine = Testé sur l’automate réel
 
-setup-restart-requested-on-the-setup-page-to-apply-saved = redémarrage demandé sur la page de configuration pour appliquer les paramètres enregistrés
+setup-engine-restart-requested = un opérateur a demandé le redémarrage du moteur
 
 setup-how-it-was-checked = Comment il a été vérifié
 

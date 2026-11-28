@@ -1,13 +1,13 @@
-//! Shows and confirms one exact software warning for a running machine.
+//! Shows retained software observations and confirms one exact software warning.
 use crate::admin::Error;
 use crate::admin::error::CommandError;
 use crate::admin::server::{Context, sessions::Session};
 use crate::admin::view::{
     Tone, format,
-    report::{Problem, Section},
+    report::{Fact, Problem, Section, Value},
 };
 use analyte_config::software_version::{Check, ExpectedVersions};
-use analyte_i18n::text as tr;
+use analyte_i18n::{message as tr_args, text as tr};
 use analyte_model::{Digest, Identifier, Reason};
 use analyte_store::{Audit, Handle};
 use axum::{
@@ -17,6 +17,16 @@ use axum::{
 };
 use jiff::Timestamp;
 use std::sync::Arc;
+
+const CONFIRMED_ACTION: &str = "settings-checked-for-software-version";
+
+#[derive(Default)]
+pub(super) struct Software {
+    pub(super) warning: Option<Panel>,
+    pub(super) facts: Vec<Fact>,
+    pub(super) history: Vec<String>,
+    pub(super) older: bool,
+}
 
 pub(super) struct Panel {
     pub(super) tone: Tone,
@@ -35,33 +45,106 @@ pub(super) async fn detail(
     state: &Context,
     session: Option<&Session>,
     id: &str,
-) -> Result<Option<Panel>, Error> {
+    now: Timestamp,
+) -> Result<Software, Error> {
     let Some(machine) = state.machines.iter().find(|entry| entry.id.as_str() == id) else {
-        return Ok(None);
+        return Ok(Software::default());
     };
-    let Some(check) = machine.software.as_ref().and_then(Check::expected) else {
-        return Ok(None);
-    };
+    let check = machine.software.as_ref().and_then(Check::expected);
     let machine_id = machine.id.clone();
-    let revision = check.revision;
-    let warning = state
+    let revision = check.map(|check| check.revision);
+    let action = Identifier::new(CONFIRMED_ACTION)?;
+    let (observation, audits, older) = state
         .store
         .read::<_, CommandError>(crate::deadline()?, move |store| {
-            Ok(store.software_warning(&machine_id, revision)?)
+            let observation = revision
+                .map(|revision| store.software_observation(&machine_id, revision))
+                .transpose()?
+                .flatten();
+            let (audits, older) = store.audits_with_primary_target(&machine_id, &action)?;
+            Ok((observation, audits, older))
         })
         .await?;
-    Ok(warning.map(|warning| Panel {
-        tone: Tone::Attention,
-        text: crate::machine::software_version::message(&machine.id, check, &warning),
-        first_seen: warning.first_seen,
-        confirm: session
-            .zip(warning.reported)
-            .map(|(session, version)| Confirmation {
-                action: format!("{}/confirm-software", format::machine_href(id)),
-                csrf: session.csrf.form_value().to_owned(),
-                version,
-            }),
-    }))
+    let mut facts = Vec::new();
+    if let Some(check) = check {
+        facts.push(Fact {
+            term: tr("admin-software-versions-checked"),
+            value: Value::Text(
+                check
+                    .checked
+                    .iter()
+                    .map(Identifier::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
+        });
+    } else if machine.software.is_some() {
+        facts.push(Fact {
+            term: tr("admin-software-version"),
+            value: Value::Text(crate::machine::software_version::unchecked_warning().to_owned()),
+        });
+    }
+    let mut warning = None;
+    if let Some((check, observed)) = check.zip(observation) {
+        let report = observed.warning;
+        facts.extend([
+            Fact {
+                term: tr("admin-last-unexpected-software-version"),
+                value: Value::Text(
+                    report
+                        .reported
+                        .as_ref()
+                        .map_or(tr("admin-unknown"), Identifier::as_str)
+                        .to_owned(),
+                ),
+            },
+            Fact {
+                term: tr("admin-first-seen"),
+                value: Value::Time(Some(format::moment(report.first_seen, now))),
+            },
+            Fact {
+                term: tr("admin-last-seen"),
+                value: Value::Time(Some(format::moment(observed.last_seen, now))),
+            },
+        ]);
+        if !observed.confirmed {
+            warning = Some(Panel {
+                tone: Tone::Attention,
+                text: crate::machine::software_version::message(&machine.id, check, &report),
+                first_seen: report.first_seen,
+                confirm: session
+                    .zip(report.reported)
+                    .map(|(session, version)| Confirmation {
+                        action: format!("{}/confirm-software", format::machine_href(id)),
+                        csrf: session.csrf.form_value().to_owned(),
+                        version,
+                    }),
+            });
+        }
+    }
+    let history = audits
+        .iter()
+        .rev()
+        .filter_map(|audit| {
+            let [_, version] = audit.targets.as_slice() else {
+                return None;
+            };
+            Some(tr_args(
+                "admin-software-confirmation",
+                [
+                    ("version", version.as_str().into()),
+                    ("actor", audit.actor.as_str().into()),
+                    ("time", format::moment_unix(audit.time, now).exact.into()),
+                ],
+            ))
+        })
+        .collect();
+    Ok(Software {
+        warning,
+        facts,
+        history,
+        older,
+    })
 }
 
 /// Form identity comes from the reviewed warning. The session supplies the actor.
@@ -114,7 +197,7 @@ pub(in crate::admin) async fn confirm(
 ) -> Result<(), Error> {
     let audit = Audit {
         actor,
-        action: Identifier::new("settings-checked-for-software-version")?,
+        action: Identifier::new(CONFIRMED_ACTION)?,
         targets: vec![machine.clone(), version.clone()],
         time: Timestamp::now().as_second(),
         reason: Reason::new("Settings checked for this version")?,

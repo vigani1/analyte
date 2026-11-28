@@ -2305,3 +2305,27 @@ admin-alert-count-waits =
 admin-alert-cannot-deliver-not-configured = No se puede entregar: ningún equipo ni ninguna aplicación del laboratorio usa el destino { $destination }; { $waiting }. Añada la aplicación del laboratorio { $destination } en la página Aplicaciones del laboratorio y reinicie, o restaure su configuración; los resultados se conservan y se enviarán cuando esté configurada.
 
 admin-alert-cannot-deliver-keys-missing = No se puede entregar: falta la clave de API o la clave de firma del destino de la aplicación del laboratorio { $destination }; { $waiting }, en pausa. Introduzca la clave de API y la clave de firma de la aplicación del laboratorio { $destination } en la página Aplicaciones del laboratorio o en el entorno del servicio y luego reinicie; los resultados se conservan y se enviarán cuando las claves estén configuradas.
+
+admin-definition-evidence = Evidencia de la definición
+
+admin-reading-version = lectura { $version }
+
+admin-software-versions-checked = Versiones de software comprobadas
+
+admin-software-version = Versión del software
+
+admin-last-unexpected-software-version = Última versión inesperada del software
+
+admin-last-seen = Última vez que se vio
+
+admin-software-confirmation = { $actor } comprobó la configuración para el software { $version } el { $time }
+
+admin-software-confirmation-history = Historial de confirmaciones de la versión del software
+
+admin-older-software-confirmations-kept = Las confirmaciones anteriores se conservan en el registro de auditoría.
+
+admin-reported-software-warning = El equipo { $machine } informa que usa el software { $version }. Su configuración se comprobó con { $checked }. Revise la configuración antes de confiar en ella.
+
+admin-unknown-software-warning = Se desconoce la versión del software que informa el equipo { $machine }. Su configuración se comprobó con { $checked }. Revise la configuración antes de confiar en ella.
+
+admin-delivery-position = Número en la cola { $sequence } · Intentos registrados { $tries }

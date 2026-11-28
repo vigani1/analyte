@@ -1039,6 +1039,7 @@ fn machine(
     };
     Ok(Machine {
         software: None,
+        evidence: analyte_config::EvidenceLevel::Documented,
         rules: Vec::new(),
         digest: [0xab; 32],
         id: Identifier::new(id)?,
@@ -1236,7 +1237,7 @@ async fn start_bounded(
     let (stop, owner) = run_fixture(
         socket,
         state.clone(),
-        watch::channel(false).1,
+        state.setup.restart_requested(),
         closing,
         release,
     )?;

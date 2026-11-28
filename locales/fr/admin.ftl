@@ -2303,3 +2303,27 @@ admin-alert-count-waits =
 admin-alert-cannot-deliver-not-configured = Transmission impossible : aucun automate ni aucune application de laboratoire n’utilise la destination { $destination } ; { $waiting }. Ajoutez l’application de laboratoire { $destination } sur la page des applications de laboratoire et redémarrez, ou restaurez ses paramètres ; les résultats sont conservés et seront envoyés dès qu’elle sera configurée.
 
 admin-alert-cannot-deliver-keys-missing = Transmission impossible : la clé API ou la clé de signature de la destination d’application de laboratoire { $destination } est manquante ; { $waiting }, en pause. Saisissez la clé API et la clé de signature de l’application de laboratoire { $destination } sur la page des applications de laboratoire ou dans l’environnement du service, puis redémarrez ; les résultats sont conservés et seront envoyés dès que les clés seront définies.
+
+admin-definition-evidence = Justificatifs de la définition
+
+admin-reading-version = lecture { $version }
+
+admin-software-versions-checked = Versions du logiciel vérifiées
+
+admin-software-version = Version du logiciel
+
+admin-last-unexpected-software-version = Dernière version inattendue du logiciel
+
+admin-last-seen = Dernière observation
+
+admin-software-confirmation = { $actor } a vérifié les réglages pour le logiciel { $version } le { $time }
+
+admin-software-confirmation-history = Historique des confirmations de version du logiciel
+
+admin-older-software-confirmations-kept = Les confirmations plus anciennes sont conservées dans le journal d’audit.
+
+admin-reported-software-warning = L’automate { $machine } signale le logiciel { $version }. Ses réglages ont été vérifiés avec { $checked }. Vérifiez-les avant de vous y fier.
+
+admin-unknown-software-warning = La version du logiciel signalée par l’automate { $machine } est inconnue. Ses réglages ont été vérifiés avec { $checked }. Vérifiez-les avant de vous y fier.
+
+admin-delivery-position = Numéro dans la file { $sequence } · Tentatives enregistrées { $tries }

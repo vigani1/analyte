@@ -493,7 +493,7 @@ setup-tested-with-a-simulator = Probado con un simulador
 
 setup-tested-on-the-real-machine = Probado en el equipo real
 
-setup-restart-requested-on-the-setup-page-to-apply-saved = reinicio solicitado en la página de configuración para aplicar la configuración guardada
+setup-engine-restart-requested = se solicitó el reinicio del motor
 
 setup-how-it-was-checked = Cómo se comprobó
 

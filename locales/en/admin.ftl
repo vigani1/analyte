@@ -2265,3 +2265,27 @@ admin-alert-count-waits =
 admin-alert-cannot-deliver-not-configured = Cannot deliver: no machine and no lab app uses destination { $destination }; { $waiting }. Add lab app { $destination } on the Lab apps page and restart, or restore its settings; the results are kept and will be sent once it is configured.
 
 admin-alert-cannot-deliver-keys-missing = Cannot deliver: the API key or signing key for lab app destination { $destination } is missing; { $waiting }, paused. Enter the API key and signing key for lab app { $destination } on the Lab apps page or in the service environment, then restart; the results are kept and will be sent once the keys are set.
+
+admin-definition-evidence = Definition evidence
+
+admin-reading-version = reading { $version }
+
+admin-software-versions-checked = Software versions checked
+
+admin-software-version = Software version
+
+admin-last-unexpected-software-version = Last unexpected software version
+
+admin-last-seen = Last seen
+
+admin-software-confirmation = { $actor } checked settings for software { $version } at { $time }
+
+admin-software-confirmation-history = Software version confirmation history
+
+admin-older-software-confirmations-kept = Older confirmations are kept in the audit.
+
+admin-reported-software-warning = The { $machine } reports software { $version }; its settings were checked with { $checked }. Check its settings before relying on it.
+
+admin-unknown-software-warning = The software version reported by { $machine } is unknown; its settings were checked with { $checked }. Check its settings before relying on it.
+
+admin-delivery-position = Queue sequence { $sequence } · Recorded tries { $tries }

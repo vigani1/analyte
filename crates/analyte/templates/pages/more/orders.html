@@ -7,18 +7,18 @@
 {%- block main %}
 {% call layout::intro_head("", analyte_i18n::text("admin-machine-orders"), crate::admin::more::page::orders_lede()) %}
 <nav class="chips" aria-label="{{ analyte_i18n::text("admin-show") }}">
-{%- for chip in chips %}{% call forms::chip(chip) %}{% endcall %}{% endfor -%}
+{%- for chip in list.chips %}{% call forms::chip(chip) %}{% endcall %}{% endfor -%}
 </nav>
 {% endcall %}
 {%- if paused %}
 {% call feedback::alert(crate::admin::view::Tone::Attention, crate::admin::view::format::restore_paused(), crate::admin::view::format::restore_advice()) %}{% endcall %}
 {%- endif %}
-{%- if let Some(empty) = empty %}
+{%- if let Some(empty) = list.empty %}
 {% call feedback::empty_card(empty.title, empty.text) %}{% if let Some((href, words)) = empty.link %}<a class="link" href="{{ href }}">{{ words }}</a>{% endif %}{% endcall %}
 {%- endif %}
-{%- if !rows.is_empty() %}
+{%- if !list.rows.is_empty() %}
 {% call display::table(crate::admin::more::page::order_columns()) %}
-{%- for row in rows %}
+{%- for row in list.rows %}
 <tr>{% call display::cell("num") %}{% call display::time(row.when) %}{% endcall %}{% endcall %}
 {%- call display::cell("num") %}{% call display::hover(row.order, row.order_exact) %}{% endcall %}{% endcall %}
 {%- if let Some(sample) = row.sample %}{% call display::cell("num") %}{{ sample }}{% endcall %}{% else %}{% call display::cell("subtle") %}—{% endcall %}{% endif %}
@@ -29,7 +29,7 @@
 {%- endfor %}
 {% endcall %}
 {%- endif %}
-{%- if let Some(href) = next %}
+{%- if let Some((_, href)) = list.next %}
 {% call forms::next_page(href) %}{% endcall %}
 {%- endif %}
 {%- endblock %}

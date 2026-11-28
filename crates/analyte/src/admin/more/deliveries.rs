@@ -6,8 +6,12 @@
 //! wrong token; the action checks again and asks for a signed-in session.
 //! Sending again never sends an order to a machine: it only queues the kept
 //! delivery for the lab app again (safety rules 4 and 8).
-use super::page::{Deliveries, DeliveryRow, Look, ResendDialog};
+use super::page::{Deliveries, DeliveryRow, List, Look, ResendDialog};
 use super::{Outcome, next_href, report};
+use crate::admin::command::{
+    live::Lines,
+    pages::{audit, with_store},
+};
 use crate::admin::error::CommandError;
 use crate::admin::parked::checked;
 use crate::admin::server::sessions::{Session, signed_in};
@@ -20,11 +24,12 @@ use crate::admin::view::{
 };
 use crate::admin::{Error, server::Context};
 use crate::deadline;
+use crate::installation::config::Program;
 use analyte_i18n::{message as tr_args, text as tr};
-use analyte_model::DeliveryId;
+use analyte_model::{DeliveryId, Identifier, Reason};
 use analyte_store::{
-    DeliveryCounts, DeliveryFilter, DeliveryKind, DeliveryState, ListedDelivery, RecentOutcome,
-    StoredDelivery,
+    DeliveryCounts, DeliveryFilter, DeliveryKind, DeliveryState, Handle, ListedDelivery,
+    RecentOutcome, StoredDelivery,
 };
 use askama::Template as _;
 use axum::{
@@ -38,16 +43,19 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 /// Which deliveries the list shows; the sidebar's link opens them all.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
-enum Show {
+pub enum DeliveryShow {
+    /// Every delivery.
     #[default]
+    #[value(help = tr("admin-all"))]
     All,
     /// Every delivery the lab app has not accepted yet.
+    #[value(help = tr("admin-not-delivered"))]
     Undelivered,
 }
 
-impl Show {
+impl DeliveryShow {
     const fn filter(self) -> DeliveryFilter {
         match self {
             Self::All => DeliveryFilter::All,
@@ -68,7 +76,7 @@ impl Show {
 #[serde(deny_unknown_fields)]
 pub(in crate::admin) struct DeliveriesQuery {
     #[serde(default)]
-    show: Show,
+    show: DeliveryShow,
     #[serde(default, deserialize_with = "cursor_value")]
     after: u64,
 }
@@ -90,17 +98,51 @@ pub(in crate::admin) async fn deliveries(
         &state,
         session.as_ref(),
         Tab::Deliveries,
-        read(&state, show, query.after),
-        |read, session, now| list(&state, session, show, &read, None, now).render(),
+        read(&state.store, show, query.after),
+        |read, session, now| page(&state, session, show, &read, None, now).render(),
     )
     .await
 }
 
-async fn read(state: &Context, show: Show, after: u64) -> Result<Read, Error> {
+/// Prints the bounded delivery list after recording the operator's reason.
+/// # Errors
+/// Reports store, audit, cursor and output failures.
+pub async fn print_deliveries(
+    program: &Program,
+    actor: Identifier,
+    after: u64,
+    show: DeliveryShow,
+    reason: Reason,
+) -> Result<(), Error> {
+    delivery_lines(program, actor, after, show, reason)
+        .await?
+        .print()
+}
+
+pub(in crate::admin) async fn delivery_lines(
+    program: &Program,
+    actor: Identifier,
+    after: u64,
+    show: DeliveryShow,
+    reason: Reason,
+) -> Result<Lines, Error> {
+    let read = with_store(program, async |store| {
+        let rows = read(store, show, after).await?;
+        audit(store, actor, "deliveries-list", reason.as_str()).await?;
+        Ok(rows)
+    })
+    .await?;
+    Ok(super::printed::deliveries(list(
+        show,
+        &read,
+        Timestamp::now(),
+    )))
+}
+
+async fn read(store: &Handle, show: DeliveryShow, after: u64) -> Result<Read, Error> {
     let after = i64::try_from(after)?;
     let filter = show.filter();
-    Ok(state
-        .store
+    Ok(store
         .read::<_, CommandError>(deadline()?, move |s| {
             let (rows, more) = one_page::<_, CommandError>(
                 s.listed_deliveries_up_to(after, filter, PAGE + 1)?,
@@ -120,18 +162,33 @@ async fn read(state: &Context, show: Show, after: u64) -> Result<Read, Error> {
         .await?)
 }
 
-fn list(
+fn page(
     state: &Context,
     session: Option<&Session>,
-    show: Show,
+    show: DeliveryShow,
     read: &Read,
     dialog: Option<ResendDialog>,
     now: Timestamp,
 ) -> Deliveries {
+    Deliveries {
+        frame: Frame::new(
+            state,
+            Tab::Deliveries,
+            Tab::Deliveries.label(),
+            None,
+            session,
+            now,
+        ),
+        list: list(show, read, now),
+        dialog,
+    }
+}
+
+fn list(show: DeliveryShow, read: &Read, now: Timestamp) -> List<DeliveryRow> {
     let chips = [
-        (Show::All, tr("admin-all"), read.counts.all),
+        (DeliveryShow::All, tr("admin-all"), read.counts.all),
         (
-            Show::Undelivered,
+            DeliveryShow::Undelivered,
             tr("admin-not-delivered"),
             read.counts.undelivered,
         ),
@@ -145,52 +202,47 @@ fn list(
     })
     .collect();
     let shown = match show {
-        Show::All => read.counts.all,
-        Show::Undelivered => read.counts.undelivered,
+        DeliveryShow::All => read.counts.all,
+        DeliveryShow::Undelivered => read.counts.undelivered,
     };
-    Deliveries {
-        frame: Frame::new(
-            state,
-            Tab::Deliveries,
-            Tab::Deliveries.label(),
-            None,
-            session,
-            now,
-        ),
+    List {
         chips,
         empty: read.rows.is_empty().then(|| empty(show, shown)),
-        next: read
-            .rows
-            .last()
-            .filter(|_| read.more)
-            .map(|last| next_href(show.href(), last.delivery.sequence)),
+        next: read.rows.last().filter(|_| read.more).map(|last| {
+            (
+                last.delivery.sequence,
+                next_href(show.href(), last.delivery.sequence),
+            )
+        }),
         rows: read.rows.iter().map(|row| delivery_row(row, now)).collect(),
-        dialog,
     }
 }
 
 /// What a filter with nothing on this page says.
-fn empty(show: Show, shown: u64) -> Empty {
+fn empty(show: DeliveryShow, shown: u64) -> Empty {
     if shown > 0 {
         return Empty {
             good: false,
             title: tr("admin-no-more-deliveries"),
             text: tr("admin-this-page-is-past-the-last-delivery"),
-            link: Some((Show::All.href(), format::first_page().into())),
+            link: Some((DeliveryShow::All.href(), format::first_page().into())),
         };
     }
     match show {
-        Show::All => Empty {
+        DeliveryShow::All => Empty {
             good: false,
             title: tr("admin-no-deliveries-yet"),
             text: tr("admin-results-and-order-messages-analyte-sends-to-a-lab"),
             link: None,
         },
-        Show::Undelivered => Empty {
+        DeliveryShow::Undelivered => Empty {
             good: false,
             title: tr("admin-nothing-waits-for-a-lab-app"),
             text: tr("admin-every-delivery-listed-was-accepted-by-its-lab-app"),
-            link: Some((Show::All.href(), tr("admin-show-all-deliveries").into())),
+            link: Some((
+                DeliveryShow::All.href(),
+                tr("admin-show-all-deliveries").into(),
+            )),
         },
     }
 }
@@ -207,6 +259,13 @@ fn delivery_row(row: &ListedDelivery, now: Timestamp) -> DeliveryRow {
     };
     let id = uuid::Uuid::from(delivery.id);
     DeliveryRow {
+        position: tr_args(
+            "admin-delivery-position",
+            [
+                ("sequence", delivery.sequence.to_string().into()),
+                ("tries", row.tries.to_string().into()),
+            ],
+        ),
         queued: row.queued_at.map(|at| format::moment_unix(at, now)),
         sample,
         kind: match row.kind {
@@ -217,7 +276,7 @@ fn delivery_row(row: &ListedDelivery, now: Timestamp) -> DeliveryRow {
         from: (!row.machines.is_empty()).then(|| {
             row.machines
                 .iter()
-                .map(analyte_model::Identifier::as_str)
+                .map(Identifier::as_str)
                 .collect::<Vec<_>>()
                 .join(", ")
         }),
@@ -316,7 +375,7 @@ async fn open(
             .store
             .read::<_, CommandError>(until, move |s| Ok(s.delivery(id)?))
             .await?;
-        Ok::<_, Error>((delivery, read(state, Show::All, 0).await?))
+        Ok::<_, Error>((delivery, read(&state.store, DeliveryShow::All, 0).await?))
     };
     let (delivery, read) = match read_within(both).await {
         Ok((Some(delivery), read)) => (delivery, read),
@@ -360,10 +419,10 @@ async fn open(
         )],
         superseded,
     };
-    let html = list(
+    let html = page(
         state,
         Some(session),
-        Show::All,
+        DeliveryShow::All,
         &read,
         Some(dialog),
         Timestamp::now(),

@@ -48,12 +48,18 @@ pub(super) fn order_columns() -> [Column; 7] {
 #[template(path = "pages/more/orders.html")]
 pub(super) struct Orders {
     pub(super) frame: Frame,
-    pub(super) chips: Vec<Chip>,
     /// Order sending is paused after a restore.
     pub(super) paused: bool,
-    pub(super) rows: Vec<OrderRow>,
+    pub(super) list: List<OrderRow>,
+}
+
+/// The list facts shared by an admin page and its terminal command.
+pub(super) struct List<Row> {
+    pub(super) chips: Vec<Chip>,
+    pub(super) rows: Vec<Row>,
     pub(super) empty: Option<Empty>,
-    pub(super) next: Option<String>,
+    /// The cursor and its page link.
+    pub(super) next: Option<(i64, String)>,
 }
 
 /// One order on the list.
@@ -193,15 +199,14 @@ pub(super) fn delivery_columns() -> [Column; 7] {
 #[template(path = "pages/more/deliveries.html")]
 pub(super) struct Deliveries {
     pub(super) frame: Frame,
-    pub(super) chips: Vec<Chip>,
-    pub(super) rows: Vec<DeliveryRow>,
-    pub(super) empty: Option<Empty>,
-    pub(super) next: Option<String>,
+    pub(super) list: List<DeliveryRow>,
     pub(super) dialog: Option<ResendDialog>,
 }
 
 /// One delivery on the list.
 pub(super) struct DeliveryRow {
+    /// Stable queue sequence and number of attempts recorded.
+    pub(super) position: String,
     /// When it was queued; none when an older version did not record it.
     pub(super) queued: Option<Moment>,
     /// The first sample ID and how many more, with all of them on hover.

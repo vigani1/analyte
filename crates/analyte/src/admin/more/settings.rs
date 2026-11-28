@@ -1,5 +1,6 @@
 //! Serves Settings (GET /settings): what Analyte runs with, read-only and only real values from the loaded program and this installation; where each key is found, never its value.
 use super::page::{KeyRow, Settings};
+use crate::admin::command::live::Lines;
 use crate::admin::server::Context;
 use crate::admin::server::sessions::Session;
 use crate::admin::view::{
@@ -79,18 +80,57 @@ pub(in crate::admin) async fn settings(
 ) -> Response {
     let session = session.as_ref().map(|Extension(session)| session.as_ref());
     let section = Section::More(Tab::Settings);
+    match read(&state, session).await {
+        Ok(page) => respond(&state, session, section, StatusCode::OK, page.render()),
+        Err(problem) => problem.page(&state, session, section),
+    }
+}
+
+pub(in crate::admin) async fn command_settings(State(state): State<Arc<Context>>) -> Response {
+    match read(&state, None).await {
+        Ok(page) => printed(page).response(StatusCode::OK),
+        Err(problem) => problem.command_response(Section::More(Tab::Settings)),
+    }
+}
+
+fn printed(page: Settings) -> Lines {
+    let mut lines = Lines::default();
+    lines.push(Tab::Settings.label());
+    lines.pair(
+        tr("admin-language"),
+        analyte_i18n::Language::current().name(),
+    );
+    lines.extend(page.problems);
+    lines.pair(tr("admin-engine"), tr("admin-running"));
+    lines.facts(&page.engine);
+    for (title, facts) in [
+        (tr("admin-store-limits"), page.store),
+        (tr("admin-time-limits"), page.times),
+        (tr("admin-alerts"), page.alerts),
+    ] {
+        lines.push(title);
+        lines.facts(&facts);
+    }
+    lines.push(tr("admin-keys"));
+    lines.push(tr("admin-where-each-is-found-never-its-value"));
+    for key in page.keys {
+        lines.push(format!("{} · {}", key.owner, key.label));
+        lines.hover(&key.word, &key.exact);
+    }
+    lines.extend(page.support);
+    lines
+}
+
+async fn read(state: &Arc<Context>, session: Option<&Session>) -> Result<Settings, Problem> {
     let now = Timestamp::now();
     let targets = state.installed.alert_targets.clone();
-    let sources = crate::admin::setup::key_sources(&state, targets, now);
-    let read = read_within(async {
+    let sources = crate::admin::setup::key_sources(state, targets, now);
+    let (found, unlisted, unreadable) = read_within(async {
         sources
             .await
             .map_err(|error| Problem::Settings(error.to_string()))
-    });
-    let (found, unlisted, unreadable) = match read.await {
-        Ok(keys) => keys,
-        Err(problem) => return problem.page(&state, session, section),
-    };
+    })
+    .await?;
     let mut problems = Vec::new();
     let mut support = Vec::new();
     if let Some(why) = unlisted {
@@ -103,7 +143,7 @@ pub(in crate::admin) async fn settings(
     if let Some(why) = unreadable {
         support.push(why);
     }
-    let page = Settings {
+    Ok(Settings {
         languages: if analyte_i18n::Language::installed().count() > 1 {
             analyte_i18n::Language::installed()
                 .map(|language| (language, language == analyte_i18n::Language::current()))
@@ -112,22 +152,21 @@ pub(in crate::admin) async fn settings(
             Vec::new()
         },
         frame: Frame::new(
-            &state,
+            state,
             Tab::Settings,
             Tab::Settings.label(),
             None,
             session,
             now,
         ),
-        engine: engine(&state),
-        store: store(&state),
-        times: times(&state),
-        alerts: alerts(&state),
-        keys: keys(&state, found),
+        engine: engine(state),
+        store: store(state),
+        times: times(state),
+        alerts: alerts(state),
+        keys: keys(state, found),
         problems,
         support,
-    };
-    respond(&state, session, section, StatusCode::OK, page.render())
+    })
 }
 
 /// A path in mono, in full.

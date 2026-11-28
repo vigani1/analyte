@@ -25,7 +25,7 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Why the engine could not be asked, or its answer could not be used.
 #[derive(Debug, thiserror::Error)]
-pub(in crate::admin) enum EngineError {
+pub enum EngineError {
     /// The program file has no `[admin]` table, so the engine serves no admin address.
     #[error("{}", analyte_i18n::text("doctor-overview-error-admin-off"))]
     AdminOff,
@@ -70,7 +70,7 @@ pub(in crate::admin) enum EngineError {
 
 /// Why a change sent to the engine has no answer (ADR 0028).
 #[derive(Debug, thiserror::Error)]
-pub(in crate::admin) enum PostError {
+pub enum PostError {
     /// The change could not be put into a request; nothing was sent.
     #[error("{}", analyte_i18n::message("doctor-overview-error-request", [("value", (.0).to_string().into())]))]
     Request(#[source] serde_json::Error),

@@ -72,6 +72,8 @@ pub enum DeliveryFilter {
 pub struct ListedDelivery {
     /// Its identity, destination and state.
     pub delivery: StoredDelivery,
+    /// Number of recorded attempts for this delivery, including failures.
+    pub tries: u64,
     /// A result or an order message.
     pub kind: DeliveryKind,
     /// When it was queued, in Unix seconds; none when an older version did not
@@ -270,10 +272,11 @@ impl Store {
             i64,
             bool,
             Option<String>,
+            i64,
         );
         let rows: Vec<Row> = self
             .db
-            .prepare("SELECT o.sequence,o.id,o.destination,o.state,o.kind,o.enqueued_at,o.enqueue_time_backfilled,(SELECT evidence FROM interpretations i WHERE i.receipt=o.receipt AND i.version=o.version) FROM outbox o WHERE o.sequence>?1 AND (?2=0 OR o.state NOT IN (?3,?5)) ORDER BY o.sequence LIMIT ?4")?
+            .prepare("SELECT o.sequence,o.id,o.destination,o.state,o.kind,o.enqueued_at,o.enqueue_time_backfilled,(SELECT evidence FROM interpretations i WHERE i.receipt=o.receipt AND i.version=o.version),(SELECT count(*) FROM attempts a WHERE a.delivery=o.id) FROM outbox o WHERE o.sequence>?1 AND (?2=0 OR o.state NOT IN (?3,?5)) ORDER BY o.sequence LIMIT ?4")?
             .query_map(
                 params![
                     after,
@@ -293,6 +296,7 @@ impl Store {
                         r.get(5)?,
                         r.get(6)?,
                         r.get(7)?,
+                        r.get(8)?,
                     ))
                 },
             )?
@@ -305,7 +309,7 @@ impl Store {
         ))?;
         rows.into_iter()
             .map(
-                |(sequence, id, destination, state, kind, queued, backfilled, evidence)| {
+                |(sequence, id, destination, state, kind, queued, backfilled, evidence, tries)| {
                     let names: Vec<String> = machines
                         .query_map(
                             params![
@@ -330,6 +334,7 @@ impl Store {
                             state,
                         },
                         kind,
+                        tries: u64::try_from(tries).map_err(|_| Error::Corruption)?,
                         queued_at: (!backfilled).then_some(queued),
                         machines: names
                             .iter()

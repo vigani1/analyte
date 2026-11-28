@@ -38,6 +38,13 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Shows the selected machine's detail from the running engine.
+    #[command(about = tr("cli-help-machines-show"))]
+    Show {
+        /// The machine's installed name.
+        #[arg(help = tr("cli-help-captures-command-export-machine"))]
+        name: String,
+    },
     /// Lists the machine models in the machines folder: ready or not, and how
     /// each was checked.
     #[command(about = tr("cli-help-machines-command-models"))]
@@ -122,6 +129,16 @@ pub(super) async fn run(
         Command::Models => models(&seams),
         Command::Ports => ports(config, seams),
         Command::List { json } => list(&Installation::load(config, seams)?, json).await,
+        Command::Show { name } => {
+            let program =
+                crate::installation::config::Program::load(config).map_err(Failure::Settings)?;
+            let path = format!("/command{}", format::machine_href(&name));
+            crate::admin::command::live::read(&program, &path)
+                .await
+                .and_then(crate::admin::command::live::Lines::print)
+                .map_err(Box::new)?;
+            Ok(Outcome::Done)
+        }
         Command::Add {
             name,
             same_analyzer,

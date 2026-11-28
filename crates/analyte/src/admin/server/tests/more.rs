@@ -13,6 +13,8 @@ const LAB: &str = "main-lab";
 /// A key value no page may ever show.
 const SECRET: &str = "synthetic-secret-value-0451";
 
+pub(super) const SOFTWARE_REVISION: Digest = Digest([0x5b; 32]);
+
 /// The scene's machines and their models, as the More mockups name them.
 pub(super) const MACHINES: [(&str, &str); 4] = [
     ("chemistry-analyzer", "Chemistry analyzer XC-200"),
@@ -53,6 +55,15 @@ pub(super) struct Scene {
 impl Scene {
     /// A scene with every state the mockups show when `full`, or an empty store.
     pub(super) async fn start(full: bool) -> Result<Self, Error> {
+        Self::start_scene(full, false).await
+    }
+
+    /// A seeded scene with active software checks and a refused peer.
+    pub(super) async fn with_live_detail() -> Result<Self, Error> {
+        Self::start_scene(true, true).await
+    }
+
+    async fn start_scene(full: bool, live_detail: bool) -> Result<Self, Error> {
         let directory = crate::admin::private_tempdir()?;
         let root = directory.path();
         let bearer = crate::admin::rotate_token(root)?;
@@ -81,9 +92,26 @@ impl Scene {
         let machines = MACHINES
             .iter()
             .map(|&(name, model)| {
-                let mut machine =
-                    machine(name, true, Reporter::new(Link::Serial).subscribe(), LAB)?;
+                let link = if live_detail && name == "immunoassay-analyzer" {
+                    Link::TcpServer
+                } else {
+                    Link::Serial
+                };
+                let reporter = Reporter::new(link);
+                if link == Link::TcpServer {
+                    let _ = reporter.refuse("192.0.2.51".parse()?);
+                }
+                let mut machine = machine(name, true, reporter.subscribe(), LAB)?;
                 machine.model = Some(model.into());
+                if live_detail && name == "chemistry-analyzer" {
+                    use analyte_config::software_version::{Check, ExpectedVersions, Selector};
+                    machine.software = Some(Check::Expected(ExpectedVersions {
+                        checked: vec![Identifier::new("1.0")?],
+                        revision: SOFTWARE_REVISION,
+                        selector: Selector::Hl7SendingApplication,
+                    }));
+                    machine.repeated_results = Some(analyte_config::RepeatedResults::AlwaysAsk);
+                }
                 Ok(machine)
             })
             .collect::<Result<Vec<_>, Error>>()?;
