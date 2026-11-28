@@ -324,7 +324,10 @@ fn validate_astm_upload(
     if scope.direction != DepartureDirection::MachineToHost {
         return Err(Refusal::DirectionMismatch);
     }
-    if scope.message != DepartureMessage::AstmResults
+    let message_matches = scope.message == DepartureMessage::AstmResults
+        || (scope.message == DepartureMessage::AstmLink
+            && matches!(departure, MachineDeparture::AstmPackedRecordsInFrame(_)));
+    if !message_matches
         || (matches!(departure, MachineDeparture::AstmRepeatEnqAfterLostAck(_))
             && machine
                 .orders

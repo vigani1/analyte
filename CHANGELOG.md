@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Roche cobas e 411 definition asks which manual covers the installed
+  interface, uses the standard ASTM host receive timeout, retains Elecsys
+  release status as sent and covers both cobas QC label settings in replay.
+
 - Headless installations can use `settings` for the active inventory and
   `machines show` for live machine detail and software confirmations.
   Order and delivery lists share the admin filters and counts, and deliveries
