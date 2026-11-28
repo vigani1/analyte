@@ -512,27 +512,6 @@ pub(crate) fn applied(document: &MachineDocument, combination: &[usize]) -> Mach
             apply(&mut applied, value);
         }
     }
-    // A definition that scopes its installed setting to one of its offered
-    // software bands cannot apply those declarations on another version.
-    if let Some(scope) = &applied.departure_scope
-        && let Some((choice, selected)) = choices
-            .iter()
-            .zip(combination)
-            .find(|(choice, _)| choice.kind == ChoiceKind::SoftwareVersion)
-        && choice
-            .values
-            .iter()
-            .any(|value| value.value.as_str() == scope.firmware.as_str())
-        && !choice
-            .values
-            .get(*selected)
-            .is_some_and(|value| value.value.as_str() == scope.firmware.as_str())
-    {
-        applied
-            .deviations
-            .retain(|rule| rule.declaration().scope.firmware != scope.firmware);
-        applied.departure_scope = None;
-    }
     applied.choice_departures.clear();
     applied
 }

@@ -1,15 +1,17 @@
 //! Validates configuration mappings and protocol stacks.
 use crate::ParsedMachine;
 use crate::schema::law::validate;
+use crate::software_version::Check;
 use crate::{
-    Encoding, Error, EvidenceLevel, Field, MachineDocument, Mappings, NoSubId, OrderNamespace,
-    Site, SubId, Transport, TransportKind, UnitMapping, ValueExpectation, ValueKind, invalid,
+    ChoiceKind, Chosen, Encoding, Error, EvidenceLevel, Field, MachineDocument, Mappings, NoSubId,
+    OrderNamespace, Site, SubId, Transport, TransportKind, UnitMapping, ValueExpectation,
+    ValueKind, invalid,
 };
 mod departures;
 mod mappings;
 mod stack;
-use departures::validate_departures;
 pub(crate) use departures::validate_recording;
+use departures::{restrict_departures, validate_departures};
 use mappings::{validate_mapping_family, validate_mappings};
 pub(crate) use stack::{check_serial, validate_dialog_and_framing};
 use stack::{validate_protocol, validate_stack, validate_syntax, validate_transport};
@@ -114,6 +116,31 @@ pub(super) fn validate_site(site: &Site, transport: &Transport, path: &str) -> R
         TransportKind::Serial => {}
     }
     Ok(())
+}
+
+/// Checks the composed definition, then applies the installed departure scope.
+pub(super) fn validate_effective_machine(
+    document: &mut MachineDocument,
+    chosen: &[Chosen],
+    software: Option<&Check>,
+    path: &str,
+    reference_path: &str,
+) -> Result<crate::Stack, Error> {
+    // Validate all declarations, including overrides, before disabling any.
+    let stack = validate_machine(document, path, reference_path)?;
+    // With no Setup choice, the wire warning can still have expected versions.
+    let selected = chosen.iter().find(|choice| {
+        choice.kind == ChoiceKind::SoftwareVersion
+            && choice.version_evidence != crate::VersionEvidence::Unchecked
+    });
+    let checked_band = software
+        .and_then(Check::expected)
+        .filter(|_| selected.is_some());
+    let checked_value = selected.map(|choice| choice.value.as_str());
+    if restrict_departures(document, checked_value, checked_band) {
+        return validate_machine(document, path, reference_path);
+    }
+    Ok(stack)
 }
 
 pub(super) fn validate_machine(

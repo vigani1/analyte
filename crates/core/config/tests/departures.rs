@@ -20,20 +20,164 @@ fn machine() -> Value {
     )
     .expect("valid synthetic TOML")
 }
-#[expect(
-    clippy::expect_used,
-    reason = "static synthetic fixture construction must succeed"
-)]
 fn validate(value: &Value) -> Result<analyte_config::Validated, Error> {
+    validate_at_site(value, SITE)
+}
+
+#[expect(clippy::expect_used, reason = "static test fixture serializes")]
+fn validate_at_site(value: &Value, site: &str) -> Result<analyte_config::Validated, Error> {
     Draft::load(
         (
             "machine",
             &toml::to_string(value).expect("serialize fixture"),
         ),
-        ("site", SITE),
+        ("site", site),
         ("overrides", "schema_version=1"),
     )?
     .validate()
+}
+
+// ADR 0036 (2026-11-28): a band's exact tokens govern departures and settings.
+#[test]
+fn only_the_selected_band_enables_its_firmware_departure() -> Result<(), Error> {
+    let bands: Value = toml::from_str(
+        r#"
+[software_version]
+selector = "astm_sender_third_component"
+source = "Synthetic version policy"
+[software_version.bands]
+first = ["test-1"]
+second = ["test-2"]
+[[choices]]
+name = "software_version"
+kind = "software_version"
+label = "Software version"
+[[choices.values]]
+value = "first"
+label = "First"
+[[choices.values]]
+value = "second"
+label = "Second"
+[[choices.values]]
+value = "other"
+label = "Other"
+checked = false
+"#,
+    )
+    .expect("synthetic choice table");
+    let mut fixture = machine();
+    change_scope(&mut fixture, "firmware", "test-1".into());
+    declaration(&mut fixture)["evidence"][0]["covers_unknown_firmware"] = false.into();
+    let capability = &mut fixture["evidence"]["capabilities"];
+    let mut second = capability[0].clone();
+    capability[0]["firmware"] = "test-1".into();
+    second["firmware"] = "test-2".into();
+    capability
+        .as_array_mut()
+        .expect("capabilities")
+        .push(second);
+
+    let no_choice = validate(&fixture)?;
+    let table = fixture.as_table_mut().expect("machine table");
+    let mut selector = bands["software_version"]
+        .as_table()
+        .expect("selector")
+        .clone();
+    selector.remove("bands");
+    table.insert("software_version".into(), selector.into());
+    let no_choice_with_selector = validate(&fixture)?;
+    fixture
+        .as_table_mut()
+        .expect("machine table")
+        .extend(bands.as_table().expect("band settings").clone());
+    let at_band = |fixture: &Value, band: &str| {
+        validate_at_site(
+            fixture,
+            &format!("{SITE}\n[choices]\nsoftware_version = '{band}'\n"),
+        )
+    };
+    let first = at_band(&fixture, "first")?;
+    let second = at_band(&fixture, "second")?;
+    let other = at_band(&fixture, "other")?;
+    change_scope(&mut fixture, "firmware", "unknown".into());
+    declaration(&mut fixture)["evidence"][0]["covers_unknown_firmware"] = true.into();
+    let unknown = at_band(&fixture, "other")?;
+    for (config, limit, active) in [
+        (no_choice, 64000, false),
+        (no_choice_with_selector, 64000, false),
+        (first, 247, true),
+        (second, 64000, false),
+        (other, 64000, false),
+        (unknown, 247, true),
+    ] {
+        let effective = config.effective();
+        assert_eq!(
+            effective
+                .stack()
+                .astm_link()
+                .expect("ASTM")
+                .frame_limit()
+                .total_bytes(),
+            limit
+        );
+        assert_eq!(effective.machine().deviations.len(), usize::from(active));
+        assert_eq!(config.canonical().contains("astm_frame_limit"), active);
+    }
+    Ok(())
+}
+// ADR 0036 (2026-11-28): without a wire selector, the checked Setup value
+// itself names the firmware a departure covers.
+#[test]
+fn checked_value_without_selector_enables_its_firmware_departure() -> Result<(), Error> {
+    let choice: Value = toml::from_str(
+        r#"
+[[choices]]
+name = "software_version"
+kind = "software_version"
+label = "Software version"
+[[choices.values]]
+value = "first"
+label = "First"
+[[choices.values]]
+value = "other"
+label = "Other"
+checked = false
+"#,
+    )
+    .expect("synthetic choice table");
+    let mut fixture = machine();
+    change_scope(&mut fixture, "firmware", "first".into());
+    declaration(&mut fixture)["evidence"][0]["covers_unknown_firmware"] = false.into();
+    fixture["evidence"]["capabilities"][0]["firmware"] = "first".into();
+    fixture
+        .as_table_mut()
+        .expect("machine table")
+        .extend(choice.as_table().expect("choice").clone());
+    let at = |value: &str| {
+        validate_at_site(
+            &fixture,
+            &format!(
+                "{SITE}
+[choices]
+software_version = '{value}'
+"
+            ),
+        )
+    };
+    for (config, limit, active) in [(at("first")?, 247, true), (at("other")?, 64000, false)] {
+        let effective = config.effective();
+        assert_eq!(
+            effective
+                .stack()
+                .astm_link()
+                .expect("ASTM")
+                .frame_limit()
+                .total_bytes(),
+            limit
+        );
+        assert_eq!(effective.machine().deviations.len(), usize::from(active));
+    }
+    Ok(())
 }
 #[expect(
     clippy::indexing_slicing,
@@ -136,7 +280,7 @@ fn scope_matches_model_firmware_mode_and_protocol() {
     change_scope(&mut value, "model", "*".into());
     assert_refused(&value, R::UnsupportedApplicability);
     let mut value = machine();
-    change_scope(&mut value, "firmware", "unknown".into());
+    declaration(&mut value)["evidence"][0]["covers_unknown_firmware"] = false.into();
     assert_refused(&value, R::UnknownFirmware);
     declaration(&mut value)["evidence"][0]["covers_unknown_firmware"] = true.into();
     assert!(validate(&value).is_ok());
@@ -206,6 +350,7 @@ fn status_rules_require_documented_omission_guarantees() {
 #[test]
 fn recording_references_are_local_and_digest_checked() {
     let mut value = machine();
+    change_scope(&mut value, "firmware", "test-1".into());
     let reference: Value = toml::from_str(
         "kind='recording'\nfile='../bad.rec.jsonl'\nsha256='bad'\nfirst_event=1\nlast_event=1",
     )
