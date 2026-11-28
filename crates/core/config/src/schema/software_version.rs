@@ -309,7 +309,7 @@ v1 = ["1.0"]
         let invented = load(&format!("{definition}\nother = [\"1.0\"]\n"))
             .expect_err("an unchecked band cannot declare tokens");
         assert!(
-            invented.to_string().contains("omit the unchecked value"),
+            invented.to_string().contains("omit unchecked values"),
             "{invented}"
         );
         Ok(())
