@@ -7,6 +7,10 @@
   bridge checks storage before accepting uploads and allows a full packet at
   300 baud.
 
+- Machine departures scoped to a specific firmware now follow the software
+  version selected in Setup. Unchecked versions use the standard behavior
+  and any departures with explicit manual coverage for unknown firmware.
+
 - Headless installations can use `settings` for the active inventory and
   `machines show` for live machine detail and software confirmations.
   Order and delivery lists share the admin filters and counts, and deliveries

@@ -604,8 +604,16 @@ shows fixed departures.
 | `Hl7Utf8InV231`, `Hl7CrLfTerminators`, `Hl7LfTerminators`, `Hl7PreserveUnsupportedEscapes`, `AstmFrameLimit`, `AstmReceiveTimeout`, `AstmSendTimeout`, `AstmHostContentionPriority`, `AstmLowercaseChecksumHex` | The existing compatibility settings, with their current limits | The same scope and evidence rules as above |
 
 The scope names the confirmed model, exact firmware, installed mode, edition,
-direction and message kind; no wildcard covers a firmware upgrade. Both HL7
-variants are needed when both status fields are absent. What each variant does
+direction and message kind. For normal processing, a firmware-specific
+departure is enabled only when `[software_version.bands]` lists its exact
+firmware token under the effective Setup choice value. The incoming version
+token only affects the warning. With the unchecked value or no software
+version choice, only `firmware = "unknown"` departures with explicit
+`covers_unknown_firmware = true` manual evidence are eligible. The selected
+mode still controls its own departures. Inactive departures leave the
+standard behavior in place and are absent from interpretation evidence.
+
+Both HL7 status variants are needed when both fields are absent. What each variant does
 inside its protocol is in the [HL7](../protocols/hl7/decisions.md#named-missing-status-interpretations-and-contract-v1-parking)
 and [ASTM](../protocols/astm/decisions.md#evidenced-inbound-record-packing) decisions.
 

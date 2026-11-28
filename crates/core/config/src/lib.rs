@@ -58,7 +58,7 @@ pub use stack::{
     Stack, StackSettings, StreamKind, StreamTransport, SyntaxBounds, SyntaxLimits, TcpRole,
     TcpTransport, VidasOrders, VidasStack,
 };
-use validation::{validate_machine, validate_site};
+use validation::{validate_effective_machine, validate_site};
 #[cfg(test)]
 mod tests;
 
@@ -664,10 +664,12 @@ impl Draft {
                 "the machine definition does not request this setting",
             ));
         }
-        let stack = validate_machine(
-            &self.machine,
+        let stack = validate_effective_machine(
+            &mut self.machine,
+            &chosen,
+            software_version.as_ref(),
             path,
-            self.paths.first().map_or("machine", String::as_str),
+            machine_path,
         )?;
         validate_site(&self.site, &self.machine.transport, path)?;
         refuse_unused_repeat_choice(&self.site, &stack, site_path)?;

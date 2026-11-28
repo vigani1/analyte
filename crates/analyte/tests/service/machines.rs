@@ -2,6 +2,7 @@
 use super::machine_identity::{has_measurement_recipe, replay_identity};
 use super::*;
 use analyte_config::{ChoiceKind, DefinitionDetails, Draft, EvidenceLevel, VersionEvidence};
+use analyte_fixtures::ConfigEdit as _;
 use analyte_transport::recording::{self, Direction, Event, Header};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
@@ -132,6 +133,8 @@ struct ReplayInterpretation {
     receipts: i64,
     results: i64,
     deliveries: i64,
+    enabled_departures: Option<i64>,
+    failure_reason: Option<String>,
     review_reason: Option<String>,
     part: Option<ReplayPart>,
 }
@@ -525,6 +528,114 @@ async fn every_machine_validates_and_replays() -> Result<(), Error> {
     Ok(())
 }
 
+fn scoped_astm_replay() -> Result<(String, Header, Vec<Event>), Error> {
+    let departure = include_str!("../../../core/config/tests/fixtures/departure.toml")
+        .rewrite("astm_frame_limit", "astm_absent_h12_means_production")
+        .rewrite("firmware=\"unknown\"", "firmware=\"test-1\"")
+        .rewrite(
+            "covers_unknown_firmware=true",
+            "covers_unknown_firmware=false",
+        )
+        .rewrite(
+            "guarantee=\"compatibility\"",
+            "guarantee=\"absent_processing_id_production\"",
+        );
+    let text = include_str!("../../../core/config/examples/astm.toml")
+        .rewrite("firmware = \"unknown\"", "firmware = \"test-1\"")
+        .rewrite("deviations = []", &departure);
+    let text = format!(
+        "{text}{}",
+        r#"
+[software_version]
+selector = "astm_sender_third_component"
+source = "Synthetic version policy"
+[software_version.bands]
+checked = ["test-1"]
+[[choices]]
+kind = "software_version"
+name = "software_version"
+label = "Software version"
+[[choices.values]]
+value = "checked"
+label = "Test version 1"
+[[choices.values]]
+value = "other"
+label = "Other"
+checked = false
+"#
+    );
+    let header = Header {
+        version: 1,
+        stack: ["serial", "astm_lis01", "astm_link", "astm_lis02"].map(str::to_owned),
+        machine: Some("synthetic".into()),
+        software: None,
+        evidence: recording::Evidence::Synthetic,
+        de_identification: "Synthetic".into(),
+        source: "ADR 0036 departure test".into(),
+        exceptions: Vec::new(),
+    };
+    let event = |direction, bytes| Event {
+        direction,
+        bytes,
+        time_ms: 0,
+        link: None,
+    };
+    let ack = || event(Direction::HostToMachine, vec![6]);
+    let mut events = vec![event(Direction::MachineToHost, vec![5]), ack()];
+    let message = b"H|\\^&|||||||||||LIS2-A2|20261115120000\rP|1\rO|1|00012\rR|1|^^^SYN|12.30|mg/L||N||F\rL|1|N\r";
+    let mut number = analyte_framing::astm::FrameNumber::FIRST;
+    for record in message.split_inclusive(|byte| *byte == b'\r') {
+        for frame in analyte_framing::astm::encode(record, number, Default::default())? {
+            events.push(event(Direction::MachineToHost, frame));
+            events.push(ack());
+            number = number.next();
+        }
+    }
+    events.push(event(Direction::MachineToHost, vec![4]));
+    Ok((text, header, events))
+}
+
+// ADR 0036 (2026-11-28); CLSI LIS02-A2 §6.12.
+#[tokio::test]
+async fn replay_holds_empty_astm_processing_id_when_software_is_unchecked() -> Result<(), Error> {
+    let (text, header, events) = scoped_astm_replay()?;
+    for (version, enabled) in [("checked", true), ("other", false)] {
+        let answers = ReplaySettings {
+            choices: Some(toml::Table::from_iter([(
+                "software_version".into(),
+                version.into(),
+            )])),
+            interpretation: Some(ReplayInterpretation {
+                receipts: 1,
+                results: i64::from(enabled),
+                deliveries: i64::from(enabled),
+                enabled_departures: Some(i64::from(enabled)),
+                failure_reason: (!enabled).then(|| "unknown processing mode".into()),
+            }),
+            ..ReplaySettings::default()
+        };
+        let checked = ready_definition(&text, &answers)?;
+        let stack = checked.effective().stack();
+        let astm = stack.astm_link().ok_or("ASTM link missing")?;
+        assert_eq!(
+            astm.settings().syntax().absent_processing().is_some(),
+            enabled
+        );
+        replay_machine(
+            Path::new("synthetic/astm"),
+            &text,
+            ReplaySource::Recording {
+                events: &events,
+                header: &header,
+            },
+            stack,
+            &answers,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 async fn replay_model(folder: &Path, model: &Path, definition: &Path) -> Result<(), Error> {
     let record_only = definition.ends_with(analyte_config::RECORD_FILE);
     let directory = folder.join("recordings");
@@ -849,7 +960,6 @@ async fn replay_vendor_worklist(
     header: &Header,
     events: &[Event],
 ) -> Result<(), Error> {
-    use analyte_fixtures::ConfigEdit as _;
     let temp = tempfile::tempdir()?;
     let (machine, base, policy, mut order, code) = match vendor {
         VendorWorklist::Vidas => (
@@ -1325,6 +1435,22 @@ async fn verify_interpretation(path: &Path, expected: &ReplayInterpretation) -> 
                 expected.results
             )
             .into());
+        }
+        if let Some(enabled) = expected.enabled_departures {
+            let actual: i64 = db.query_row(
+                "SELECT sum(json_array_length(evidence, '$.departures.enabled')) FROM interpretations",
+                [],
+                |row| row.get(0),
+            )?;
+            assert_eq!(actual, enabled, "recorded enabled departures");
+        }
+        if let Some(reason) = &expected.failure_reason {
+            let actual: String = db.query_row(
+                "SELECT json_extract(evidence, '$.outcome.Failed') FROM interpretations",
+                [],
+                |row| row.get(0),
+            )?;
+            assert!(actual.contains(reason), "{actual}");
         }
         let deliveries: i64 = db.query_row(
             "SELECT count(*) FROM outbox WHERE kind = 'result'",
