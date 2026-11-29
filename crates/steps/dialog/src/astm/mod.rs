@@ -156,6 +156,22 @@ impl Dialog {
         self.deadline
     }
 
+    /// Starts the receiver's silence window at the confirmed ACK write time.
+    /// Call after writing the ACK, before feeding more input. With an immediate
+    /// writer the timer set by `step` already starts at the correct time.
+    /// # Errors
+    /// Rejects an ACK outside receiving, reversed time or deadline overflow.
+    pub fn receive_ack_written(&mut self, now: Duration) -> Result<(), Error> {
+        if !matches!(self.state, State::Receiving(_)) {
+            return Err(Error::Busy);
+        }
+        let budget = self.config.timers.receive;
+        self.clock
+            .advance(now, budget)
+            .map_err(|error| error.into_dialog(Error::TimeReversed, Error::Exhausted))?;
+        self.set_timer(budget)
+    }
+
     fn disconnect(&mut self, out: &mut Vec<Action>) {
         if self.closed {
             return;
@@ -545,10 +561,13 @@ impl Dialog {
             }
             State::Receiving(mut receive) => {
                 if byte == ENQ && receive.retry_enq {
-                    // A Biolyte retransmits ENQ once on silence. Keep the same
-                    // reservation and original deadline so retries cannot extend it.
+                    // The Biolyte starts its first-frame wait on acceptance.
+                    // Consume the one retry even if admission now refuses it.
                     receive.retry_enq = false;
                     out.push(Action::Write(vec![if self.capacity { ACK } else { NAK }]));
+                    if self.capacity {
+                        self.set_timer(self.config.timers.receive)?;
+                    }
                     self.state = State::Receiving(receive);
                 } else if byte == EOT {
                     self.deadline = None;

@@ -9,8 +9,13 @@ use crate::machine::receive::bytes::{INPUT_PREFIX, INPUT_TAIL, INPUT_UNCERTAIN};
 use analyte_transport::{Connection, Event, Reason};
 
 pub(crate) enum Input {
-    Opened { session: u64 },
-    Bytes { bytes: Vec<u8> },
+    Opened {
+        session: u64,
+    },
+    Bytes {
+        at: std::time::Instant,
+        bytes: Vec<u8>,
+    },
     Tick,
     Closed(Option<Reason>),
     Failed(Reason),
@@ -30,7 +35,7 @@ pub(crate) async fn receive(conn: &mut Connection) -> Result<Input, analyte_tran
 fn host_input(event: Option<Event>) -> Option<Input> {
     Some(match event {
         Some(Event::Opened { session }) => Input::Opened { session },
-        Some(Event::Received { bytes, .. }) => Input::Bytes { bytes },
+        Some(Event::Received { at, bytes }) => Input::Bytes { at, bytes },
         Some(Event::Closed(reason)) => Input::Closed(Some(reason)),
         Some(Event::Failed(reason)) => Input::Failed(reason),
         Some(Event::RecordingFailed(failure)) => {
