@@ -28,7 +28,10 @@ pub(super) fn has_measurement_recipe(stack: &Stack) -> bool {
         Stack::Hl7(_) => stack.hl7_record_settings().is_some_and(|(_, mappings)| {
             mappings.identity.evidence.is_some() && !mappings.identity.run.is_empty()
         }),
-        Stack::Vidas(settings) => settings.settings().codes().vidas_identity.is_some(),
+        Stack::Vidas(settings) => {
+            settings.policy().upload_layout == analyte_config::VidasUploadLayout::SampleId
+                && settings.settings().codes().vidas_identity.is_some()
+        }
         Stack::Law(_) | Stack::Poct(_) | Stack::Autolyser(_) | Stack::Record(_) => false,
     }
 }

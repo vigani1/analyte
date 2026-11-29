@@ -57,6 +57,11 @@ impl Subject {
     ) -> Result<Self, Error> {
         // BCI Link rev C p. 4-5; VIDAS PC Manual F, internal and external controls.
         if kind == Kind::Result {
+            // Manual F pp. 8-3, 8-14: these sample-field labels can represent linearity.
+            // The guides do not establish an upload classification for them.
+            if matches!(raw.as_bytes(), [b'L', b'1'..=b'8']) {
+                return Err(Error::LinearityLabel);
+            }
             let (name, lot) = raw.split_once(' ').unwrap_or((raw, ""));
             let kit = matches!(name, "C1" | "C2" | "C3");
             let qc = matches!(raw, "QC1" | "QC2" | "QC3" | "QC4" | "QC5" | "QC6");
@@ -155,6 +160,9 @@ pub enum Error {
     /// Missing mandatory tag, duplicate tag, or invalid field length/value.
     #[error("invalid field {0}")]
     Field(String),
+    /// A reserved linearity label without a documented upload classification.
+    #[error("VIDAS ci may be a linearity label; confirm the upload layout")]
+    LinearityLabel,
     /// Known fields are out of documented order or direction.
     #[error("field order or direction violation")]
     Order,

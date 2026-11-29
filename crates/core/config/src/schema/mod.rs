@@ -4,7 +4,8 @@ pub use law::{Law, LawConnectionMode, LawPeer, LawQueryForm, LawWork, PeerSuppor
 mod vidas;
 pub use vidas::{
     AckPoint, ChecksumAcceptance, ChecksumInclusion, HexCase,
-    ResultControlLabels as VidasResultControlLabels, Settings as Vidas, VidasIdentity,
+    ResultControlLabels as VidasResultControlLabels, Settings as Vidas,
+    UploadLayout as VidasUploadLayout, VidasIdentity,
 };
 
 use analyte_model::Identifier;

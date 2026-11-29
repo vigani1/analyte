@@ -171,6 +171,29 @@ async fn chunk_storage_failure_never_acknowledges() -> Result<(), Error> {
     Ok(())
 }
 
+// BCI Link LIS guide 161150-486 C pp. 3-1 to 3-4; ADR 0003.
+#[tokio::test]
+async fn vidas_naks_enq_when_storage_cannot_accept_an_upload() -> Result<(), Error> {
+    use analyte_framing::vidas::{ENQ, NAK};
+    for (free_bytes, enq_receipts) in [(0, 0), (2500, 1)] {
+        let mut run = Running::start(include_str!(
+            "../../../core/config/examples/vidas_literal.toml"
+        ))
+        .await?;
+        run.space.store(free_bytes, Ordering::Release);
+        run.peer.write_all(&[ENQ]).await?;
+        assert_eq!(byte(&mut run.peer).await?, NAK);
+        let stored: i64 = run.database()?.query_row(
+            "SELECT count(*) FROM receipts WHERE raw = X'05'",
+            [],
+            |row| row.get(0),
+        )?;
+        assert_eq!(stored, enq_receipts, "ENQ retained before admission");
+        run.close().await?;
+    }
+    Ok(())
+}
+
 // Autolyser manual Rev18 p. 175; ADR 0003
 #[tokio::test]
 async fn autolyser_uncertain_r_blocks_restart_until_reconciled() -> Result<(), Error> {

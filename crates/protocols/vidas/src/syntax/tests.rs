@@ -27,6 +27,25 @@ const RESULT_FIELDS: &[(&str, &str)] = &[
     ("zz", "extension"),
 ];
 
+// VIDAS PC User Manual F pp. 8-3, 8-14: an L1-L8 upload is ambiguous.
+#[test]
+fn linearity_labels_are_held_without_classifying_them_as_samples() {
+    for label in ["L1", "L8"] {
+        let upload = format!("mtrsl|pi|si|ci{label}|rtSYN|tt|td|ql|qn|");
+        assert!(matches!(
+            Message::parse(&upload, SampleLimit::Twelve),
+            Err(Error::LinearityLabel)
+        ));
+    }
+    let ordinary = "mtrsl|pi|si|ciL9|rtSYN|tt|td|ql|qn|";
+    assert!(matches!(
+        Message::parse(ordinary, SampleLimit::Twelve)
+            .unwrap()
+            .subject(),
+        Subject::Sample(_)
+    ));
+}
+
 // VIDAS BCI Link appendix A chapter 4
 #[test]
 fn result_fields_and_unknown_tags_roundtrip() {
@@ -153,6 +172,11 @@ proptest! {
     fn tagged_text_roundtrips(sample in "[0-9A-Za-z]{1,12}", value in "[0-9A-Za-z <>,.]{0,29}") {
         if matches!(sample.as_str(), "C1" | "C2" | "C3") {
             prop_assert!(matches!(Subject::parse(&sample, Kind::Result, SampleLimit::Twelve, None, ControlLabels::PcSlots), Err(Error::Field(tag)) if tag == "ci"));
+            return Ok(());
+        }
+        // VIDAS PC Manual F pp. 8-3, 8-14: linearity labels are held, not read.
+        if matches!(sample.as_bytes(), [b'L', b'1'..=b'8']) {
+            prop_assert!(matches!(Subject::parse(&sample, Kind::Result, SampleLimit::Twelve, None, ControlLabels::PcSlots), Err(Error::LinearityLabel)));
             return Ok(());
         }
         let fields = [("mt","rsl"),("pi",""),("si",""),("ci",sample.as_str()),

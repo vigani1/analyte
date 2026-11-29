@@ -58,9 +58,10 @@ pub fn declared(path: &str, text: &str) -> Result<Vec<MachineChoice>, Error> {
 }
 
 /// TOML sections and keys which can be supplied by a choice.
-const BLOCK_KEYS: [(&str, &str); 6] = [
+const BLOCK_KEYS: [(&str, &str); 7] = [
     ("vidas", "alternate"),
     ("vidas", "sample_limit"),
+    ("vidas", "upload_layout"),
     ("autolyser", "controls"),
     ("autolyser", "recover_last_on_poll"),
     ("autolyser", "download"),
@@ -239,6 +240,41 @@ fn references(value: &ChoiceValue, tag: &str) -> bool {
 }
 
 /// Checks one declared choice and returns the building blocks it selects.
+/// Refuses a value's departure list unless it names this mode's declarations once each.
+fn check_value_departures(
+    document: &MachineDocument,
+    choice: &MachineChoice,
+    value: &ChoiceValue,
+    path: &str,
+    value_key: &str,
+) -> Result<(), Error> {
+    let Some(rules) = &value.departures else {
+        return Ok(());
+    };
+    if choice.kind != ChoiceKind::Mode || document.departure_scope.is_none() {
+        return Err(invalid(
+            path,
+            value_key,
+            "departures require a mode choice and an installed departure_scope",
+        ));
+    }
+    for (at, rule) in rules.iter().enumerate() {
+        if rules.iter().take(at).any(|earlier| earlier == rule)
+            || !document.choice_departures.iter().any(|d| {
+                d.tag() == rule.as_str()
+                    && d.declaration().scope.mode.as_str() == value.value.as_str()
+            })
+        {
+            return Err(invalid(
+                path,
+                value_key,
+                "select each departure once and only from declarations for this mode",
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_choice(
     document: &MachineDocument,
     choice: &MachineChoice,
@@ -292,29 +328,7 @@ fn check_choice(
                 "every value of a choice selects the same building blocks, so each value states its whole effect",
             ));
         }
-        if let Some(rules) = &value.departures {
-            if choice.kind != ChoiceKind::Mode || document.departure_scope.is_none() {
-                return Err(invalid(
-                    path,
-                    &value_key,
-                    "departures require a mode choice and an installed departure_scope",
-                ));
-            }
-            for (at, rule) in rules.iter().enumerate() {
-                if rules.iter().take(at).any(|earlier| earlier == rule)
-                    || !document.choice_departures.iter().any(|d| {
-                        d.tag() == rule.as_str()
-                            && d.declaration().scope.mode.as_str() == value.value.as_str()
-                    })
-                {
-                    return Err(invalid(
-                        path,
-                        &value_key,
-                        "select each departure once and only from declarations for this mode",
-                    ));
-                }
-            }
-        }
+        check_value_departures(document, choice, value, path, &value_key)?;
         if value.autolyser.is_some() && document.autolyser.is_none() {
             return Err(invalid(
                 path,
@@ -333,7 +347,9 @@ fn check_choice(
     if blocks.iter().any(|block| {
         matches!(
             block,
-            ChoiceBlock::VidasAlternate | ChoiceBlock::VidasSampleLimit
+            ChoiceBlock::VidasAlternate
+                | ChoiceBlock::VidasSampleLimit
+                | ChoiceBlock::VidasUploadLayout
         )
     }) && document.vidas.is_none()
     {
@@ -571,6 +587,9 @@ fn apply(document: &mut MachineDocument, value: &ChoiceValue) {
         if let Some(limit) = choice.sample_limit {
             vidas.sample_limit = limit;
         }
+        if let Some(layout) = choice.upload_layout {
+            vidas.upload_layout = layout;
+        }
     }
 }
 
@@ -622,7 +641,8 @@ pub(crate) fn refuse_overrides(
                 | ChoiceBlock::AutolyserRecovery
                 | ChoiceBlock::AutolyserDownload
                 | ChoiceBlock::VidasAlternate
-                | ChoiceBlock::VidasSampleLimit => false,
+                | ChoiceBlock::VidasSampleLimit
+                | ChoiceBlock::VidasUploadLayout => false,
             };
             if replaced {
                 return Err(Error::ChoiceOverridden {

@@ -7,6 +7,9 @@ pub(crate) enum Error {
     /// VIDAS control suffix mismatch.
     #[error("VIDAS control suffix mismatch")]
     ControlSuffixMismatch,
+    /// The configured packet and snapshot lengths cannot be added.
+    #[error("VIDAS storage admission size overflow")]
+    AdmissionSizeOverflow,
     /// VIDAS transfer parked; reconcile before reconnect.
     #[error("VIDAS transfer parked; reconcile before reconnect")]
     TransferUnreconciled {
