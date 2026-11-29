@@ -1416,6 +1416,89 @@ async fn set_vidas(install: &Install, extra: &[&str]) -> Result<Outcome, Failure
     install.machines(&args).await
 }
 
+// ADR 0040: the shared Setup path requires and audits the lab's patient-work answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn patient_work_choice_is_required_and_audited_by_machines_set() -> Result<(), Error> {
+    let install = install()?;
+    with_choices_model(&install)?;
+    let file = install
+        .root
+        .join("machines/example/vidas-choices/machine.toml");
+    let shipped = include_str!("../../../../../../machines/biomerieux/vidas/machine.toml");
+    let (_, patient_work) = shipped
+        .rsplit_once("[[choices]]")
+        .ok_or("missing patient work choice")?;
+    std::fs::write(
+        &file,
+        format!(
+            "{}\n[[choices]]{patient_work}",
+            std::fs::read_to_string(&file)?
+        ),
+    )?;
+    install
+        .lab_apps(
+            &["add", "demo", "--address", "https://lab.example.invalid"],
+            [API_KEY, SIGNING_KEY],
+        )
+        .await?;
+    install.machines(&["add", "vidas-1"]).await?;
+    let args = ["--choice", "software_version=v2"];
+    let error = refusal(set_vidas(&install, &args).await)?;
+    assert!(
+        error.to_string().contains("choices.patient_work: no value"),
+        "{error}"
+    );
+    assert_eq!(
+        set_vidas(
+            &install,
+            &[
+                "--choice",
+                "software_version=v2",
+                "--choice",
+                "patient_work=no-or-not-sure"
+            ]
+        )
+        .await?,
+        Outcome::Done
+    );
+    let load = || Program::load(&install.config);
+    let before = load()?
+        .machines()
+        .first()
+        .ok_or("no machine")?
+        .snapshot()
+        .digest();
+    assert_eq!(
+        install
+            .machines(&["set", "vidas-1", "--choice", "patient_work=yes"])
+            .await?,
+        Outcome::Done
+    );
+    let after = load()?
+        .machines()
+        .first()
+        .ok_or("no machine")?
+        .snapshot()
+        .digest();
+    assert_ne!(before, after);
+    let stored = site_choices(&install, "vidas-1")?.ok_or("no choices")?;
+    assert_eq!(
+        stored.get("patient_work").and_then(toml::Value::as_str),
+        Some("yes")
+    );
+    let audits = install.audits().await?;
+    assert!(
+        audits
+            .iter()
+            .any(|(actor, action, id, reason)| !actor.is_empty()
+                && action == "setup-save"
+                && id == "vidas-1"
+                && reason.contains("patient_work=yes")),
+        "{audits:?}"
+    );
+    Ok(())
+}
+
 // ADR 0032 decisions 3 and 6, ADR 0027 (one code path): `machines set
 // --choice` writes the same [choices] table as step 2's Save, refuses a choice
 // without a value by name, keeps saved values not given, names the choices in

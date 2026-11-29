@@ -8,7 +8,8 @@ use super::SetupError;
 use super::wizard::Draft;
 use crate::machine::software_version::unchecked_warning;
 use analyte_config::{
-    ChoiceKind, ChoiceLabel, ChoiceName, ChoiceSelections, Chosen, MachineChoice, VersionEvidence,
+    ChoiceKind, ChoiceLabel, ChoiceName, ChoiceSelections, ChoiceValue, Chosen, MachineChoice,
+    PatientWork, VersionEvidence,
 };
 use analyte_i18n::{message as tr_args, text as tr};
 
@@ -101,10 +102,33 @@ pub(in crate::admin::setup) fn missing<'a>(
         .collect()
 }
 
-/// Where on the analyzer the lab reads this choice.
+/// The definition's question, localized for the patient-work confirmation.
+pub(in crate::admin::setup) fn question(choice: &MachineChoice) -> &str {
+    match choice.kind {
+        ChoiceKind::PatientWork => tr("setup-patient-work-question"),
+        ChoiceKind::Mode | ChoiceKind::SoftwareVersion => choice.label.as_str(),
+    }
+}
+
+/// A choice's words in Setup and at the terminal.
+pub(in crate::admin::setup) fn option_words(value: &ChoiceValue) -> String {
+    match value.patient_work {
+        Some(PatientWork::Yes) => tr("setup-patient-work-yes").into(),
+        Some(PatientWork::NoOrNotSure) => tr("setup-patient-work-no").into(),
+        None => value_words(&value.label, value.version_evidence),
+    }
+}
+
+/// The consequence of sending test work on a confirmed connection.
+pub(in crate::admin::setup) fn patient_work_warning() -> &'static str {
+    tr("setup-patient-work-warning")
+}
+
+/// Where the lab confirms or reads this choice.
 pub(in crate::admin::setup) fn hint(kind: ChoiceKind) -> &'static str {
     match kind {
         ChoiceKind::Mode => tr("setup-match-the-setting-on-the-analyzer-s-own-screen"),
+        ChoiceKind::PatientWork => tr("setup-patient-work-confirm-with-lab"),
         ChoiceKind::SoftwareVersion => tr("setup-read-the-version-on-the-analyzer-s-about-screen"),
     }
 }
@@ -113,6 +137,7 @@ pub(in crate::admin::setup) fn hint(kind: ChoiceKind) -> &'static str {
 pub(in crate::admin::setup) fn hint_in_line(kind: ChoiceKind) -> &'static str {
     match kind {
         ChoiceKind::Mode => tr("setup-match-the-setting-on-the-analyzer-s-own-screen-in-line"),
+        ChoiceKind::PatientWork => tr("setup-patient-work-confirm-with-lab"),
         ChoiceKind::SoftwareVersion => {
             tr("setup-read-the-version-on-the-analyzer-s-about-screen-in-line")
         }
@@ -138,6 +163,18 @@ pub(in crate::admin::setup) fn value_words(
 
 /// One choice in words: "Protocol: Alternate (the manual suggests Literal)".
 fn word(chosen: &Chosen) -> String {
+    if chosen.kind == ChoiceKind::PatientWork {
+        let value = if chosen.value.as_str() == "yes" {
+            format!(
+                "{}. {}",
+                tr("setup-patient-work-yes"),
+                patient_work_warning()
+            )
+        } else {
+            tr("setup-patient-work-no").into()
+        };
+        return format!("{} {value}", tr("setup-patient-work-question"));
+    }
     let value = value_words(&chosen.value_label, chosen.version_evidence);
     if chosen.version_evidence == VersionEvidence::Unchecked {
         return format!("{}: {value}", chosen.label.as_str());
