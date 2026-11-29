@@ -315,7 +315,7 @@ pub struct MachineChoice {
     /// software version), so the lab must choose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggested: Option<ChoiceName>,
-    /// The allowed values, 2 to 16.
+    /// Two to sixteen values, or one required encoding confirmation.
     pub values: Vec<ChoiceValue>,
 }
 

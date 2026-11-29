@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The documented iFlash 1200 profile echoes upload IDs and categories in
+  result acknowledgments and keeps QC lot identifiers as text. Setup confirms
+  ASCII, and barcode order replies remain off pending site evidence.
+
 - VIDAS Setup confirms the sample ID limit and upload layout separately from
   software. Uploads with ambiguous sample labels go to Needs review. The
   bridge checks storage before accepting uploads and allows a full packet at

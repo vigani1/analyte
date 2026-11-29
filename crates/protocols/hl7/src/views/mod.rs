@@ -287,7 +287,20 @@ impl<'a> Msh<'a> {
         let (accept, application) = if message.control == crate::ControlProfile::RecordOnly {
             (None, None)
         } else {
-            (condition(segment, 15)?, condition(segment, 16)?)
+            let accept = condition(segment, 15)?;
+            // When refusing an unknown edition, a documented ORU category
+            // must not be read as an application ACK request.
+            let category = accept.is_none()
+                && matches!(segment.field(16).map(Field::raw), Some(b"0" | b"1" | b"2"))
+                && message_category(message.control, segment, Version::V231)?.is_some();
+            (
+                accept,
+                if category {
+                    None
+                } else {
+                    condition(segment, 16)?
+                },
+            )
         };
         let mode = if accept.is_none() && application.is_none() {
             AckMode::Original

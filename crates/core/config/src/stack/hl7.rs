@@ -11,6 +11,7 @@ use analyte_model::Identifier;
 #[derive(Debug, Clone)]
 pub struct Hl7Syntax {
     msh16_message_category: bool,
+    categorized_result_ack: bool,
     /// Strict input encoding.
     pub(super) encoding: Encoding,
     /// Negotiated HL7 edition.
@@ -72,6 +73,10 @@ pub(super) fn hl7_syntax(machine: &ParsedMachine<'_>, path: &str) -> Result<Hl7S
             .deviations
             .iter()
             .any(|rule| matches!(rule, crate::MachineDeparture::Hl7Msh16MessageCategory(_))),
+        categorized_result_ack: machine
+            .deviations
+            .iter()
+            .any(|rule| matches!(rule, crate::MachineDeparture::Hl7CategorizedResultAck(_))),
         allow_utf8_in_v231: syntax.allow_utf8_in_v231,
         encoding: syntax.encoding,
         edition: syntax
@@ -132,6 +137,12 @@ impl Hl7Syntax {
     #[must_use]
     pub fn msh16_message_category(&self) -> bool {
         self.msh16_message_category
+    }
+
+    /// Whether the declared vendor result acknowledgment profile is active.
+    #[must_use]
+    pub fn categorized_result_ack(&self) -> bool {
+        self.categorized_result_ack
     }
 
     /// Text decoding policy; undecodable bytes remain retained evidence.

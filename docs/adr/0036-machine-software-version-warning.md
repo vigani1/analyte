@@ -55,7 +55,8 @@ processing continues.
 For normal processing, Setup's effective software version choice value is
 the key in `[software_version.bands]`. A departure scoped to a specific
 firmware is enabled only when that band's list contains the exact firmware
-token. A reported version still only affects the warning.
+token, or, for a definition without a wire selector, when the token is the
+checked choice value itself. A reported version still only affects the warning.
 
 With the unchecked value or with no software version choice, only departures
 scoped to `firmware = "unknown"` with explicit manual coverage remain

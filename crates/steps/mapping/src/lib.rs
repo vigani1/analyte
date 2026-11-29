@@ -69,6 +69,7 @@ impl TryFrom<StackChoice> for FieldSyntax {
 struct RecordSettings<'a> {
     mappings: &'a analyte_config::Mappings,
     absent_astm_processing: bool,
+    categorized_patient: bool,
     limits: &'a analyte_config::SyntaxLimits,
 }
 

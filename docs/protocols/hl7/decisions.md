@@ -532,18 +532,19 @@ in the receipt. An undocumented measurement identity stays unresolved.
 - Patient observations preserve OBX-5 and the OBX-9 call together when
   both are present. OBX-10 is the call's own reference. An empty OBX-5
   can accompany a call. OBX-7 remains the report's quantitative range.
-- For the documented numeric component layout, OBX-5 and OBX-13 must each
-  supply three nonempty components in the same repetition: turbidity,
-  hemolysis and jaundice. Each output part keeps its matching raw value.
-  Extra or missing components and fields without a clear per-component
-  meaning are held.
-- Patient OBR-10 supplies rack and slot. The factor in OBR-9 is retained
+- YHLO LIS V1.1 §2.3.5 defines paired OBX-5 and OBX-13 components
+  for the SI assay. The iFlash 1200 PC configures its channel per site
+  (service manual §6.4.2.2). With no confirmed SI channel, a composite
+  reading stays held with the original message.
+- Patient OBR-6 supplies the collection time and OBR-15 the original
+  specimen descriptor. OBR-10 supplies rack and slot. The factor in OBR-9 is retained
   with unknown application. OBX-11 F is final for that observation.
   Incomplete states and missing report completion remain held.
 - For QC, OBR-11 declares the row count. OBR-12 through OBR-15 and
   OBR-17 through OBR-20 must each supply that many nonempty components.
   The OBR-2 and OBR-3 channel fields must agree, as in section 2.4.1.2.
   Every part carries the metadata and measurement at the same index.
+  OBR-7 supplies the measurement time. OBR-14 is exclusively lot text.
   QC rows without a trusted measurement identity remain held.
 - The original receipt and applied declaration are retained. A future
   definition still needs installed-machine evidence and explicit
@@ -551,6 +552,12 @@ in the receipt. An undocumented measurement identity stays unresolved.
 
 Each rule has a named synthetic test in the
 [categorized result tests](../../../crates/steps/mapping/tests/mapping/categorized/mod.rs).
+
+The scoped `hl7_categorized_result_ack` rule also requires the MSH-16
+departure. For a categorized result, ACK^R01 echoes the numeric control ID
+in MSH-10 and MSA-2, echoes the category in MSH-16 and includes MSA-6
+(YHLO LIS V1.1 §§2.3.2 and 2.4.1). ADR 0010 still governs when AA may be
+sent. An unrecognized MSH-12 gets the standard AR with ERR code 203.
 
 ## Positional record query replies
 
@@ -561,14 +568,15 @@ profile. The configured QRF-1 and documented barcode qualifiers must match.
 Absent barcode, range and time filters yield AE because the app cache lacks
 authoritative sample-number and collection-time lookup fields.
 
-QCK and DSR use QAK tag SR. DSR clears QRD-8, places the barcode in DSP-21,
+QCK and DSR use QAK tag SR and include the outcome in MSA-6. DSR clears QRD-8, places the barcode in DSP-21,
 leaves DSP-22 empty and writes assay components from DSP-29 onward. DSC is
 empty on the last page. Each page has its own MSH-10 and only a matching
 durable ACK advances the exchange. Section 2.4.2 examples reuse IDs, while
 section 2.3.1 defines MSH-10 as unique. Confirm the installed PC's behavior.
-ACK establishes Sent. The service manual section 6.4.2.1 gives a 15-second
-response timeout default, used for the synthetic exchange. Confirm the
-installed setting and the separate DSR receipt wait before qualification.
+ACK establishes Sent. The shipped iFlash 1200 definition holds order replies
+pending confirmation of QRF-1, page correlation and DSP-22. Its synthetic
+query profile uses a 15-second host policy. The service manual's 15-second
+default in §6.4.2.1 covers connecting to the LIS.
 
 See [outbound order handling](../../../crates/analyte/ORDERS.md#hl7-231-positional-record-replies)
 and the [machine gap report](../../../machines/yhlo/iflash-1200/README.md).

@@ -48,7 +48,7 @@ A definition may declare `[[choices]]`
 ([ADR 0032](../../../docs/adr/0032-machine-definitions-declare-lab-choices.md)):
 each `MachineChoice` has a `ChoiceName`, a `ChoiceKind` (`mode` or
 `software_version`, at most one), a `ChoiceLabel`, an optional `suggested`
-value and 2 to 16 `ChoiceValue`s. A value selects building blocks from the
+value and 2 to 16 `ChoiceValue`s, or one explicitly confirmed encoding. A value selects building blocks from the
 closed `ChoiceBlock` list only: the whole `mappings` table, `orders = "on" |
 "off"` (`OrdersSwitch`, keeping or removing the definition's `[orders]`) and
 `VidasChoice` (`alternate`, `sample_limit`, `upload_layout`). Before the schema reads a

@@ -923,6 +923,63 @@ fn unsupported_version_is_parked_then_rejected() -> TestResult {
     Ok(())
 }
 
+// YHLO LIS V1.1 §§2.3.2, 2.4.1, pp. 12–14, 30–32; ADR 0010.
+#[test]
+fn categorized_result_ack_echoes_wire_fields_after_durable_hold() -> TestResult {
+    let options = Options {
+        control: analyte_hl7::ControlProfile::Msh16MessageCategory,
+        ..Default::default()
+    };
+    let config = Config::new(options, Duration::from_secs(10), 1)?.with_categorized_result_ack();
+    let mut dialog = Dialog::new(config, Epoch(42));
+    let raw = b"\x0bMSH|^~\\&|SYN||||202611231255||ORU^R01|014|P|2.3.1||||2||ASCII\r\x1c\r";
+    let actions = feed(&mut dialog, raw)?;
+    let id = receipt(&actions)?;
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Write(_)))
+    );
+    assert!(
+        dialog
+            .step(Duration::ZERO, Event::Stored(id))?
+            .iter()
+            .all(|action| { !matches!(action, Action::Write(_) | Action::ResponseNeeded(_, _)) })
+    );
+    dialog.step(Duration::ZERO, Event::Held(id))?;
+    let reply = respond(&mut dialog, id, b"generated")?;
+    let expected =
+        b"\x0bMSH|^~\\&|||SYN||20261115||ACK^R01|014|P|2.3.1||||2||ASCII\rMSA|AA|014||||0\r\x1c\r";
+    assert!(reply.iter().any(|action| {
+        matches!(action, Action::Write(analyte_dialog::Write { bytes, .. }) if bytes == expected)
+    }));
+    Ok(())
+}
+
+// YHLO LIS V1.1 §2.3.1 and HL7 2.5.1 §2.9.2.1 b, table 0357 code 203.
+#[test]
+fn unsupported_version_with_result_category_still_gets_ar_and_err() -> TestResult {
+    let options = Options {
+        control: analyte_hl7::ControlProfile::Msh16MessageCategory,
+        ..Default::default()
+    };
+    let config = Config::new(options, Duration::from_secs(10), 1)?.with_categorized_result_ack();
+    let mut dialog = Dialog::new(config, Epoch(42));
+    let raw = b"\x0bMSH|^~\\&|SYN||||202611231255||ORU^R01|014|P|9.9||||2||ASCII\r\x1c\r";
+    let actions = feed(&mut dialog, raw)?;
+    let id = receipt(&actions)?;
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Write(_)))
+    );
+    let actions = dialog.step(Duration::ZERO, Event::Stored(id))?;
+    assert!(parked_for_version(&actions, raw));
+    let reply = respond(&mut dialog, id, b"reject1")?;
+    assert!(has_code(&reply, b"MSA|AR|014\rERR||MSH^1^12|203|E|\r"));
+    Ok(())
+}
+
 // HL7 2.5.1 §2.9.3.2 b and §2.15.5, table 0357 code 203: in enhanced mode an
 // unrecognised MSH-12 gets a commit reject and no application acknowledgment.
 #[test]
