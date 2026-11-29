@@ -17,7 +17,7 @@ pub(in crate::hl7) fn controls(
     declaration: &MachineDeparture,
 ) -> Result<Output, Error> {
     let mut output = Output::default();
-    let mode = grouping::processing(source, &mut output, false)?;
+    let mode = grouping::processing(source, &mut output, false, None)?;
     for (index, segment) in message.segments().enumerate().skip(1) {
         if segment.id() != b"OBR" {
             return Err(structure(

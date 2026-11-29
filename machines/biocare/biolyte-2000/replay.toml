@@ -1,14 +1,53 @@
-# Site answers for the synthetic recordings. The definition suggests no
-# software version, so each replay names one; both values are exercised.
-# The recordings report 0.0.0.0 in H.5.3, which the 4.2A band only warns about.
+# Synthetic transfers use a made-up H.5.3 token. Both Setup answers are unchecked.
+# Service Manual V4.2A, Appendix VI 7.1.12 and 9.4.26: blank H.12 leaves
+# processing unknown. Keep the successfully parsed preliminary measurements for review.
+
 ["broken-checksum.rec.jsonl".choices]
 software_version = "other"
+
+["broken-checksum.rec.jsonl".interpretation]
+receipts = 3
+results = 4
+deliveries = 0
 
 ["empty-optional-fields.rec.jsonl".choices]
 software_version = "v4-2a"
 
+["empty-optional-fields.rec.jsonl".interpretation]
+receipts = 1
+results = 2
+deliveries = 0
+
+["lost-establishment-ack-documented.rec.jsonl".choices]
+software_version = "v4-2a"
+
+["lost-establishment-ack-documented.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+enabled_departures = 1
+
+["lost-establishment-ack-other.rec.jsonl".choices]
+software_version = "other"
+
+["lost-establishment-ack-other.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+enabled_departures = 1
+
 ["patient.rec.jsonl".choices]
 software_version = "v4-2a"
 
+["patient.rec.jsonl".interpretation]
+receipts = 1
+results = 4
+deliveries = 0
+
 ["qc.rec.jsonl".choices]
 software_version = "v4-2a"
+
+["qc.rec.jsonl".interpretation]
+receipts = 1
+results = 2
+deliveries = 0

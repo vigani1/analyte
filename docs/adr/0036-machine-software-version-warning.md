@@ -38,8 +38,8 @@ Messages and clinical values stay out of operational logs and events.
 
 When the software version choice offers `checked = false` under ADR 0032,
 `[software_version.bands]` lists expected tokens for every checked value and
-omits the unchecked value. The loader refuses tokens for the unchecked
-value. When that value is active, the software version is unchecked. The
+omits unchecked values. A definition with only unchecked values can retain
+the selector without a bands table. While an unchecked value is active, the
 engine makes no wire comparison, including when an incoming token appears in a
 checked band's evidence.
 

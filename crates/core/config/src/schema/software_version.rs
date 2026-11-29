@@ -114,7 +114,7 @@ fn validate(document: &MachineDocument, path: &str) -> Result<(), Error> {
             || expected.any(|value| !declaration.bands.contains_key(&value.value))
         {
             return Err(refuse(
-                "declare wire tokens for every checked software version value and omit the unchecked value",
+                "declare wire tokens for every checked software version value and omit unchecked values",
             ));
         }
         for versions in declaration.bands.values() {
@@ -309,7 +309,7 @@ v1 = ["1.0"]
         let invented = load(&format!("{definition}\nother = [\"1.0\"]\n"))
             .expect_err("an unchecked band cannot declare tokens");
         assert!(
-            invented.to_string().contains("omit the unchecked value"),
+            invented.to_string().contains("omit unchecked values"),
             "{invented}"
         );
         Ok(())

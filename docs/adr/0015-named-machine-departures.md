@@ -20,10 +20,12 @@ the shared standard code would hide which rules a lab actually enabled.
   uploads (absent OBR-25, absent OBX-11 means final), the documented
   categorized ORU patient and QC result layout, packed ASTM records in one
   frame, the documented meaning of MSH-16 in HL7 2.3.1 ORU^R01 uploads, the
-  existing HL7 and ASTM compatibility settings, and two documented Biolyte
-  upload exceptions. An empty H.12 can supply production mode under an
-  explicit declaration. One repeated ENQ can retry establishment before any
-  frame arrives, within the original receive deadline.
+  existing HL7 and ASTM compatibility settings, and an ASTM rule for one
+  repeated ENQ before any frame arrives, within the original receive deadline.
+  An empty H.12 can supply production mode only under a declaration backed by
+  vendor evidence for that meaning. Biolyte's Appendix VI describes H.12 as
+  unused. Its measurement-marker layout keeps those readings with unknown
+  processing for review.
 - Each declaration names its exact scope (model, firmware, mode, edition,
   direction, message kind), its evidence and its evidence level. Config loading
   refuses anything missing, unresolved or contradictory. Nothing is enabled by

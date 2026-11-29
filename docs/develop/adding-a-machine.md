@@ -504,8 +504,9 @@ choice with no suggestion. For example, give staff a separate choice for the
 12- or 17-character VIDAS sample ID limit and explain how to confirm the limit
 on their installation. Use the covered versions and the location staff can
 read them from the manual. Leave `suggested` out when only the lab knows the
-installed version. If the manual gives no checked version to offer, omit
-the version choice and record the gap. Selecting the unchecked value shows
+installed version. If the manual establishes no checked version, record the
+gap. A definition with a documented layout can offer that layout and the
+Other value with `checked = false` on both. Selecting an unchecked value shows
 "Software version not checked against a manual" in Setup, Overview and
 `analyte machines list`, before the first upload. Results continue through
 the usual checks. A checked value raises no such warning.
@@ -526,24 +527,24 @@ v1 = ["1.0", "1.1"]
 ```
 
 With a version choice, give every checked value a band of exact wire tokens.
-Omit the unchecked value from `bands`. Name each token separately in an
+Omit unchecked values from `bands`. Name each token separately in an
 `[[evidence.capabilities]]` entry's `firmware` field. With a selector and no
 version choice, omit `bands` and the comparison uses the valid firmware
 tokens in evidence. A token is at most 64 ASCII bytes, contains a digit and
 uses only letters, digits, `.`, `-`, `_` or `+`. Matching is exact. An
 unexpected, blank or malformed report raises a warning while result
-processing continues. Leave out the
-selector if the manual is silent about the wire position or exact tokens.
-Analyte then makes no wire comparison. Picking the unchecked value also
-disables the comparison and keeps the unchecked warning active.
+processing continues. Leave out the selector when the wire position is
+unknown. If the selector is documented and every value is unchecked, leave out
+the bands table. An unchecked selection keeps the warning active and skips
+the wire comparison.
 [ADR 0036](../adr/0036-machine-software-version-warning.md)
 
 Worked examples: [Biolyte 2000](../../machines/biocare/biolyte-2000/machine.toml)
-has a checked band with exact wire tokens and the unchecked value.
+keeps its documented selector with both Setup values unchecked.
 [VIDAS](../../machines/biomerieux/vidas/machine.toml) has versions staff read
 on the About screen, because its wire carries no version field.
-[cobas e 411](../../machines/roche/cobas-e411/machine.toml) has a selector
-with no version choice, so it compares against its evidence tokens.
+[cobas e 411](../../machines/roche/cobas-e411/machine.toml) asks which
+interface manual applies and leaves wire-version checks disabled.
 
 ### Declare departures, do not program around them
 
@@ -592,7 +593,7 @@ Without a qualifying declaration, the strict behavior stays in force and
 nonconforming input may be refused or held. The
 [cobas e 411](../../machines/roche/cobas-e411/machine.toml) definition shows
 scoped modes. [Biolyte 2000](../../machines/biocare/biolyte-2000/machine.toml)
-shows fixed departures.
+shows a model-wide ENQ retry with unknown firmware coverage.
 
 | Variant | What it allows | Evidence it needs |
 | --- | --- | --- |

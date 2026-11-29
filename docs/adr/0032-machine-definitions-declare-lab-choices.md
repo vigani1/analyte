@@ -122,6 +122,12 @@ warning about the missing manual coverage. Setup and `analyte machines list`
 show the warning alongside the selected version. See
 [ADR 0036](0036-machine-software-version-warning.md) for wire checks and status.
 
+When a manual documents the upload layout but establishes no installed
+software versions, every value of the software choice may be unchecked.
+This lets a definition keep a documented-layout selection and an explicit
+Other selection without claiming a checked band. Every value keeps the
+warning, supplies no version-specific settings and requires explicit selection.
+
 ## Consequences
 
 - One definition can serve an analyzer in each of its documented modes and
