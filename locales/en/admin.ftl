@@ -2296,9 +2296,9 @@ admin-recording-checklist-patient-samples = Run a few normal patient samples.
 
 admin-recording-checklist-control = Run one QC or control sample.
 
-admin-recording-checklist-resend = Send one finished result again from the analyzer’s own menu, if available.
+admin-recording-checklist-resend = Send one finished result again from the analyzer’s own menu, if available. Write down the time and the sample number.
 
-admin-recording-checklist-rerun = Measure one tube again.
+admin-recording-checklist-rerun = Measure one tube again. Write down the time and the sample number.
 
 admin-recording-checklist-software-version = Note the software version shown on the analyzer or its workstation.
 

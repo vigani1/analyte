@@ -2303,9 +2303,9 @@ admin-recording-checklist-patient-samples = Analizoni disa mostra të zakonshme 
 
 admin-recording-checklist-control = Analizoni një mostër kontrolli të cilësisë.
 
-admin-recording-checklist-resend = Ridërgoni një rezultat të përfunduar nga menyja e analizatorit, nëse ofrohet ky opsion.
+admin-recording-checklist-resend = Ridërgoni një rezultat të përfunduar nga menyja e analizatorit, nëse ofrohet ky opsion. Shënoni orën dhe numrin e mostrës.
 
-admin-recording-checklist-rerun = Mateni edhe një herë mostrën nga një epruvetë.
+admin-recording-checklist-rerun = Mateni edhe një herë mostrën nga një epruvetë. Shënoni orën dhe numrin e mostrës.
 
 admin-recording-checklist-software-version = Shënoni versionin e softuerit që shfaqet në analizator ose në kompjuterin e tij.
 

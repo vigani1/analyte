@@ -1416,8 +1416,8 @@ async fn record_only_machine_shows_counts_and_the_model_checklist() -> Result<()
         "Run a sample with a dilution if the lab uses one.",
         "Run a few normal patient samples.",
         "Run one QC or control sample.",
-        "Send one finished result again from the analyzer’s own menu, if available.",
-        "Measure one tube again.",
+        "Send one finished result again from the analyzer’s own menu, if available. Write down the time and the sample number.",
+        "Measure one tube again. Write down the time and the sample number.",
         "Note the software version shown on the analyzer or its workstation.",
     ];
     let Some((_, checklist)) = page.split_once(title) else {

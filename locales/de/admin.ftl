@@ -2305,9 +2305,9 @@ admin-recording-checklist-patient-samples = Messen Sie einige übliche Patienten
 
 admin-recording-checklist-control = Messen Sie eine Qualitätskontrollprobe.
 
-admin-recording-checklist-resend = Senden Sie, falls möglich, ein fertiges Ergebnis erneut über das Menü des Analysegeräts.
+admin-recording-checklist-resend = Senden Sie, falls möglich, ein fertiges Ergebnis erneut über das Menü des Analysegeräts. Notieren Sie Uhrzeit und Probennummer.
 
-admin-recording-checklist-rerun = Messen Sie dasselbe Probenröhrchen ein zweites Mal.
+admin-recording-checklist-rerun = Messen Sie dasselbe Probenröhrchen ein zweites Mal. Notieren Sie Uhrzeit und Probennummer.
 
 admin-recording-checklist-software-version = Notieren Sie die Softwareversion, die das Analysegerät oder sein PC anzeigt.
 

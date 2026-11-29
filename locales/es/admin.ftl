@@ -2336,9 +2336,9 @@ admin-recording-checklist-patient-samples = Analice algunas muestras habituales 
 
 admin-recording-checklist-control = Analice una muestra de control de calidad.
 
-admin-recording-checklist-resend = Reenvíe un resultado finalizado desde el menú del analizador, si esa opción está disponible.
+admin-recording-checklist-resend = Reenvíe un resultado finalizado desde el menú del analizador, si esa opción está disponible. Anote la hora y el número de muestra.
 
-admin-recording-checklist-rerun = Vuelva a medir el mismo tubo.
+admin-recording-checklist-rerun = Vuelva a medir el mismo tubo. Anote la hora y el número de muestra.
 
 admin-recording-checklist-software-version = Anote la versión del software que aparece en el analizador o en su equipo.
 
