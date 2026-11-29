@@ -13,8 +13,9 @@
 //! stay one record per frame either way. A ready definition that declares a
 //! repeated ENQ after a lost acknowledgment gets that one retry too.
 use super::Error;
+use super::reply::{self, Reply};
 use crate::machine::driver::{Flow, HostInput, Protocol, Session};
-use crate::machine::receive::custody::{self, WriteDeadline, ms};
+use crate::machine::receive::custody::{self, ms};
 use analyte_config::RecordStack;
 use analyte_config::recording::AstmCapture;
 use analyte_dialog::astm::{Action, Config, Dialog, End, Epoch, Event, Interrupt, Role, Timers};
@@ -29,6 +30,8 @@ pub(in crate::machine) struct Host {
     reply: Option<(Vec<Vec<u8>>, Instant)>,
     /// Bytes the store must have room for before an ENQ is accepted.
     admission: usize,
+    link_reply: Option<Reply>,
+    frame_wait: Duration,
     /// How long a query reply may wait for the link (the ENQ reply budget).
     reply_wait: Duration,
 }
@@ -75,6 +78,8 @@ impl Host {
             query: false,
             reply: None,
             admission,
+            link_reply: None,
+            frame_wait: ms(link.frame_ms()),
             reply_wait: ms(link.establish_ms()),
         })
     }
@@ -82,18 +87,17 @@ impl Host {
     /// Steps one byte; an ENQ first asks the store for room, so a nearly full
     /// disk refuses the transfer with NAK instead of accepting it (rule 1).
     async fn byte(&mut self, s: &mut Session<'_, '_, Self>, byte: u8) -> Result<(), Error> {
+        let budget = if byte == analyte_framing::astm::ENQ {
+            self.reply_wait
+        } else {
+            self.frame_wait
+        };
+        let reply = Reply::new(s.chunk_at(), budget)?;
+        self.link_reply = Some(reply);
         if byte == analyte_framing::astm::ENQ {
-            let expected = self.admission;
-            let room = s
-                .store
-                .request(crate::deadline()?, move |store| store.admission(expected))
-                .await;
-            if let Err(error) = &room {
-                tracing::error!(machine = s.machine.machine().id.as_str(), error_kind = %error, "storage admission refused a recording");
-            }
-            let actions = self
-                .dialog
-                .step(s.elapsed(), Event::Capacity(room.is_ok()))?;
+            let room =
+                reply::admit(s.store, s.machine.machine(), self.admission, Some(reply)).await?;
+            let actions = self.dialog.step(s.elapsed(), Event::Capacity(room))?;
             s.actions.extend(actions);
         }
         let actions = self.dialog.step(s.elapsed(), Event::Byte(byte))?;
@@ -143,6 +147,7 @@ impl Protocol for Host {
         s: &mut Session<'_, '_, Self>,
         input: HostInput,
     ) -> Result<Flow, Error> {
+        self.link_reply = None;
         let event = match input {
             HostInput::Opened | HostInput::Chunk => return Ok(Flow::Continue),
             HostInput::Byte(byte) => {
@@ -165,11 +170,29 @@ impl Protocol for Host {
         let status = &s.machine.machine().status;
         match action {
             Action::Write(bytes) => {
-                custody::write(s.conn, &bytes, WriteDeadline::Transport).await?;
+                if bytes == [analyte_framing::astm::ACK]
+                    && self.link_reply.is_some_and(Reply::storage_expired)
+                {
+                    // A duplicate can produce an ACK without a Store action.
+                    // Its record-only chunk still had to enter custody in time.
+                    status.record_failed();
+                    s.failures.keep(Error::CommitDeadline);
+                    reply::write(s.conn, &[analyte_framing::astm::NAK], self.link_reply).await?;
+                    return Ok(Flow::Stop);
+                }
+                if let Some(at) = reply::write(s.conn, &bytes, self.link_reply).await? {
+                    self.dialog
+                        .receive_ack_written(at.saturating_duration_since(s.started()))?;
+                }
             }
             // The runner already committed the chunk holding this frame.
             Action::Store(id, _, _) => {
-                let actions = self.dialog.step(s.elapsed(), Event::Stored(id))?;
+                let event = if self.link_reply.is_some_and(Reply::storage_expired) {
+                    Event::StoreFailed(id)
+                } else {
+                    Event::Stored(id)
+                };
+                let actions = self.dialog.step(s.elapsed(), event)?;
                 s.actions.extend(actions);
             }
             Action::Record(record) => {
