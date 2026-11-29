@@ -27,7 +27,8 @@ use crate::schema::{ChoiceValue, MachineChoice, MachineDocument};
 use crate::stack::{DialogTimeouts, StreamTransport, SyntaxLimits};
 use crate::{
     AckPoint, ChoiceLabel, ChoiceName, Error, Evidence, EvidenceLevel, LabAppSource, Machine,
-    MachineDeparture, SerialValues, Site, Stack, Transport, TransportKind, Validated, invalid,
+    MachineDeparture, SerialOptions, SerialValues, Site, Stack, Transport, TransportKind,
+    Validated, invalid,
 };
 use analyte_contract::document::ModelId;
 use serde::{Deserialize, Serialize};
@@ -328,6 +329,8 @@ struct ModelTransport {
     kind: TransportKind,
     #[serde(default)]
     serial: Option<SerialValues>,
+    #[serde(default)]
+    serial_options: Option<SerialOptions>,
 }
 
 /// Whether the text is a model's `record.toml` rather than a machine definition.
@@ -401,6 +404,7 @@ fn model_link(path: &str, text: &str) -> Result<ModelFile, Error> {
         transport: ModelTransport {
             kind: document.transport.kind,
             serial: document.transport.serial.clone(),
+            serial_options: document.transport.serial_options.clone(),
         },
         analyzer_mode: mode.as_ref().map(|(_, asked)| asked.clone()),
         departures: Declared::Definition {
@@ -682,6 +686,7 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
     let mut transport = Transport {
         kind: link.kind,
         serial: link.serial.clone(),
+        serial_options: link.serial_options.clone(),
         operation_timeout_ms: profile.operation_timeout_ms(),
     };
     if let Some(chosen) = &chosen.serial {
@@ -736,6 +741,7 @@ fn build(
     site: &str,
     departures: Vec<MachineDeparture>,
 ) -> Result<RecordStack, Error> {
+    crate::validation::check_serial_transport(transport, site)?;
     let stream = crate::stack::record_transport(transport, site)?;
     let unused = |key: &str| {
         invalid(

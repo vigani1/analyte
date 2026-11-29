@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Roche cobas e 411 Setup validates the documented serial options. Uploads
+  with error or unknown terminators go to Needs review, and both source
+  specimen codes are retained with the documented cobas precedence.
+
 - The five documented machine definitions use sample-and-test keys for
   repeats. The first eligible result can be delivered, and later receipts
   for the same key wait in Needs review. Setup requires Always ask me.

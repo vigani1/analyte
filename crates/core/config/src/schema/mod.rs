@@ -396,8 +396,33 @@ pub struct Transport {
     pub kind: TransportKind,
     /// Only for serial: the values this layer writes; validation completes them.
     pub serial: Option<SerialValues>,
+    /// Documented speeds and character formats allowed by the machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_options: Option<SerialOptions>,
     /// Deadline for external operations.
     pub operation_timeout_ms: u32,
+}
+
+/// Serial options declared by a machine independently of site flow control.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SerialOptions {
+    /// Permitted line speeds in bits per second.
+    pub baud: Vec<u32>,
+    /// Permitted combinations of data bits, parity and stop bits.
+    pub formats: Vec<SerialFormat>,
+}
+
+/// One selectable character format on an analyzer's serial interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SerialFormat {
+    /// Data bits, five through eight.
+    pub data_bits: u8,
+    /// Parity check.
+    pub parity: Parity,
+    /// One or two stop bits.
+    pub stop_bits: u8,
 }
 
 /// Explicit wire framing bounds.
