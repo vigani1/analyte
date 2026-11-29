@@ -101,7 +101,8 @@ Transfer uploads in Appendix VI §2.1. The manual describes this behavior
 for the model, so its scope is `firmware = "unknown"` with manual coverage
 for unknown firmware. After 15 seconds without a reply reaching the analyzer,
 the analyzer repeats ENQ once. The host acknowledges the repeated ENQ before
-any frame and keeps the original receive deadline.
+any frame and starts a fresh 30-second first-frame window after that ACK.
+A third ENQ during the transfer cannot restart the timer.
 
 The p. 86 frame description contains one record ending in CR per ETX frame;
 the research does not establish packed-frame support. Analyte refuses
@@ -113,7 +114,8 @@ tolerance is declared.
 | Manual source | Why it matters | Status |
 | --- | --- | --- |
 | Appendix VI §§2–4 | The documented editions are E1381-91 and E1394-91. Matching envelopes and timers establish only part of compatibility. | **Open.** Framing, dialog and syntax use LIS01-A2 and LIS02-A2; config cannot select the older editions. |
-| Appendix VI §§2.1–2.2 | The analyzer repeats ENQ once. | **Closed:** the repeat-ENQ departure is declared. |
+| Appendix VI §§2.1–2.2 | The analyzer repeats ENQ once. | **Closed:** the repeat ACK opens a fresh first-frame window. |
+| Appendix VI §§2.1–2.2, p. 80 | The analyzer allows 15 seconds for each ENQ or frame reply. | **Closed:** one host deadline covers storage and the ACK or NAK write in both connection modes. |
 | Appendix VI §3 and p. 86 | The prose allows only 0–9 and A–F; the example prints lowercase. If the analyzer emits lowercase, Analyte NAKs the frame (raw bytes are kept). | **Open.** The conflicting evidence does not justify the lowercase-checksum departure; a capture decides. |
 | Appendix VI p. 82, H.12, and p. 84, O.26 | A preliminary report gives no processing mode. | **Open.** Analyte retains the readings with unknown processing for review. Vendor evidence is needed to establish the processing mode. |
 | Appendix I p. 73, Appendix V p. 79 and Appendix VI pp. 82, 85–86 | The location of the software version is documented, and the example tokens conflict. | **Open.** A capture paired with the version screen is needed before any band can be checked. |
@@ -139,7 +141,8 @@ the first result. Broken checksum tests a correct lowercase checksum, an
 incorrect uppercase checksum and an accepted uppercase retry.
 The two lost-ACK recordings show the first ACK on the host side and a
 second ENQ before the upload, modelling an ACK that never reaches the
-analyzer (Appendix VI §2.1, p. 80).
+analyzer. The first frame arrives at 35 seconds, 20 seconds after the
+retry ACK (Appendix VI §§2.1–2.2, p. 80).
 
 The machine replay suite replays them through the definition, with the
 site answers in [replay.toml](replay.toml). Each lost-ACK recording checks a
@@ -150,6 +153,7 @@ recording from a real analyzer is needed to raise the level to proven.
 
 ## Open questions
 
+- Include establishment retries and first-frame timing when observed in a real trace.
 - Which flow control and cable wiring does the installed analyzer use?
 - Record Menu → 4 and H.5.3 from the same installed analyzer to establish
   the screen-to-wire pairing. Note the device serial and installed electrodes.

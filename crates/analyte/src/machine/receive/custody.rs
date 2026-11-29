@@ -55,7 +55,7 @@ pub(crate) async fn write(
     conn.write_all(bytes, until).await.map_err(classify_write)
 }
 
-fn classify_write(error: analyte_transport::Error) -> WriteError {
+pub(crate) fn classify_write(error: analyte_transport::Error) -> WriteError {
     match error {
         analyte_transport::Error::Deadline(analyte_transport::DeadlineKind::WriteAll) => {
             WriteError::Deadline(error)
