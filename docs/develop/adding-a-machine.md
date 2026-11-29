@@ -703,6 +703,17 @@ or resend orders. Reprocessing creates another interpretation of retained bytes.
 A model without a definition can still be connected to record only
 ([ADR 0034](../adr/0034-record-only-connections.md),
 [First visit: record only](../operations/connect.md#first-visit-record-only)).
+
+Put model-specific recording steps in a top-level `recording_checklist` array
+in `machine.toml` or `record.toml`. For example, use
+`recording_checklist = ["dilution"]` if the model's manual documents a diluted
+sample workflow. Cite the manual section beside each key. Analyte shows these
+items in declaration order, followed by the common steps. The loader refuses
+keys outside the [accepted list](../../crates/core/config/src/recording/checklist.rs).
+To add a new key, supply the wording in each supported locale and map it in
+the [shared checklist](../../crates/analyte/src/operator/captures/checklist.rs).
+Menu names should match the analyzer screen. Leave the array out if the model
+has no documented additions.
 Give its folder a `record.toml` with only what its documents already say:
 
 ```toml

@@ -76,6 +76,16 @@ format has yet to be established.
 Setup also asks the serial port and flow control, as for every serial
 definition.
 
+### Record-only checklist
+
+| Confirm or capture | Manual |
+| --- | --- |
+| BCI link started, Upload enabled and the RS232 protocol matched to Analyte's acknowledgment setting. | Manual F pp. 10-11–10-14 and guide C pp. 3-2–3-4 |
+| A diluted sample on an assay the lab runs with dilution. | Guide C p. 4-6 |
+
+Open evidence: which assays use dilution at the site and what their result
+uploads contain.
+
 ## Supported workflows
 
 The documented upload is an ordered sequence of pipe-terminated, two-character

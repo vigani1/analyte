@@ -64,6 +64,17 @@ field. Setup shows a persistent warning for the unchecked choice. The
 revision history mentions external PC communication changes in 21.9 and
 does not establish compatibility with older versions.
 
+### Record-only checklist
+
+| Confirm or capture | Manual |
+| --- | --- |
+| Serial Present, Internal protocol, `<NC>` transmission and how finished results are released. | Operators Manual Rev18 p. 119 and §23.2 |
+| Reports with Send also the controls enabled and disabled. Match the Record only controls answer to the analyzer before each run. | Operators Manual Rev18 p. 119 and §23.2 |
+| A sample with external dilution if the lab uses it. | Operators Manual Rev18 pp. 62 and 167 |
+
+Open evidence: the installed reports in both controls modes and what a
+report preserves about external dilution.
+
 ## Supported workflows
 
 **Repeats.** The exact sample code and analysis code form the key for

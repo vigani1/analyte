@@ -71,7 +71,7 @@ addresses, `--dry-run`, `--anyway`) are in [Connect](connect.md#from-the-command
 | Task | Command |
 | --- | --- |
 | List machines, with the live state when the engine runs | `analyte machines list` |
-| Show one machine's active connection and choices, evidence, recent messages, refused connections, and retained software reports and confirmations | `analyte machines show hl7-1` |
+| Show one machine's active connection and choices, evidence, recent messages, refused connections, and retained software reports and confirmations. Record-only machines also show the checklist and live counts | `analyte machines show hl7-1` |
 | List machine models, ready or not | `analyte machines models` |
 | List serial ports with adapter and USB serial number | `analyte machines ports` |
 | Add a machine (not set up yet) | `analyte --actor it-anna machines add hl7-1` |
@@ -90,7 +90,7 @@ addresses, `--dry-run`, `--anyway`) are in [Connect](connect.md#from-the-command
 
 Recorded conversations ([ADR 0009](../adr/0009-recording-format.md)) live
 under the data folder in `captures/<machine>/`. They **contain patient data**:
-every command is audited first and says so. Export copies one file byte for
+each command that accesses them is audited first and says so. Export copies one file byte for
 byte and never overwrites. De-identify writes a new copy with synthetic patient
 fields and recomputed checksums and leaves the original unchanged
 ([ADR 0037](../adr/0037-de-identified-recording-copies.md)); review the copy
@@ -99,6 +99,7 @@ before sharing it
 
 | Task | Command |
 | --- | --- |
+| Show the checklist from a machine's Record only settings, even if the engine is stopped | `analyte captures checklist cobas-1` |
 | List each machine's recordings: file, size, last change, and whether capture stopped early | `analyte --actor it-anna captures list --machine cobas-1` |
 | Copy one recording to a protected folder | `analyte --actor it-anna captures export cobas-1 <file>.rec.jsonl --to D:\Protected --reason "First visit"` |
 | Write a de-identified copy, `<file>.deidentified.rec.jsonl`, for sharing; ASTM, HL7, IHE LAW, VIDAS and Autolyser (POCT is refused). A VIDAS recording may ask for `--checksum-case upper` or `lower`, as the machine's settings say | `analyte --actor it-anna captures de-identify cobas-1 <file>.rec.jsonl --to D:\Share --reason "Proven evidence"` |
@@ -248,7 +249,7 @@ Browser controls and internal endpoints are marked by purpose.
 | GET | `/overview/verdict` | `analyte overview --json` | |
 | GET | `/machines` | `analyte machines list` | |
 | GET | `/machines.json` | `analyte machines list --json` | |
-| GET | `/machines/{id}` | `analyte machines show`, `analyte receipts reading` | The machine page and terminal use the engine's live detail. |
+| GET | `/machines/{id}` | `analyte machines show`, `analyte captures checklist`, `analyte receipts reading` | The machine page and `machines show` use the engine's live detail. The checklist command reads the saved machine settings. |
 | GET | `/command/machines/{id}` | `analyte machines show` | Internal authenticated engine read. |
 | POST | `/machines/{id}/confirm-software` | `analyte confirm-software` | |
 | GET | `/receipts/{id}/departures` | `analyte receipts reading` | |

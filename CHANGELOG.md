@@ -13,6 +13,9 @@
   carries only patient work. A confirmed answer permits eligible first results
   to reach the lab app. Controls and repeats still go to review.
 
+- Record-only machine pages and `analyte captures checklist <machine>`
+  show the recording steps for the configured model in all five languages.
+
 - The documented iFlash 1200 profile echoes upload IDs and categories in
   result acknowledgments and keeps QC lot identifiers as text. Setup confirms
   ASCII, and barcode order replies remain off pending site evidence.

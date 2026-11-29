@@ -105,7 +105,7 @@ cli-help-main-cli-actor = Ausdrückliche lokale Identität der bedienenden Perso
 
 cli-help-main-command-retry-alerts = Wiederholt ausgeschöpfte Warnereignisse mit ihren ursprünglichen Identitäten und Bytes
 
-cli-help-main-command-captures = Aufgezeichnete Kommunikation (ADR 0009, ADR 0034): auflisten oder eine Aufzeichnung in einen Ordner kopieren. Sie enthalten Patientendaten; beides wird im Prüfprotokoll festgehalten
+cli-help-main-command-captures = Hinweise zur Aufzeichnung anzeigen oder Aufzeichnungen auflisten, exportieren und de-identifizieren. Zugriffe auf Aufzeichnungen werden protokolliert
 
 cli-help-main-command-holds = Setzt oder hebt eine unbefristete Löschsperre auf
 
@@ -596,3 +596,8 @@ cli-help-deliveries-show = Alle oder noch nicht übermittelten Einträge anzeige
 cli-help-deliveries-reason = Grund für die Einsicht in die Übermittlungen, der im Auditprotokoll erfasst wird.
 
 cli-next-list-after = Für die nächste Seite den Befehl mit --after { $after } wiederholen.
+cli-help-captures-command-checklist = Zeigt die Checkliste für ein Gerät im reinen Aufzeichnungsmodus an
+
+cli-captures-checklist-unknown-machine = Für Gerät { $machine } wurden keine Verbindungseinstellungen geladen.
+
+cli-captures-checklist-normal-connection = Gerät { $machine } ist für den Normalbetrieb eingerichtet. Wählen Sie den Aufzeichnungsmodus, um diese Checkliste zu verwenden.

@@ -274,11 +274,14 @@ fn a_record_file_is_refused_for_a_normal_connection() -> TestResult {
 // and link only; the dispatcher refuses overrides beside a record-only site.
 #[test]
 fn a_ready_definition_records_from_its_protocol_and_link_only() -> TestResult {
-    let definition = include_str!("../examples/astm.toml");
+    let definition = format!(
+        "recording_checklist = [\"dilution\"]\n{}",
+        include_str!("../examples/astm.toml")
+    );
     let chosen = format!("{SITE}endpoint = \"COM3\"\n[recording]\n");
     let none = LabApps::none(analyte_config::LAB_APPS_FILE);
     let validated = analyte_config::load_machine(
-        ("machine.toml", definition),
+        ("machine.toml", &definition),
         ("site.toml", &chosen),
         None,
         &none,
@@ -287,9 +290,14 @@ fn a_ready_definition_records_from_its_protocol_and_link_only() -> TestResult {
         return Err("record-only stack".into());
     };
     assert_eq!(stack.protocol(), CaptureProtocol::Astm);
+    assert_eq!(
+        validated.effective().recording_checklist(),
+        Some(&[recording::ChecklistItem::Dilution][..])
+    );
+    assert!(!validated.canonical().contains("recording_checklist"));
     assert!(!validated.canonical().contains("test_system"));
     let refused = analyte_config::load_machine(
-        ("machine.toml", definition),
+        ("machine.toml", &definition),
         ("site.toml", &chosen),
         Some(("overrides.toml", "schema_version = 1")),
         &none,
@@ -300,7 +308,7 @@ fn a_ready_definition_records_from_its_protocol_and_link_only() -> TestResult {
     assert!(refused.contains("overrides"), "{refused}");
     // The same definition with a normal site still loads normally.
     let normal = analyte_config::load_machine(
-        ("machine.toml", definition),
+        ("machine.toml", &definition),
         (
             "site.toml",
             include_str!("../examples/site.toml")
@@ -311,6 +319,34 @@ fn a_ready_definition_records_from_its_protocol_and_link_only() -> TestResult {
         &none,
     )?;
     assert!(!normal.effective().records_only());
+    assert_eq!(normal.effective().recording_checklist(), None);
+    assert!(!normal.canonical().contains("recording_checklist"));
+    Ok(())
+}
+
+// Record-only checklist request, 2026-11-29: only declared item keys load.
+#[test]
+fn unrecognized_recording_checklist_keys_are_refused_in_both_model_files() -> TestResult {
+    for (path, model, endpoint) in [
+        (
+            "record.toml",
+            record("astm", "tcp_server"),
+            "127.0.0.1:5600",
+        ),
+        (
+            "machine.toml",
+            include_str!("../examples/astm.toml").into(),
+            "COM3",
+        ),
+    ] {
+        let model = format!("recording_checklist = [\"unexpected_item\"]\n{model}");
+        let refused = recording::load((path, &model), ("site.toml", &site(endpoint, "")))
+            .err()
+            .ok_or("unknown checklist item was accepted")?
+            .to_string();
+        assert!(refused.contains(path), "{refused}");
+        assert!(refused.contains("unexpected_item"), "{refused}");
+    }
     Ok(())
 }
 
