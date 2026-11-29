@@ -303,7 +303,7 @@ firmware = "unknown"
 driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
-dialogs = ["cobas-packed-result-upload", "cobas-qc-upload", "cobas-qc-lot-upload", "cobas-rerun", "cobas-query-with-orders-disabled", "cobas-synthetic-query-reply"]
+dialogs = ["cobas-packed-result-upload", "cobas-specimen-disagreement", "cobas-qc-upload", "cobas-qc-lot-upload", "cobas-rerun", "cobas-query-with-orders-disabled", "cobas-synthetic-query-reply"]
 failure_cases = ["bad-checksum-retry", "unresolved-measurement-identity", "query-with-orders-disabled", "query-error-and-cancellation"]
 platform = "untested"
 evidence_files = [
@@ -313,6 +313,7 @@ evidence_files = [
     "recordings/cobas-query-refusal.rec.jsonl",
     "recordings/cobas-query-reply.rec.jsonl",
     "recordings/cobas-rerun.rec.jsonl",
+    "recordings/cobas-specimen-disagreement.rec.jsonl",
     "recordings/cobas-upload.rec.jsonl",
 ]
 
@@ -323,9 +324,11 @@ driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
 dialogs = ["elecsys-result-upload", "elecsys-synthetic-query-reply"]
-failure_cases = ["query-error-and-cancellation"]
+failure_cases = ["application-error-completion", "unknown-completion", "query-error-and-cancellation"]
 platform = "untested"
 evidence_files = [
+    "recordings/elecsys-completion-error.rec.jsonl",
+    "recordings/elecsys-completion-unknown.rec.jsonl",
     "recordings/elecsys-query-reply.rec.jsonl",
     "recordings/elecsys-upload.rec.jsonl",
 ]
