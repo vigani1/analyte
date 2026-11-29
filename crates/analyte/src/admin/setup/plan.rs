@@ -110,7 +110,7 @@ pub(super) fn chosen(
 /// profile, read from its protocol. Only the answers that protocol asks for
 /// are kept: a value carried from another model's step 2 is not used.
 pub(super) mod recording {
-    use super::{SetupError, wizard};
+    use super::{SetupError, choices, wizard};
     use analyte_config::{ProfileAnswers, VidasAcknowledgment};
     use analyte_i18n::text as tr;
 
@@ -160,15 +160,29 @@ pub(super) mod recording {
                             )))
                     })
                     .transpose()?;
-                settings.controls = field(&draft.controls)
-                    .map(|value| match value {
-                        "yes" => Ok(true),
-                        "no" => Ok(false),
-                        _ => Err(SetupError::RecordingAnswer(tr(
-                            "setup-choose-whether-the-analyzer-s-reports-carry-its-controls",
-                        ))),
-                    })
-                    .transpose()?;
+                if let Some(choice) =
+                    analyte_config::recording::autolyser_serial_reports(&definition.choices)
+                {
+                    settings.serial_reports = Some(
+                        choices::typed(draft, choice.name.as_str())
+                            .and_then(|value| analyte_config::ChoiceName::new(value).ok())
+                            .filter(|value| choice.value(value).is_some())
+                            .ok_or_else(|| SetupError::ChoiceValue {
+                                choice: choice.name.to_string(),
+                                allowed: choice.allowed(),
+                            })?,
+                    );
+                } else {
+                    settings.controls = field(&draft.controls)
+                        .map(|value| match value {
+                            "yes" => Ok(true),
+                            "no" => Ok(false),
+                            _ => Err(SetupError::RecordingAnswer(tr(
+                                "setup-choose-whether-the-analyzer-s-reports-carry-its-controls",
+                            ))),
+                        })
+                        .transpose()?;
+                }
             }
             "vidas" => {
                 settings.acknowledgment = field(&draft.acknowledgment)
@@ -447,7 +461,7 @@ pub(super) fn plan(setup: &Setup, id: &str, draft: &wizard::Draft) -> Result<Pla
     let scan = lab_apps::scan_with_site(setup.config(), Some((&installed.site, &current)))?;
     let link = (&connection, peers.as_ref(), serial.as_ref());
     let candidate = if records_only {
-        // Record only asks its own questions; the model's choices are not used.
+        // Record only takes the analyzer settings its link needs.
         if draft
             .lab_app
             .as_deref()

@@ -19,7 +19,7 @@ mod poct;
 pub use poct::PoctStack;
 mod vidas;
 pub use vidas::{VidasOrders, VidasStack};
-mod autolyser;
+pub(crate) mod autolyser;
 pub use autolyser::{AutolyserOrders, AutolyserStack};
 mod file;
 use astm::{astm_orders, astm_syntax};

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Autolyser Setup confirms report settings in both connection modes. The
+  bridge checks report deadlines against serial settings and reconciles
+  explicit work-list replies with the requested cup.
+
 - ASTM receive replies share one deadline across storage and the write. An
   acknowledged Biolyte ENQ retry starts a fresh first-frame window.
 

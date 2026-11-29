@@ -47,9 +47,10 @@ components = 1
 poll_ms = "site"
 # Analyte's deadlines (AGENTS rule 7); Rev18 §§23.1-23.2 give no numbers.
 # At the utility's 9,600 baud (§23.6), assuming 8N1, 11,038 × 10 bits
-# take about 11.5 s. Allow 20 s total for transmission and pauses, with
-# a separate 5 s silence bound. Qualify both on the installed serial link.
+# take about 11.5 s. Setup adds 5 s for turnaround and pauses, up to the
+# 20 s response cap. Qualify this and the 5 s silence bound on site.
 acknowledgment_ms = 5000
+# Cap for the wire time of the full controls envelope plus host margin.
 response_ms = 20000
 interbyte_ms = 5000
 storage_ms = 5000

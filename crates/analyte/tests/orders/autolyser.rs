@@ -153,7 +153,7 @@ async fn confirmed_insertion_sends_clone_and_survives_restart() -> Result<(), Er
         event(
             &path,
             &temp.path().join("receiver.db"),
-            "Sent",
+            "Accepted",
             "Autolyser-insertion-confirmed-position-03",
         )
         .await?;
@@ -177,7 +177,7 @@ async fn confirmed_insertion_sends_clone_and_survives_restart() -> Result<(), Er
         event(
             &path,
             &temp.path().join("receiver.db"),
-            "Sent",
+            "Accepted",
             "Autolyser-insertion-confirmed-position-03",
         )
         .await?;
@@ -423,10 +423,10 @@ async fn missing_cup_position_never_becomes_zero() -> Result<(), Error> {
     value.as_object_mut().ok_or("order")?.remove("position");
     rejection(value, "rejected: missing-cup-position").await
 }
-// Autolyser manual Rev18 chapter 23
+// Autolyser Operator's Manual Rev18 p. 120 and §23.1.
 #[tokio::test]
 async fn zero_or_invalid_cup_position_is_rejected() -> Result<(), Error> {
-    for slot in ["00", "100", "A1"] {
+    for slot in ["00", "63", "99", "100", "A1"] {
         let mut value = order()?;
         value["position"]["slot"] = slot.into();
         rejection(value, "rejected: invalid-cup-position").await?;
@@ -518,17 +518,39 @@ async fn missing_patient_namespace_blocks_startup() -> Result<(), Error> {
     reference.close().await?;
     Ok(())
 }
-// Autolyser manual Rev18 chapter 23
+// Autolyser Operator's Manual Rev18 §23.1.
 #[tokio::test]
-async fn negative_or_unknown_reply_never_claims_sent() -> Result<(), Error> {
-    for (reply, code) in [
-        (b"N\x06", "Autolyser-insertion-rejected-Position"),
-        (b"?\x03", "Autolyser-insertion-unknown-3F-03"),
+async fn insertion_refusal_and_unreconciled_position_keep_the_reply() -> Result<(), Error> {
+    for (reply, state, code) in [
+        (
+            b"N\x06",
+            "Rejected",
+            "Autolyser-insertion-rejected-Position",
+        ),
+        (
+            b"N\xff",
+            "Rejected",
+            "Autolyser-insertion-rejected-Other(255)",
+        ),
+        (b"?\x03", "Uncertain", "Autolyser-insertion-unknown-3F-03"),
+        (
+            b"Y\x04",
+            "Uncertain",
+            "Autolyser-insertion-position-mismatch-requested-03-returned-04",
+        ),
     ] {
         let (temp, path, reference, service, mut peer) = setup(order()?, false).await?;
         insertion(&mut peer, &path, false).await?;
         peer.write_all(reply).await?;
-        event(&path, &temp.path().join("receiver.db"), "Uncertain", code).await?;
+        event(&path, &temp.path().join("receiver.db"), state, code).await?;
+        assert_eq!(
+            database(&path)?.query_row(
+                "SELECT count(*) FROM receipts WHERE raw=?1",
+                [reply.as_slice()],
+                |row| row.get::<_, i64>(0),
+            )?,
+            1
+        );
         closed(&mut peer).await?;
         service.stop().await?;
         reference.close().await?;

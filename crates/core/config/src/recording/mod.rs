@@ -66,10 +66,28 @@ pub struct ProfileAnswers {
     /// layout with controls enabled on the analyzer, Rev18 pp. 177 and 179).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controls: Option<bool>,
+    /// Autolyser only: the model's serial report confirmation and release
+    /// workflow. Selects the report layout when the model offers the choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_reports: Option<ChoiceName>,
     /// Only for a model whose record file asks it: the mode the analyzer's
     /// own settings screen shows, one of the values it offers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analyzer_mode: Option<ChoiceName>,
+}
+
+/// The report-layout choice shared by normal and record-only Autolyser Setup.
+#[must_use]
+pub fn autolyser_serial_reports(choices: &[MachineChoice]) -> Option<&MachineChoice> {
+    choices.iter().find(|choice| {
+        choice.name.as_str() == "serial_reports"
+            && choice.values.iter().all(|value| {
+                value
+                    .autolyser
+                    .as_ref()
+                    .is_some_and(|a| a.controls.is_some())
+            })
+    })
 }
 
 /// A mode the analyzer offers on its own settings screen that changes how it
@@ -612,6 +630,9 @@ struct CanonicalRecording<'a> {
     protocol: CaptureProtocol,
     transport: &'a Transport,
     profile: &'a Profile,
+    /// Resolved layout when the site selected a model-defined report choice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    autolyser_controls: Option<bool>,
     /// The departures in use for the chosen analyzer mode, exactly as declared.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     deviations: &'a [MachineDeparture],
@@ -689,13 +710,23 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
     }
     crate::validation::validate_site(&resolved, &transport, site.0)?;
     let departures = chosen_departures(&file, &settings, site.0)?;
-    let stack = build(&profile, &settings, &transport, site.0, departures)?;
+    let report_choice = match &file.departures {
+        Declared::Definition { document, .. } if protocol == CaptureProtocol::Autolyser => {
+            autolyser_serial_reports(&document.choices)
+        }
+        Declared::Definition { .. } | Declared::Record(_) => None,
+    };
+    let controls = report_controls(report_choice, &settings, site.0)?;
+    let stack = build(
+        &profile, &settings, controls, &transport, site.0, departures,
+    )?;
     let document = toml::Value::try_from(Canonical {
         schema_version: 1,
         recording: CanonicalRecording {
             protocol,
             transport: &transport,
             profile: &profile,
+            autolyser_controls: settings.serial_reports.as_ref().and(controls),
             deviations: &stack.departures,
         },
         site: &resolved,
@@ -727,11 +758,42 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
     })
 }
 
+/// Existing sites may still specify only the controls flag. A commissioned
+/// site records the actual choice and takes its layout from the definition.
+fn report_controls(
+    choice: Option<&MachineChoice>,
+    settings: &ProfileAnswers,
+    site: &str,
+) -> Result<Option<bool>, Error> {
+    let Some(answer) = &settings.serial_reports else {
+        return Ok(settings.controls);
+    };
+    if settings.controls.is_some() {
+        return Err(invalid(
+            site,
+            "recording.controls",
+            "serial_reports already selects the layout; remove controls",
+        ));
+    }
+    choice
+        .and_then(|choice| choice.value(answer))
+        .and_then(|value| value.autolyser.as_ref()?.controls)
+        .map(Some)
+        .ok_or_else(|| {
+            invalid(
+                site,
+                "recording.serial_reports",
+                "choose a report setting offered by this Autolyser definition",
+            )
+        })
+}
+
 /// Builds the stack from the profile and the lab's answers; an answer for
 /// another protocol is refused, so nothing in `[recording]` is silently unused.
 fn build(
     profile: &Profile,
     settings: &ProfileAnswers,
+    controls: Option<bool>,
     transport: &Transport,
     site: &str,
     departures: Vec<MachineDeparture>,
@@ -799,12 +861,23 @@ fn build(
                     "choose 1 to 3600 seconds between next-report requests",
                 ));
             }
-            let controls = settings.controls.ok_or(Error::MissingRecordingAnswer {
+            let controls = controls.ok_or(Error::MissingRecordingAnswer {
                 path: site.into(),
                 key: "controls",
                 question: "do the analyzer's reports carry its controls (controls enabled in its setup)",
             })?;
-            let capture = AutolyserCapture::new(p.clone(), seconds.saturating_mul(1000), controls);
+            let response_ms = crate::stack::autolyser::response_budget(
+                &stream,
+                p.response_cap_ms(),
+                site,
+                "recording.response_ms",
+            )?;
+            let capture = AutolyserCapture::new(
+                p.clone(),
+                seconds.saturating_mul(1000),
+                response_ms,
+                controls,
+            );
             let (bytes, receive, send) = (
                 capture.frame_limit(),
                 capture.response_ms(),

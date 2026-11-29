@@ -383,14 +383,27 @@ pub(crate) struct AutolyserProfile {
 pub struct AutolyserCapture {
     profile: AutolyserProfile,
     poll_ms: u32,
+    response_ms: u32,
     controls: bool,
 }
 
+impl AutolyserProfile {
+    pub(crate) const fn response_cap_ms(&self) -> u32 {
+        self.response_ms
+    }
+}
+
 impl AutolyserCapture {
-    pub(crate) const fn new(profile: AutolyserProfile, poll_ms: u32, controls: bool) -> Self {
+    pub(crate) const fn new(
+        profile: AutolyserProfile,
+        poll_ms: u32,
+        response_ms: u32,
+        controls: bool,
+    ) -> Self {
         Self {
             profile,
             poll_ms,
+            response_ms,
             controls,
         }
     }
@@ -417,7 +430,7 @@ impl AutolyserCapture {
     /// Whole response deadline in milliseconds.
     #[must_use]
     pub const fn response_ms(&self) -> u32 {
-        self.profile.response_ms
+        self.response_ms
     }
     /// Silence allowed within a response, in milliseconds.
     #[must_use]

@@ -12,6 +12,6 @@ frame_limit = 11038
 # Analyte's deadlines (AGENTS rule 7); the manual gives no numbers
 # (docs/protocols/autolyser/README.md: timing is deployment policy).
 acknowledgment_ms = 5000
-response_ms = 10000
+response_ms = 20000
 interbyte_ms = 5000
 storage_ms = 5000
