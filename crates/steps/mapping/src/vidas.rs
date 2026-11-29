@@ -36,11 +36,10 @@ pub fn map(
         return Ok(output);
     };
     let mut source = map_part(test, evidence.value, time)?;
-    let completion = completion_time(message)?;
-    source.details = result_details(message, &evidence.subject)?;
+    let (completion, legacy_completion_valid) = completion_time(message)?;
+    source.details = result_details(message, &evidence.subject, evidence.call)?;
     source.units = evidence.unit.map(Units::original);
     source.flags = EvidenceList::new(evidence.flag.into_iter().collect())?;
-    source.comments = EvidenceList::new(vec![evidence.call])?;
     if let Some(original) = evidence.dilution {
         source.dilution = Some(Dilution {
             original: Some(original),
@@ -54,7 +53,7 @@ pub fn map(
             let identity = result_identity(
                 machine,
                 message,
-                &completion.time,
+                legacy_completion_valid,
                 &id,
                 &source.test,
                 input.revision,
@@ -106,9 +105,12 @@ pub fn map(
 fn result_details(
     message: &analyte_vidas::syntax::Message,
     subject: &Subject,
+    call: SourceText,
 ) -> Result<Option<ResultDetails>, Error> {
     let field = |tag| message.get(tag).map(SourceText::new).transpose();
     let mut details = ResultDetails {
+        // Guide C p. 4-7: ql is the call, alongside the distinct qn value.
+        qualitative_call: (!call.as_str().is_empty()).then_some(call),
         instrument_id: field("id")?,
         instrument_serial: field("sn")?,
         technologist: field("m4")?,
@@ -128,33 +130,68 @@ fn result_details(
     Ok((details != ResultDetails::default()).then_some(details))
 }
 
-fn completion_time(message: &analyte_vidas::syntax::Message) -> Result<NamedSourceTime, Error> {
+fn completion_time(
+    message: &analyte_vidas::syntax::Message,
+) -> Result<(NamedSourceTime, bool), Error> {
     let date = message.get("td").unwrap_or_default();
     let time = message.get("tt").unwrap_or_default();
     let original = format!("{date} {time}");
-    let valid = date.len() == 10
+    // Preserve the existing eligibility of the optional completion-based identity.
+    let legacy_completion_valid = date.len() == 10
         && time.len() == 5
         && jiff::civil::DateTime::strptime("%Y/%m/%d %H:%M", &original).is_ok();
-    Ok(NamedSourceTime {
-        role: Identifier::new("completion")?,
-        time: SourceTime {
-            original: SourceText::new(&original)?,
-            // The civil date-time type includes a second, which Literal does not send.
-            parsed: None,
-            offset: None,
-            precision: if valid {
-                TimePrecision::Minute
-            } else {
-                TimePrecision::Unknown
+    let parsed = parse_completion(date, time, &original);
+    Ok((
+        NamedSourceTime {
+            role: Identifier::new("completion")?,
+            time: SourceTime {
+                original: SourceText::new(&original)?,
+                parsed,
+                offset: None,
+                precision: if parsed.is_some() {
+                    TimePrecision::Minute
+                } else {
+                    TimePrecision::Unknown
+                },
             },
         },
-    })
+        legacy_completion_valid,
+    ))
+}
+
+// Guide C pp. 4-3, 4-6 and Manual F p. 10-26: slash dates and colon times.
+// Neither the century nor an ambiguous day/month ordering is inferred.
+fn parse_completion(date: &str, time: &str, original: &str) -> Option<jiff::civil::DateTime> {
+    if !matches!(
+        time.as_bytes(),
+        [b'0'..=b'9', b'0'..=b'9', b':', b'0'..=b'9', b'0'..=b'9']
+    ) {
+        return None;
+    }
+    let parse = |pattern| jiff::civil::DateTime::strptime(pattern, original).ok();
+    let mut parts = date.split('/');
+    let widths = (
+        parts.next()?.len(),
+        parts.next()?.len(),
+        parts.next()?.len(),
+    );
+    if parts.next().is_some() || !date.bytes().all(|b| b == b'/' || b.is_ascii_digit()) {
+        return None;
+    }
+    match widths {
+        (4, 2, 2) => parse("%Y/%m/%d %H:%M"),
+        (2, 2, 4) => match (parse("%d/%m/%Y %H:%M"), parse("%m/%d/%Y %H:%M")) {
+            (Some(day_first), Some(month_first)) if day_first != month_first => None,
+            (day_first, month_first) => day_first.or(month_first),
+        },
+        _ => None,
+    }
 }
 
 fn result_identity(
     machine: &analyte_config::VidasStack,
     message: &analyte_vidas::syntax::Message,
-    completion: &SourceTime,
+    legacy_completion_valid: bool,
     sample: &SampleId,
     code: &NamespacedId,
     revision: analyte_model::Revision,
@@ -179,7 +216,7 @@ fn result_identity(
         return sample_test_identity(sample, code, &recipe.sample_namespace, revision);
     }
     // BCI Link 161150-486 rev C, p. 4-6: date and time are completion evidence.
-    if completion.precision != TimePrecision::Minute {
+    if !legacy_completion_valid {
         return Ok(IdentityStatus::Unresolved(Reason::new(
             "missing or unrecognized VIDAS completion date or time",
         )?));

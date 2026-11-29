@@ -38,9 +38,6 @@ pub(super) struct Host<'a> {
         Vec<analyte_vidas::syntax::Message>,
     >,
     dialog: Dialog,
-    /// The opening and tick actions wait here for the next idle step, which
-    /// polls for a due order download first.
-    pending: Vec<Action>,
     phase: Phase,
     config: Config,
     policy: DialogConfig,
@@ -50,13 +47,11 @@ impl<'a> Host<'a> {
     pub(super) fn open(settings: &'a VidasStack) -> Result<Self, Error> {
         let config = settings::framing(settings)?;
         let policy = settings::dialog(settings);
-        let mut dialog = Dialog::upload(config.clone(), policy.clone())?;
-        let pending = dialog.start();
+        let dialog = Dialog::upload(config.clone(), policy.clone())?;
         Ok(Self {
             work: crate::orders::sending::Work::new(settings.orders().filter(|o| o.send_ahead()))
                 .map_err(crate::orders::OrderError::from)?,
             dialog,
-            pending,
             phase: Phase::Opening,
             config,
             policy,
@@ -138,29 +133,38 @@ impl Protocol for Host<'_> {
     type Action = Action;
     type Error = Error;
     fn deadline(&self, s: &Session<'_, '_, Self>) -> Result<Option<Duration>, Error> {
-        let mut next = self
-            .dialog
-            .next_deadline()
-            .ok_or(Error::ActiveDialogHasNoDeadline)?;
-        if self.phase == Phase::Idle {
-            next = next.min(
-                s.elapsed().saturating_add(
-                    self.work
-                        .next_poll()
-                        .saturating_duration_since(Instant::now()),
-                ),
-            );
+        match self.phase {
+            Phase::Idle
+                if s.settings
+                    .orders()
+                    .is_some_and(analyte_config::VidasOrders::send_ahead) =>
+            {
+                Ok(Some(
+                    s.elapsed().saturating_add(
+                        self.work
+                            .next_poll()
+                            .saturating_duration_since(Instant::now()),
+                    ),
+                ))
+            }
+            Phase::Opening | Phase::Idle => Ok(None),
+            Phase::Transferring => self
+                .dialog
+                .next_deadline()
+                .map(Some)
+                .ok_or(Error::ActiveDialogHasNoDeadline),
         }
-        Ok(Some(next))
     }
     async fn idle(&mut self, s: &mut Session<'_, '_, Self>) -> Result<Flow, Error> {
         if self.phase == Phase::Idle
+            && s.settings
+                .orders()
+                .is_some_and(analyte_config::VidasOrders::send_ahead)
             && let Some(request) = self.work.poll(s.machine, s.store, s.settings).await?
         {
             let started = self.start_download(s, &request)?;
-            self.pending.extend(started);
+            s.actions.extend(started);
         }
-        s.actions.extend(self.pending.drain(..));
         Ok(Flow::Continue)
     }
     async fn input(
@@ -172,13 +176,13 @@ impl Protocol for Host<'_> {
             HostInput::Opened => self.phase = Phase::Idle,
             HostInput::Tick => {
                 let actions = self.dialog.step(s.elapsed(), Event::Tick)?;
-                self.pending.extend(actions);
+                s.actions.extend(actions);
             }
             HostInput::Disconnected => {
                 let actions = self.dialog.step(s.elapsed(), Event::Disconnected)?;
                 s.actions.extend(actions);
             }
-            HostInput::Chunk => self.phase = Phase::Transferring,
+            HostInput::Chunk => {}
             // Store runs before a merged ETX/EOT following it is fed.
             HostInput::Byte(byte) => s.actions.extend(self.byte(s, byte).await?),
         }
@@ -195,6 +199,7 @@ impl Protocol for Host<'_> {
                 custody::write(s.conn, &bytes, custody::WriteDeadline::Within(budget)).await?;
             }
             Action::CheckReadiness { packet_bytes } => {
+                self.phase = Phase::Transferring;
                 let budget = ms(s.settings.policy().acknowledgment_ms);
                 check_readiness(&mut self.dialog, s, packet_bytes, budget).await?;
             }
@@ -214,14 +219,18 @@ impl Protocol for Host<'_> {
                 });
                 intake::park_bytes(s.store, s.machine, Vec::new(), INCOMPLETE_REASON).await?;
             }
+            Action::UploadComplete => {
+                self.dialog.restart_upload();
+                s.restart_clock();
+                self.phase = Phase::Idle;
+            }
             Action::Close => match self.work.confirmed(s.store).await? {
                 orders::Progress::DownloadFinished => {
-                    self.dialog = Dialog::upload(self.config.clone(), self.policy.clone())?;
+                    self.dialog.restart_upload();
                     s.restart_clock();
-                    s.actions.extend(self.dialog.start());
                     self.phase = Phase::Idle;
                 }
-                orders::Progress::UploadFinished => s.stop_when_drained(),
+                orders::Progress::UploadRefused => s.stop_when_drained(),
             },
         }
         Ok(Flow::Continue)

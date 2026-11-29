@@ -1,4 +1,4 @@
-//! Keeps a VIDAS PC talking on a record-only connection with only the Literal upload rules (ADR 0034).
+//! Keeps a VIDAS PC talking on a record-only connection with the Literal upload rules (ADR 0034).
 //!
 //! The runner journals every chunk before this host sees a byte, so a packet is
 //! durably kept before its acknowledgment (ADR 0010), and bytes that fail
@@ -15,8 +15,6 @@ use std::time::Duration;
 /// One record-only VIDAS connection.
 pub(in crate::machine) struct Host {
     dialog: Dialog,
-    /// Opening and tick actions run in the next step.
-    pending: Vec<Action>,
     acknowledgment: Duration,
 }
 
@@ -54,11 +52,9 @@ fn dialog(link: &VidasCapture) -> DialogConfig {
 
 impl Host {
     pub(in crate::machine) fn open(link: &VidasCapture) -> Result<Self, Error> {
-        let mut dialog = Dialog::upload(framing(link)?, dialog(link))?;
-        let pending = dialog.start();
+        let dialog = Dialog::upload(framing(link)?, dialog(link))?;
         Ok(Self {
             dialog,
-            pending,
             acknowledgment: ms(link.acknowledgment_ms()),
         })
     }
@@ -70,16 +66,7 @@ impl Protocol for Host {
     type Error = Error;
 
     fn deadline(&self, _s: &Session<'_, '_, Self>) -> Result<Option<Duration>, Error> {
-        Ok(Some(
-            self.dialog
-                .next_deadline()
-                .ok_or(Error::ActiveDialogHasNoDeadline)?,
-        ))
-    }
-
-    async fn idle(&mut self, s: &mut Session<'_, '_, Self>) -> Result<Flow, Error> {
-        s.actions.extend(self.pending.drain(..));
-        Ok(Flow::Continue)
+        Ok(self.dialog.next_deadline())
     }
 
     async fn input(
@@ -91,7 +78,7 @@ impl Protocol for Host {
             HostInput::Opened | HostInput::Chunk => {}
             HostInput::Tick => {
                 let actions = self.dialog.step(s.elapsed(), Event::Tick)?;
-                self.pending.extend(actions);
+                s.actions.extend(actions);
             }
             HostInput::Disconnected => {
                 let actions = self.dialog.step(s.elapsed(), Event::Disconnected)?;
@@ -140,7 +127,10 @@ impl Protocol for Host {
                     expired: self.dialog.expired_timer(),
                 });
             }
-            // One upload per session, as the clinical host: the link reopens for the next.
+            Action::UploadComplete => {
+                self.dialog.restart_upload();
+                s.restart_clock();
+            }
             Action::Close => s.stop_when_drained(),
         }
         Ok(Flow::Continue)

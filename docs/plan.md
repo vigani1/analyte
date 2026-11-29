@@ -260,7 +260,7 @@ meantime.
 | YHLO iFlash 1200       | HL7 2.3.1 over MLLP (TCP), from the iFlash family manual | Results; query replies on hold    | documented     | documented     | Installed protocol and settings, deadlines, report completion, result identity and QC field confirmation |
 | Boule Swelab Lumi      | HL7 over TCP                      | Results, sample lookup            | documented     | blocked        | Boule's LIS description: framing, encoding, HL7 version, sample ID field, lookup message |
 | BioCARE Biolyte 2000   | ASTM over serial                  | Results only                      | documented     | documented     | Flow control and sample ID use confirmed; real recordings |
-| bioMérieux VIDAS (PC)  | Vendor "Literal" over serial      | Results, work list download       | documented     | documented     | Installed version and sample ID limit confirmed; real recordings; work-list download off |
+| bioMérieux VIDAS (PC)  | Vendor "Literal" over serial      | Results, work list download       | documented     | documented     | Results stored for review because uploads lack processing mode; installed version and sample ID limit to confirm; real recordings; work-list download off |
 | Dialab Autolyser       | Vendor format, host polls         | Results when asked, work list     | documented     | documented     | Installed settings confirmed; real recordings; no production processing mode in reports |
 
 ## 10. Testing

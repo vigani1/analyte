@@ -104,7 +104,7 @@ impl<'a, 'm, P: Protocol> Session<'a, 'm, P> {
     pub(in crate::machine) const fn started(&self) -> Instant {
         self.start
     }
-    /// Starts the connection clock again for a fresh dialog.
+    /// Starts a fresh dialog on this link without moving the journaled input cursor.
     pub(in crate::machine) fn restart_clock(&mut self) {
         self.start = Instant::now();
     }
@@ -219,7 +219,9 @@ async fn receive<P: Protocol>(host: &mut P, s: &mut Session<'_, '_, P>) -> Resul
 }
 
 /// Feeds one journaled chunk, running each byte's actions before the next byte.
-/// A stop or failure leaves the rest unfed; the chunk journal keeps them.
+/// A host can finish a dialog and start the next on the same link. The
+/// cursor then feeds the unread bytes to that dialog without journaling twice.
+/// A connection stop or failure leaves the rest in the chunk journal.
 pub(super) async fn feed<P: Protocol>(
     host: &mut P,
     s: &mut Session<'_, '_, P>,

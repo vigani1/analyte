@@ -3,7 +3,7 @@ use crate::{intake, machine::vidas::Error, orders::sending::Work};
 use analyte_store::Handle;
 use analyte_vidas::syntax::Message;
 pub(crate) enum Progress {
-    UploadFinished,
+    UploadRefused,
     DownloadFinished,
 }
 impl Work<'_, analyte_config::VidasOrders, Vec<Message>> {
@@ -20,7 +20,7 @@ impl Work<'_, analyte_config::VidasOrders, Vec<Message>> {
     }
     pub(crate) async fn confirmed(&mut self, store: &Handle) -> Result<Progress, Error> {
         let Some(order) = &self.active else {
-            return Ok(Progress::UploadFinished);
+            return Ok(Progress::UploadRefused);
         };
         crate::orders::sending::complete(
             store,

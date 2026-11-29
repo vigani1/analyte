@@ -3,14 +3,15 @@
 Checked rows are synthetic regression coverage only, not machine qualification.
 
 - [x] Put checksum before ETX; select Literal or Alternate packet boundary explicitly. Test: `checksum_precedes_etx`.
-- [x] Require suffix and checksum-span/case settings; enforce 80-byte chunks and 1920-byte payload ceiling. Test: `every_suffix_and_boundary_round_trips`.
+- [x] Require CR/LF off in an installation; enforce 80-byte chunks and a 1,920-byte payload ceiling. Tests: `vidas_rejects_crlf_until_selective_endings_are_supported`, `every_suffix_and_boundary_round_trips`.
 - [x] Stop a decoder after malformed checksum or excessive input. Test: `bad_checksum_or_oversize_is_refused`.
 - [x] Preserve sample IDs, unknown tags and exact values; select 12 or 17 characters explicitly. Test: `keeps_exact_identity_unknown_tags_and_values`.
 - [x] Wait for durable storage before packet ACK; preserve incomplete transfer evidence. Test: `ack_waits_for_store_and_keeps_incomplete_transfer`.
 - [x] Refuse an upload ENQ with NAK when storage cannot admit it. Tests: `unavailable_storage_naks_enq`, `vidas_naks_enq_when_storage_cannot_accept_an_upload`.
 - [x] Never resend a work list after a lost ACK; park the uncertain outcome. Test: `download_never_resends_after_lost_ack`.
 - [x] Keep qn, ql, nc, y3 and dilution as exact source text, without numeric conversion. Test: `keeps_exact_identity_unknown_tags_and_values`.
-- [x] Treat completion as transport completion, not clinical or application acceptance. Test: `store_failure_parks_and_good_sessions_close`.
+- [x] Treat EOT as transfer completion and keep the link ready for another upload. Tests: `store_failure_parks_and_eot_completes_the_upload`, `every_machine_validates_and_replays`.
+- [x] Start upload deadlines at ENQ. Test: `upload_after_long_idle_starts_deadlines_at_enq`.
 - [x] Leave result identity unresolved and park it; do not manufacture a run identity from sample ID. Test: `vidas_stores_before_ack_and_parks_unresolved`.
 - [ ] Support one request per download session; exclude XML/FTP and other VIDAS families. Test: none yet.
 

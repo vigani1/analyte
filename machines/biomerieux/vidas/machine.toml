@@ -52,10 +52,10 @@ include_suffix = false
 include_stx = false
 uppercase = false
 accept_either_case = true
-# Rev C pp. 4-5, B-7 and Manual F pp. 8-3, 8-14: Cx and QCx classify
-# as controls. L1-L8 upload classification is unconfirmed and holds.
+# Rev C pp. 4-5, B-7 and Manual F pp. 8-3, 8-14, 13-2: Cx and QCx classify
+# as controls. L1-L10 upload classification is unconfirmed and holds.
 result_control_labels = "pc_slots"
-# Analyte deadlines; the guide gives no numbers.
+# Analyte deadlines from ENQ; the guide illustrates configurable waits (p. 3-6).
 acknowledgment_ms = 5000
 interbyte_ms = 5000
 # At 300 baud (the slowest Setup offers), 1920 data bytes plus up to 1920 RS,
@@ -149,11 +149,11 @@ vidas = { sample_limit = 17 }
 # installed wire format and where the sample identifier is sent.
 name = "upload_layout"
 kind = "mode"
-label = "Result upload layout: confirm printable ASCII, case as entered, variable-width pipe fields and CR/LF off. Check what ci carries (see VIDAS setup guide)"
+label = "VIDAS uploads are stored for review with zero automatic deliveries. Confirm tags, ci, date and time formats, display and link status in Link BCI, Routine and Link Operations"
 
 [[choices.values]]
 value = "sample-id"
-label = "Confirmed layout: ci carries the sample ID"
+label = "Confirmed printable ASCII, case as entered, variable-width pipe fields and CR/LF off. Tags mt, pi, si, ci, rt, tt, td, ql and qn are present, and ci carries the sample ID"
 vidas = { upload_layout = "sample_id" }
 
 [[choices.values]]
@@ -177,9 +177,10 @@ driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
 dialogs = ["alternate-upload", "literal-upload"]
-failure_cases = ["unrecognized-completion", "name-in-ci"]
+failure_cases = ["ambiguous-completion", "name-in-ci"]
 platform = "untested"
 evidence_files = [
+    "recordings/ambiguous-completion.rec.jsonl",
     "recordings/manual-f-alternate.rec.jsonl",
     "recordings/special-patient-id.rec.jsonl",
 ]
@@ -192,20 +193,25 @@ driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
 dialogs = ["literal-upload", "alternate-upload"]
-failure_cases = ["invalid-result", "bad-checksum", "linearity-label"]
+failure_cases = ["invalid-result", "bad-checksum", "linearity-label", "unsupported-encoding"]
 platform = "untested"
 evidence_files = [
     "recordings/alternate-bad-checksum.rec.jsonl",
     "recordings/alternate-invalid.rec.jsonl",
     "recordings/alternate-qualitative.rec.jsonl",
     "recordings/alternate-quantitative.rec.jsonl",
+    "recordings/consecutive-uploads.rec.jsonl",
     "recordings/hiv5-ab.rec.jsonl",
     "recordings/hiv5-ag.rec.jsonl",
     "recordings/hiv5-global.rec.jsonl",
+    "recordings/idle-then-upload.rec.jsonl",
+    "recordings/kit-control.rec.jsonl",
     "recordings/linearity-label.rec.jsonl",
     "recordings/literal-bad-checksum.rec.jsonl",
     "recordings/literal-invalid.rec.jsonl",
     "recordings/literal-qualitative.rec.jsonl",
     "recordings/literal-quantitative.rec.jsonl",
+    "recordings/non-ascii-call.rec.jsonl",
     "recordings/quality-control.rec.jsonl",
+    "recordings/retry-after-nak.rec.jsonl",
 ]

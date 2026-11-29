@@ -190,7 +190,7 @@ proptest::proptest! {
 
 // VIDAS BCI Link rev A §3
 #[test]
-fn store_failure_parks_and_good_sessions_close() -> Result<(), Box<dyn std::error::Error>> {
+fn store_failure_parks_and_eot_completes_the_upload() -> Result<(), Box<dyn std::error::Error>> {
     for mode in [Mode::Literal, Mode::Alternate] {
         let c = config(mode, &[], false)?;
         let mut decoder = Decoder::new(c.clone());
@@ -222,14 +222,14 @@ fn store_failure_parks_and_good_sessions_close() -> Result<(), Box<dyn std::erro
                 !upload
                     .step(Duration::ZERO, Event::Control(3))
                     .unwrap()
-                    .contains(&Action::Close)
+                    .contains(&Action::UploadComplete)
             );
         }
         assert!(
             upload
                 .step(Duration::ZERO, Event::Control(4))
                 .unwrap()
-                .contains(&Action::Close)
+                .contains(&Action::UploadComplete)
         );
         let request = Message::parse("mtmpr|piX|si|ci0001|rtHCG|", SampleLimit::Twelve)?;
         let mut download = Dialog::download(c, policy(), &request)?;
@@ -250,7 +250,7 @@ fn store_failure_parks_and_good_sessions_close() -> Result<(), Box<dyn std::erro
 fn dialog_owns_commit_and_session_deadlines() -> Result<(), Box<dyn std::error::Error>> {
     let c = config(Mode::Literal, &[], false)?;
     let mut dialog = Dialog::upload(c.clone(), policy())?;
-    let _ = dialog.start();
+    let _ = admit(&mut dialog)?;
     assert_eq!(dialog.next_deadline(), Some(Duration::from_secs(2)));
     assert!(
         dialog
@@ -341,7 +341,7 @@ fn byte_input_splits_controls_and_acks_after_store() -> Result<(), Box<dyn std::
         for byte in config.control(ETX).into_iter().chain(config.control(EOT)) {
             actions.extend(dialog.step(Duration::ZERO, Event::Byte(byte))?);
         }
-        assert!(actions.contains(&Action::Close));
+        assert!(actions.contains(&Action::UploadComplete));
     }
     let mut dialog = Dialog::upload(config(Mode::Literal, b"\r\n", false)?, policy())?;
     let _ = dialog.start();
@@ -391,5 +391,56 @@ fn repeated_bad_checksums_cannot_extend_the_session() -> Result<(), Box<dyn std:
         assert_eq!(dialog.expired_timer(), Some(Timer::Session));
         assert_eq!(dialog.next_deadline(), None);
     }
+    Ok(())
+}
+// BCI Link LIS guide 161150-486 C pp. 3-2 to 3-4: the upload begins at ENQ.
+#[test]
+fn upload_after_long_idle_starts_deadlines_at_enq() -> Result<(), Box<dyn std::error::Error>> {
+    use analyte_framing::vidas::{ACK, ENQ};
+    let mut dialog = Dialog::upload(config(Mode::Literal, &[], false)?, policy())?;
+    assert!(dialog.start().is_empty());
+    assert_eq!(dialog.next_deadline(), None);
+    let now = Duration::from_secs(3600);
+    assert!(dialog.step(now, Event::Tick)?.is_empty());
+    assert!(
+        dialog
+            .step(now, Event::Byte(ENQ))?
+            .iter()
+            .any(|action| matches!(action, Action::CheckReadiness { .. }))
+    );
+    assert_eq!(dialog.next_deadline(), Some(now + policy().inter_byte));
+    assert!(
+        dialog
+            .step(now, Event::Ready)?
+            .contains(&Action::Write(vec![ACK]))
+    );
+    Ok(())
+}
+
+// BCI Link 161150-486 C pp. 3-2 to 3-4: no upload exists before ENQ.
+#[test]
+fn disconnect_while_idle_leaves_no_incomplete_upload() -> Result<(), Box<dyn std::error::Error>> {
+    let mut dialog = Dialog::upload(config(Mode::Literal, &[], false)?, policy())?;
+    assert!(
+        dialog
+            .step(Duration::from_secs(3600), Event::Disconnected)?
+            .is_empty()
+    );
+    assert_eq!(dialog.next_deadline(), None);
+    Ok(())
+}
+
+// BCI Link 161150-486 C pp. 3-2 to 3-4: STX can begin a packet only after ENQ.
+#[test]
+fn parks_a_packet_started_without_enq() -> Result<(), Box<dyn std::error::Error>> {
+    let mut dialog = Dialog::upload(config(Mode::Literal, &[], false)?, policy())?;
+    let actions = dialog.step(Duration::ZERO, Event::Byte(analyte_framing::vidas::STX))?;
+    assert!(actions.contains(&Action::Park));
+    assert!(
+        actions
+            .iter()
+            .all(|action| !matches!(action, Action::Write(_)))
+    );
+    assert_eq!(dialog.next_deadline(), None);
     Ok(())
 }

@@ -12,9 +12,19 @@ sample_id_length = "17"
 upload_layout = "sample-id"
 
 ["alternate-invalid.rec.jsonl".interpretation]
+null_fields = ["$.outcome.Results[0].parts[0].units.original"]
 receipts = 1
 results = 1
 deliveries = 0
+
+["alternate-invalid.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "00CaseI"
+"$.outcome.Results[0].parts[0].test.value" = "ZI9"
+"$.outcome.Results[0].parts[0].values[0].original" = "INVALID"
+"$.outcome.Results[0].parts[0].values[0].parsed" = "Invalid"
+"$.outcome.Results[0].parts[0].flags[0]" = "calinc"
+"$.outcome.Results[0].parts[0].details.instrument_id" = "SynthPC"
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "INVALID"
 
 ["alternate-invalid.rec.jsonl".choices]
 acknowledgment = "alternate"
@@ -23,9 +33,19 @@ sample_id_length = "17"
 upload_layout = "sample-id"
 
 ["alternate-qualitative.rec.jsonl".interpretation]
+null_fields = ["$.outcome.Results[0].parts[0].units.original"]
 receipts = 1
 results = 1
 deliveries = 0
+
+["alternate-qualitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "00CaseL"
+"$.outcome.Results[0].parts[0].test.value" = "ZL8"
+"$.outcome.Results[0].parts[0].values[0].original" = "0.37"
+"$.outcome.Results[0].parts[0].values[0].parsed" = "Text"
+"$.outcome.Results[0].parts[0].flags[0]" = "valid"
+"$.outcome.Results[0].parts[0].details.instrument_id" = "SynthPC"
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "NEGATIVE"
 
 ["alternate-qualitative.rec.jsonl".choices]
 acknowledgment = "alternate"
@@ -35,11 +55,19 @@ upload_layout = "sample-id"
 
 # Guide C pp. 4-5–4-7: sample and assay are present, while processing mode is absent.
 ["alternate-quantitative.rec.jsonl".interpretation]
+null_fields = ["$.outcome.Results[0].parts[0].details.qualitative_call"]
 receipts = 1
 results = 1
 deliveries = 0
 held = true
 ["alternate-quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "00CaseQ"
+"$.outcome.Results[0].parts[0].test.value" = "ZQ7"
+"$.outcome.Results[0].parts[0].values[0].original" = "< 2.75 U/mL"
+"$.outcome.Results[0].parts[0].values[0].parsed" = "Text"
+"$.outcome.Results[0].parts[0].flags[0]" = "valid"
+"$.outcome.Results[0].parts[0].details.instrument_id" = "SynthPC"
+"$.outcome.Results[0].parts[0].units.original" = "U/mL"
 "$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["alternate-quantitative.rec.jsonl".choices]
 acknowledgment = "alternate"
@@ -60,9 +88,19 @@ sample_id_length = "17"
 upload_layout = "sample-id"
 
 ["literal-invalid.rec.jsonl".interpretation]
+null_fields = ["$.outcome.Results[0].parts[0].units.original"]
 receipts = 1
 results = 1
 deliveries = 0
+
+["literal-invalid.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "00CaseI"
+"$.outcome.Results[0].parts[0].test.value" = "ZI9"
+"$.outcome.Results[0].parts[0].values[0].original" = "INVALID"
+"$.outcome.Results[0].parts[0].values[0].parsed" = "Invalid"
+"$.outcome.Results[0].parts[0].flags[0]" = "calinc"
+"$.outcome.Results[0].parts[0].details.instrument_id" = "SynthPC"
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "INVALID"
 
 ["literal-invalid.rec.jsonl".choices]
 acknowledgment = "literal"
@@ -71,9 +109,19 @@ sample_id_length = "17"
 upload_layout = "sample-id"
 
 ["literal-qualitative.rec.jsonl".interpretation]
+null_fields = ["$.outcome.Results[0].parts[0].units.original"]
 receipts = 1
 results = 1
 deliveries = 0
+
+["literal-qualitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "00CaseL"
+"$.outcome.Results[0].parts[0].test.value" = "ZL8"
+"$.outcome.Results[0].parts[0].values[0].original" = "0.37"
+"$.outcome.Results[0].parts[0].values[0].parsed" = "Text"
+"$.outcome.Results[0].parts[0].flags[0]" = "valid"
+"$.outcome.Results[0].parts[0].details.instrument_id" = "SynthPC"
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "NEGATIVE"
 
 ["literal-qualitative.rec.jsonl".choices]
 acknowledgment = "literal"
@@ -82,11 +130,19 @@ sample_id_length = "17"
 upload_layout = "sample-id"
 
 ["literal-quantitative.rec.jsonl".interpretation]
+null_fields = ["$.outcome.Results[0].parts[0].details.qualitative_call"]
 receipts = 1
 results = 1
 deliveries = 0
 held = true
 ["literal-quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "00CaseQ"
+"$.outcome.Results[0].parts[0].test.value" = "ZQ7"
+"$.outcome.Results[0].parts[0].values[0].original" = "< 2.75 U/mL"
+"$.outcome.Results[0].parts[0].values[0].parsed" = "Text"
+"$.outcome.Results[0].parts[0].flags[0]" = "valid"
+"$.outcome.Results[0].parts[0].details.instrument_id" = "SynthPC"
+"$.outcome.Results[0].parts[0].units.original" = "U/mL"
 "$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["literal-quantitative.rec.jsonl".choices]
 acknowledgment = "literal"
@@ -117,9 +173,13 @@ upload_layout = "sample-id"
 receipts = 1
 results = 1
 deliveries = 0
-review_reason = "InvalidTime"
-part = { assay = "DX9", value = "37,52U/mL", value_is_text = true, dilution = "1:8", unrecognized_completion = "23/02/2026 07:51" }
+held = true
+part = { assay = "DX9", value = "37,52U/mL", value_is_text = true, dilution = "1:8" }
+null_fields = ["$.outcome.Results[0].parts[0].times[0].time.offset"]
 ["manual-f-alternate.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].times[0].time.precision" = "Minute"
+"$.outcome.Results[0].parts[0].times[0].time.original" = "23/02/2026 07:51"
+"$.outcome.Results[0].parts[0].times[0].time.parsed" = "2026-02-23T07:51:00"
 "$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 
 # VIDAS PC User Manual F p. 10-25; synthetic upload exercising the confirmed name-in-ci setting.
@@ -189,6 +249,9 @@ deliveries = 0
 part = { assay = "HIV5", value = "" }
 
 # BCI Link 161150-486 C pp. 3-3, 4-7, 6-1; synthetic global or sub-assay in its own upload.
+["hiv5-global.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "negative"
+
 ["hiv5-ab.rec.jsonl".choices]
 acknowledgment = "literal"
 software_version = "vu-06"
@@ -202,6 +265,9 @@ deliveries = 0
 part = { assay = "AB", value = "0.28" }
 
 # BCI Link 161150-486 C pp. 3-3, 4-7, 6-1; synthetic global or sub-assay in its own upload.
+["hiv5-ab.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "negative"
+
 ["hiv5-ag.rec.jsonl".choices]
 acknowledgment = "literal"
 software_version = "vu-06"
@@ -213,3 +279,95 @@ receipts = 1
 results = 1
 deliveries = 0
 part = { assay = "AG", value = "0.31" }
+
+# Guide C pp. 3-1 to 3-7: one session per result, with retransmission on NAK.
+["hiv5-ag.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.qualitative_call" = "negative"
+
+["consecutive-uploads.rec.jsonl".choices]
+acknowledgment = "literal"
+software_version = "vu-06"
+sample_id_length = "17"
+upload_layout = "sample-id"
+
+["consecutive-uploads.rec.jsonl".interpretation]
+journal_event = 6
+held = true
+receipts = 2
+results = 2
+deliveries = 0
+
+# Guide C pp. 3-1 to 3-7: one session per result, with retransmission on NAK.
+["retry-after-nak.rec.jsonl".choices]
+acknowledgment = "literal"
+software_version = "vu-06"
+sample_id_length = "17"
+upload_layout = "sample-id"
+
+["retry-after-nak.rec.jsonl".interpretation]
+review_reason = "VIDAS framing:"
+receipts = 2
+results = 1
+deliveries = 0
+
+# Guide C pp. 3-2 to 3-4: the wait before ENQ is outside the upload.
+["idle-then-upload.rec.jsonl"]
+initial_idle_ms = 6000
+
+["idle-then-upload.rec.jsonl".choices]
+acknowledgment = "literal"
+software_version = "vu-06"
+sample_id_length = "17"
+upload_layout = "sample-id"
+
+["idle-then-upload.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+
+# Guide C pp. 4-3, 4-6: no guessing between day-first and month-first.
+["ambiguous-completion.rec.jsonl".choices]
+acknowledgment = "alternate"
+software_version = "manual-f"
+sample_id_length = "12"
+upload_layout = "sample-id"
+
+["ambiguous-completion.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+review_reason = "InvalidTime"
+part = { assay = "DX9", value = "37,52U/mL", unrecognized_completion = "03/02/2026 07:51" }
+
+# Guide C pp. 4-5, B-7 and Manual F pp. 8-3, 8-8: separate kit control and lot.
+["kit-control.rec.jsonl".choices]
+acknowledgment = "literal"
+software_version = "vu-06"
+sample_id_length = "17"
+upload_layout = "sample-id"
+
+["kit-control.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+review_reason = "VIDAS control lacks trusted run identity"
+part = { assay = "KT9", value = "17.3", control_name = "C1" }
+
+["kit-control.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.specimen_label" = "C1 260221-2"
+"$.outcome.Results[0].parts[0].details.strip_lot" = "260221-2"
+
+# Guide C pp. 4-7, B-6: localized calls can fall outside the installed ASCII profile.
+["non-ascii-call.rec.jsonl".choices]
+acknowledgment = "literal"
+software_version = "vu-06"
+sample_id_length = "17"
+upload_layout = "sample-id"
+
+["non-ascii-call.rec.jsonl".interpretation]
+receipts = 1
+results = 0
+deliveries = 0
+review_reason = "VIDAS framing:"
+journal_event = 3
