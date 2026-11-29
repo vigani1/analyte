@@ -26,6 +26,7 @@ pub struct AutolyserStack {
     pub(super) settings: super::StackSettings<StreamTransport, SyntaxLimits, CodeTables>,
     /// Required installed protocol policy.
     pub(super) policy: Autolyser,
+    patient_work: crate::PatientWork,
     poll_ms: u32,
     /// Explicit outbound capability; omission disables it.
     pub(super) orders: Option<AutolyserOrders>,
@@ -55,6 +56,12 @@ impl AutolyserOrders {
 }
 
 impl AutolyserStack {
+    /// The lab's explicit confirmation of exclusive patient use, if supplied.
+    #[must_use]
+    pub fn patient_work(&self) -> crate::PatientWork {
+        self.patient_work
+    }
+
     /// The resolved, bounded interval between report polls.
     #[must_use]
     pub fn poll_ms(&self) -> u32 {
@@ -90,6 +97,7 @@ pub(super) fn build(
         ));
     };
     Ok(AutolyserStack {
+        patient_work: machine.patient_work,
         settings: super::StackSettings {
             transport: stream(&machine.transport, path)?,
             frame_limit: machine.framing.limit,

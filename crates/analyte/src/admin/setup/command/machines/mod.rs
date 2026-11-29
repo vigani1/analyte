@@ -7,7 +7,7 @@ mod test;
 use super::ask::Ask;
 use super::{Failure, Installation, Outcome, actor, backups, record, restart_note, say};
 use crate::admin::setup::{
-    Seams, Setup, SetupError, Shipped, Via, definitions, lab_apps, level_and_state,
+    Seams, Setup, SetupError, Shipped, Via, choices, definitions, lab_apps, level_and_state,
     machines::{add_machine, preview_removal, remove_machine},
     off_thread,
     plan::{self, Plan},
@@ -220,7 +220,7 @@ fn models(seams: &Seams) -> Result<Outcome, Failure> {
                     [
                         ("name", choice.name.as_str().into()),
                         ("replace", choice.allowed().replace(", ", "|").into()),
-                        ("label", choice.label.as_str().into()),
+                        ("label", choices::question(choice).into()),
                         ("unwrap-or-default", suggestion.into()),
                     ],
                 ))?;

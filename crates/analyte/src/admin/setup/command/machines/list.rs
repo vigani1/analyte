@@ -180,6 +180,7 @@ fn listed(chosen: &analyte_config::Chosen) -> ListedChoice {
         name: chosen.name.as_str().to_owned(),
         kind: match chosen.kind {
             analyte_config::ChoiceKind::Mode => "mode",
+            analyte_config::ChoiceKind::PatientWork => "patient_work",
             analyte_config::ChoiceKind::SoftwareVersion => "software_version",
         },
         value: chosen.value.as_str().to_owned(),

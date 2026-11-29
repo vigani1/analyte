@@ -1341,3 +1341,9 @@ setup-secret-missing = credential { $name } is missing or empty
 setup-secret-invalid = credential { $name } is invalid
 
 setup-config-startup-timeout-range = store.startup_timeout_seconds must be between 30 and 3600 seconds
+
+setup-patient-work-question = Is this connection used only for patient work? (No test, training or demonstration runs are sent over it.)
+setup-patient-work-yes = Yes, patient work only
+setup-patient-work-warning = The lab confirms that no test or training runs use this connection. If they do, those results can reach the lab app as patient results.
+setup-patient-work-no = No or not sure
+setup-patient-work-confirm-with-lab = Confirm with the lab.

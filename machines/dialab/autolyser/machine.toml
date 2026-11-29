@@ -143,3 +143,20 @@ dialogs = []
 failure_cases = []
 platform = "untested"
 evidence_files = []
+
+# Operator manual Rev18, section 23.2 describes an upload with no processing-mode field.
+
+[[choices]]
+name = "patient_work"
+kind = "patient_work"
+label = "Is this connection used only for patient work? (No test, training or demonstration runs are sent over it.)"
+
+[[choices.values]]
+value = "yes"
+label = "yes, patient work only"
+patient_work = "yes"
+
+[[choices.values]]
+value = "no-or-not-sure"
+label = "no or not sure"
+patient_work = "no_or_not_sure"

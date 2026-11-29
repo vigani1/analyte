@@ -107,16 +107,30 @@ pub(crate) fn sample_test_identity(
     }))
 }
 
+/// These vendor report formats have no processing-mode field. A control is
+/// never treated as patient production, even on a confirmed connection.
+pub(crate) fn absent_vendor_processing(
+    patient_work: analyte_config::PatientWork,
+    is_control: bool,
+) -> ProcessingMode {
+    match (patient_work, is_control) {
+        (analyte_config::PatientWork::Yes, false) => ProcessingMode::ProductionFromLabSetup,
+        (analyte_config::PatientWork::Yes | analyte_config::PatientWork::NoOrNotSure, true)
+        | (analyte_config::PatientWork::NoOrNotSure, false) => ProcessingMode::Unknown,
+    }
+}
+
 pub(crate) fn map_result(
     receipt: ReceiptId,
     sample: Option<SampleIdentity>,
     part: ResultPart,
     identity: IdentityStatus,
+    processing: ProcessingMode,
 ) -> Result<ResultContent, Error> {
     Ok(ResultContent {
         receipt,
         sample,
-        processing: ProcessingMode::Unknown,
+        processing,
         identity,
         parts: NonEmptyEvidenceList::new(EvidenceList::new(vec![part])?)?,
     })

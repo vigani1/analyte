@@ -33,7 +33,7 @@ pub mod software_version;
 pub use choices::{
     ChoiceBlock, ChoiceKind, ChoiceLabel, ChoiceName, ChoiceSelections, ChoiceValue,
     MAX_CHOICE_COMBINATIONS, MAX_CHOICE_VALUES, MAX_CHOICES, MachineChoice, OrdersSwitch,
-    VersionEvidence, VidasChoice,
+    PatientWork, VersionEvidence, VidasChoice,
 };
 
 /// Declared evidence; loading never promotes it.
@@ -539,6 +539,9 @@ pub(crate) struct MachineDocument {
     /// Scoped departures enabled only by a declared mode.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choice_departures: Vec<MachineDeparture>,
+    /// Set only by resolving an explicit site choice. The snapshot stores the answer in `[choices]`.
+    #[serde(skip)]
+    pub patient_work: PatientWork,
     /// Declared evidence.
     pub evidence: Evidence,
     /// Optional evidenced location of the analyzer software version.
