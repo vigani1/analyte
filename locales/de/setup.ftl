@@ -1355,5 +1355,7 @@ setup-config-startup-timeout-range = store.startup_timeout_seconds muss zwischen
 setup-patient-work-question = Wird diese Verbindung ausschließlich für Patientenuntersuchungen verwendet? (Über sie werden keine Test-, Schulungs- oder Demonstrationsläufe gesendet.)
 setup-patient-work-yes = Ja, nur für Patientenuntersuchungen
 setup-patient-work-warning = Das Labor bestätigt, dass keine Test- oder Schulungsläufe über diese Verbindung gesendet werden. Andernfalls können deren Ergebnisse als Patientenergebnisse in der Labor-App ankommen.
+setup-patient-work-vidas-yes = Ja, nur Patientenuntersuchungen und nur QC1–QC6 und C1–C3 für Kontrollen
+setup-patient-work-vidas-warning = Wählen Sie Ja nur, wenn über diese Verbindung keine Test-, Schulungs- oder Demonstrationsläufe gesendet werden und für Kontrollen ausschließlich QC1–QC6 und C1–C3 verwendet werden. Kontrollen mit anderen Kennungen können als Patientenergebnisse in der Labor-App ankommen. Wählen Sie Nein oder nicht sicher, wenn das Labor andere Kennungen verwendet oder dies nicht bestätigen kann.
 setup-patient-work-no = Nein oder nicht sicher
 setup-patient-work-confirm-with-lab = Mit dem Labor abklären.

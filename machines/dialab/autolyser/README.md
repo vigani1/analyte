@@ -9,10 +9,11 @@ the analyzer identifies the tube in its lab app and that the operator loads
 the correct cup.
 
 This is a full [machine definition](machine.toml) written from the Operator's
-Manual Rev18 under the 2026-11-26 amendment to ADR 0034. Analyte stores and
-decodes reports. The internal report supplies no production processing
-mode, so the mapped results wait in Needs review. The definition has never run against an installed analyzer,
-so its evidence stays `documented`.
+Manual Rev18 under the 2026-11-26 amendment to ADR 0034. An eligible first
+result from software 21.18 or 21.18M can reach the lab app when the lab
+confirms patient-only use. Reports from an unchecked version, results
+without that confirmation, controls and repeat results stay in Needs review.
+The definition's evidence remains `documented` pending an installed-analyzer run.
 
 ## Connection
 
@@ -47,7 +48,7 @@ Setup step 2 requires the lab's answers. There are no suggested answers.
 
 | Setup question | Values | Where staff find the answer |
 | --- | --- | --- |
-| Software version (`software_version`) | 21.18 (`v21-18`), 21.18M (`v21-18m`), Other version (not checked) (`other`) | Autolyser PC main screen (Rev18 title page and Figure 21-1, p.160). |
+| Software version (`software_version`) | 21.18 (`v21-18`), 21.18M (`v21-18m`), Other version (`other`, holds reports for review) | Autolyser PC main screen (Rev18 title page and Figure 21-1, p.160). |
 | Confirm serial Present, Internal protocol and `<NC>` transmission, then record how reports are sent (`serial_reports`, normal and record only) | Controls off or on, each with manual or automatic release | Utility > Setup Analyzer > Serial has the controls and automatic release switches. For manual release, use Utility > RS232 after each run or group of runs (Rev18 p.119 and §23.2). |
 | Seconds between polls (`autolyser_poll_seconds`) | whole seconds, 1–300 | Analyte policy. The delay follows the completed exchange. Rev18 §23.2 gives no interval. |
 | Record-only seconds between polls (`recording.poll_seconds`) | whole seconds, 1–3600 | Analyte policy. Record only asks for the next report. |
@@ -65,6 +66,7 @@ to record the confirmed layout and release workflow in `[recording].serial_repor
 Rev18 covers both named versions. The `M` suffix marks the open-parameters
 build (Rev18 §7.3 p.38). The internal protocol has no software version
 field. Setup shows a persistent warning for the unchecked choice. The
+bridge retains those reports for review with an unchecked-version reason. The
 revision history mentions external PC communication changes in 21.9 and
 does not establish compatibility with older versions.
 
@@ -175,7 +177,7 @@ No typed departures are declared (`deviations = []`).
 | Rev18 source | Was | Now |
 | --- | --- | --- |
 | Title page, Figure 21-1, p.119, §§23.1–23.2 | Setup lacked the software version and report release confirmations. | Setup records the version and release workflow and asks staff to confirm Internal serial and `<NC>` transmission. It also asks the poll interval, controls setting and recovery policy. |
-| §23 introduction p.175, §23.2 | Reports were stored without being decoded. | Analyte maps the patient code, analysis codes, values, list, medium and QC details. The interpretation attributes production mode to the lab's confirmation when it applies. Control reports stay in Analyte for review. |
+| Rev18 title page, §23 introduction p.175, §23.2 | Reports were stored without being decoded. | For 21.18 and 21.18M, Analyte maps the patient code, analysis codes, values, list, medium and QC details. The interpretation attributes production mode to the lab's confirmation when it applies. Controls and unchecked-version reports stay in review. |
 | §§22.3–22.4, §23.2 | The decoder accepted any three-digit QC level. | Levels outside `001`–`003` park the report with a specific reason. |
 | §§23.2–23.3 | The normal dialog's `L` recovery could not be enabled from a shipped model. | `ask-last` requests `L` after a complete invalid reply on the same connection. `stop` requires operator reconciliation. |
 | p.119, §§23.2–23.3 | Record only omitted the analyzer confirmations, and the response deadline could expire before the full envelope arrived. | Both Setup modes ask the same serial report question and size the response budget from the cable settings. |
@@ -204,7 +206,8 @@ explain the checksum boundaries, the controls layout and the recovery rules.
 Level: documented
 
 The [synthetic recordings](recordings/) replay through this definition with
-the answers in [replay.toml](replay.toml) under all three software choices.
+the answers in [replay.toml](replay.toml). The ordinary report with controls
+enabled delivers for both Rev18 versions and stays in review for `other`.
 They cover a split next report, an empty poll, a control report with synthetic
 NC padding, an out-of-range control level, a patient report with the controls
 layout enabled, and a corrupt reply followed by last-report recovery.
@@ -219,8 +222,10 @@ Shared recordings from an installed analyzer can raise the level to `proven`.
 - Confirm with the lab whether this connection carries only patient work. Test,
   training or demonstration results sent over a confirmed connection can reach
   the lab app as patient results.
-- Confirm the exact software version and whether it is the `M` build,
-  and verify the installed unit's label and barcode reader fitment.
+- Confirm the exact software version and whether it is the `M` build.
+  Obtain version-matched documentation for any unchecked version before
+  qualifying its reports. Verify the installed unit's label and barcode
+  reader fitment.
   Confirm the internal protocol, every serial setting, and which PC
   connector is the host port.
 - Confirm the controls setting, release workflow, NC transmission and

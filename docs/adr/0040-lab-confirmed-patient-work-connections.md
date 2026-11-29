@@ -25,3 +25,18 @@ patient results. Saving a changed answer changes the settings version and
 writes the answer, actor and time through the existing Setup audit path.
 The combination limit rises from 64 to 72 so all offered VIDAS stacks are
 still checked when the definition loads.
+
+## Amendment, 2026-11-29
+
+On VIDAS, **Yes** also confirms that the connection uses only `QC1`–`QC6`
+and kit `C1`–`C3` as control identifiers. Manual F pp. 8-8 and 8-49–8-50
+describes custom identifiers. Analyte cannot recognize a custom identifier
+with an ordinary result flag. Select **No or not sure** when the lab uses
+custom identifiers or cannot confirm their absence. Setup, the CLI and
+`[choices].patient_work = "yes"` share this meaning. Existing VIDAS sites
+reconfirm the answer while selecting their wire completion date order.
+The four date-order answers bring the bounded combination limit to 288.
+
+Autolyser reports from the unchecked software choice stay in review. The
+lab's confirmation describes how the connection is used. Rev18's title
+page and §23.2 establish the report layout for 21.18 and 21.18M.

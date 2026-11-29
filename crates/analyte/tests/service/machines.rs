@@ -119,6 +119,7 @@ struct ReplaySettings {
     choices: Option<toml::Table>,
     #[serde(default)]
     all_software_versions: bool,
+    unchecked_interpretation: Option<ReplayInterpretation>,
     autolyser_poll_seconds: Option<u32>,
     repeated_results: Option<analyte_config::RepeatedResults>,
     vidas_patient_namespace: Option<String>,
@@ -148,6 +149,7 @@ struct ReplayInterpretation {
     raw_response_event: Option<usize>,
     journal_event: Option<usize>,
     review_reason: Option<String>,
+    absent_review_reason: Option<String>,
     part: Option<ReplayPart>,
 }
 
@@ -871,6 +873,14 @@ async fn replay_versions(
     );
     for value in version.values {
         let band = value.value.as_str();
+        let unchecked = value.version_evidence == VersionEvidence::Unchecked
+            && answers.unchecked_interpretation.is_some();
+        if unchecked {
+            std::mem::swap(
+                &mut answers.interpretation,
+                &mut answers.unchecked_interpretation,
+            );
+        }
         answers
             .choices
             .get_or_insert_default()
@@ -878,6 +888,12 @@ async fn replay_versions(
         replay_ready(folder, model, text, header, events, answers)
             .await
             .map_err(|error| format!("software version {band}: {error}"))?;
+        if unchecked {
+            std::mem::swap(
+                &mut answers.interpretation,
+                &mut answers.unchecked_interpretation,
+            );
+        }
     }
     Ok(())
 }
@@ -1673,12 +1689,6 @@ async fn replay_ready_streams(
     {
         return Err("replay exception points outside the recording".into());
     }
-    // Recorded times are descriptive except when a fixture explicitly tests idle.
-    if let Some(ms) = answers.initial_idle_ms {
-        let wait = Duration::from_millis(u64::from(ms));
-        assert!(wait < HANG_GUARD, "replay idle wait must be bounded");
-        tokio::time::sleep(wait).await;
-    }
     let mut start: usize = 0;
     for session in events.split_inclusive(|event| event.link == Some(Link::Disconnect)) {
         let exceptions: Vec<_> = header
@@ -1693,6 +1703,12 @@ async fn replay_ready_streams(
             })
             .collect();
         let mut peer = connect(path, "fixture").await?;
+        // BCI Link C pp. 3-2 to 3-4: wait with the link open, before the first ENQ.
+        if let Some(ms) = answers.initial_idle_ms.filter(|_| start == 0) {
+            let wait = Duration::from_millis(u64::from(ms));
+            assert!(wait < HANG_GUARD, "replay idle wait must be bounded");
+            tokio::time::sleep(wait).await;
+        }
         let replayed = analyte_sim::replay(&mut peer, session, &exceptions, deadline).await;
         check_replies(replayed, answers.expected_gap.as_ref())?;
         if answers.interpretation.is_some() {
@@ -1774,6 +1790,14 @@ async fn verify_interpretation(
                     format!("expected one open review matching {reason:?}, got {reviews}").into(),
                 );
             }
+        }
+        if let Some(reason) = &expected.absent_review_reason {
+            let reviews: i64 = db.query_row(
+                "SELECT count(*) FROM parked WHERE instr(evidence, ?1) > 0",
+                [reason],
+                |row| row.get(0),
+            )?;
+            assert_eq!(reviews, 0, "unexpected review matching {reason:?}");
         }
         if let Some(part) = &expected.part {
             part.verify(&db)?;

@@ -30,6 +30,7 @@ include_suffix = false
 uppercase = true
 accept_either_case = false
 sample_limit = 12
+completion_date_order = "year_month_day"
 acknowledgment_ms = 5000
 interbyte_ms = 5000
 session_ms = 30000

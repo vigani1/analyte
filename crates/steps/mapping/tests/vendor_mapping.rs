@@ -379,28 +379,33 @@ const VIDAS_RECIPE: &str = "[codes.vidas_identity]\nsample_namespace='samples'\n
 
 // BCI Link 161150-486 rev C pp. 4-3, 4-6 and Manual F p. 10-26.
 #[test]
-fn vidas_completion_interprets_only_unambiguous_documented_dates() -> TestResult {
+fn vidas_completion_uses_only_the_confirmed_wire_order() -> TestResult {
     use analyte_model::TimePrecision;
     use analyte_vidas::syntax::{Message, SampleLimit};
 
-    let cfg = config(include_str!(
-        "../../../core/config/examples/vidas_literal.toml"
-    ))?;
-    let analyte_config::Stack::Vidas(machine) = cfg.effective().stack() else {
-        return Err("expected VIDAS stack".into());
-    };
+    let definition = include_str!("../../../core/config/examples/vidas_literal.toml");
     let expected = "2026-02-23T07:51:00".parse::<jiff::civil::DateTime>()?;
-    for (date, time, parsed) in [
-        ("2026/02/23", "07:51", Some(expected)),
-        ("23/02/2026", "07:51", Some(expected)),
-        ("02/23/2026", "07:51", Some(expected)),
-        ("03/02/2026", "07:51", None),
-        ("26/02/23", "07:51", None),
-        ("23/02/26", "07:51", None),
-        ("23-02-2026", "07:51", None),
-        ("23/02/2026", "07.51", None),
-        ("29/02/2026", "07:51", None),
+    let day_first = "2026-02-03T07:51:00".parse()?;
+    let month_first = "2026-03-02T07:51:00".parse()?;
+    for (order, date, time, parsed) in [
+        ("year_month_day", "2026/02/23", "07:51", Some(expected)),
+        ("day_month_year", "23/02/2026", "07:51", Some(expected)),
+        ("month_day_year", "02/23/2026", "07:51", Some(expected)),
+        ("day_month_year", "03/02/2026", "07:51", Some(day_first)),
+        ("month_day_year", "03/02/2026", "07:51", Some(month_first)),
+        ("day_month_year", "02/23/2026", "07:51", None),
+        ("month_day_year", "23/02/2026", "07:51", None),
+        ("year_month_day", "26/02/23", "07:51", None),
+        ("day_month_year", "23/02/26", "07:51", None),
+        ("day_month_year", "23-02-2026", "07:51", None),
+        ("day_month_year", "23/02/2026", "07.51", None),
+        ("day_month_year", "29/02/2026", "07:51", None),
+        ("unconfirmed", "2026/02/23", "07:51", None),
     ] {
+        let cfg = config(&definition.replace("year_month_day", order))?;
+        let analyte_config::Stack::Vidas(machine) = cfg.effective().stack() else {
+            return Err("expected VIDAS stack".into());
+        };
         let message = Message::parse(
             &format!("mtrsl|pi|si|ci00Case|rtSYN|tt{time}|td{date}|ql|qn1|"),
             SampleLimit::Twelve,

@@ -163,15 +163,13 @@ fn ask_choices(
             .iter()
             .map(|value| ask::Choice {
                 value: value.value.as_str().to_owned(),
-                label: if value.patient_work == Some(analyte_config::PatientWork::Yes) {
-                    format!(
-                        "{}. {}",
-                        choices::option_words(value),
-                        choices::patient_work_warning()
-                    )
-                } else {
-                    choices::option_words(value)
-                },
+                label: value
+                    .patient_work
+                    .and_then(choices::patient_work_warning)
+                    .map_or_else(
+                        || choices::option_words(value),
+                        |warning| format!("{}. {warning}", choices::option_words(value)),
+                    ),
             })
             .collect();
         let question = tr_args(

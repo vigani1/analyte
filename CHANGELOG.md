@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- VIDAS Setup confirms the wire date order and standard control identifiers
+  before patient delivery. Its recording checklist includes every CR/LF
+  switch. Autolyser reports from unchecked software versions stay in review.
+
 - Autolyser Setup confirms report settings in both connection modes. The
   bridge checks report deadlines against serial settings and reconciles
   explicit work-list replies with the requested cup.

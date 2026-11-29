@@ -2344,7 +2344,7 @@ admin-recording-checklist-cobas-e411-host-settings = Öffnen Sie vor der Aufzeic
 
 admin-recording-checklist-iflash-communication-mode = Öffnen Sie vor der Aufzeichnung Utility → System settings → LIS settings am iFlash-PC. Verwenden Sie für die Routineaufzeichnung den unidirektionalen Modus.
 
-admin-recording-checklist-vidas-upload-settings = Öffnen Sie vor der Aufzeichnung am VIDAS-PC BCI RS232 Configuration → Link Operations. Prüfen Sie, ob die Verbindung gestartet und Upload aktiviert ist. Gleichen Sie den Bestätigungsmodus in Analyte mit dem RS232-Protokoll in den Verbindungseinstellungen ab.
+admin-recording-checklist-vidas-upload-settings = Öffnen Sie vor der Aufzeichnung am VIDAS-PC BCI RS232 Configuration → Link Operations. Prüfen Sie, ob die Verbindung gestartet und Upload aktiviert ist. Gleichen Sie den Bestätigungsmodus in Analyte mit dem RS232-Protokoll in den Verbindungseinstellungen ab. Deaktivieren Sie in BCI Link RS232 Configuration alle CR/LF-Schalter für einzelne Steuerzeichen.
 
 admin-recording-checklist-autolyser-serial-settings = Öffnen Sie vor der Aufzeichnung Utility → Setup Analyzer → Serial. Prüfen Sie, ob der Port auf Present und das Protokoll auf Internal steht und das Senden von <NC>-Ergebnissen aktiviert ist. Geben Sie fertige Ergebnisse bei manueller Freigabe unter Utility → RS232 frei.
 

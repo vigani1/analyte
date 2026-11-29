@@ -2342,7 +2342,7 @@ admin-recording-checklist-cobas-e411-host-settings = Para regjistrimit, hapni Ut
 
 admin-recording-checklist-iflash-communication-mode = Para regjistrimit, hapni Utility → System settings → LIS settings në kompjuterin e iFlash. Përdorni komunikimin njëdrejtimësh për regjistrimin rutinë.
 
-admin-recording-checklist-vidas-upload-settings = Para regjistrimit, hapni BCI RS232 Configuration → Link Operations në kompjuterin e VIDAS. Kontrolloni që lidhja të ketë nisur dhe Upload të jetë aktiv. Përshtatni modalitetin e konfirmimit në Analyte me protokollin RS232 në cilësimet Connection.
+admin-recording-checklist-vidas-upload-settings = Para regjistrimit, hapni BCI RS232 Configuration → Link Operations në kompjuterin e VIDAS. Kontrolloni që lidhja të ketë nisur dhe Upload të jetë aktiv. Përshtatni modalitetin e konfirmimit në Analyte me protokollin RS232 në cilësimet Connection. Çaktivizoni çdo opsion CR/LF për karakteret individuale të kontrollit në BCI Link RS232 Configuration.
 
 admin-recording-checklist-autolyser-serial-settings = Para regjistrimit, hapni Utility → Setup Analyzer → Serial. Kontrolloni që porta të jetë Present, protokolli të jetë Internal dhe të jetë aktiv dërgimi i rezultateve <NC>. Nëse dërgimi miratohet manualisht, përdorni Utility → RS232 për të liruar rezultatet e përfunduara.
 

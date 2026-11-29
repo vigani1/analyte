@@ -146,6 +146,27 @@ impl UploadLayout {
     }
 }
 
+/// Date order configured on the VIDAS PC's BCI link.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DateOrder {
+    /// Four-digit year, month, day.
+    YearMonthDay,
+    /// Day, month, four-digit year.
+    DayMonthYear,
+    /// Month, day, four-digit year.
+    MonthDayYear,
+    /// No confirmed four-digit wire date format.
+    #[default]
+    Unconfirmed,
+}
+
+impl DateOrder {
+    fn is_unconfirmed(&self) -> bool {
+        *self == Self::Unconfirmed
+    }
+}
+
 /// Explicit installed VIDAS Literal settings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -175,6 +196,9 @@ pub struct Settings {
     /// Whether the installed upload layout supplies a trusted sample field.
     #[serde(default, skip_serializing_if = "UploadLayout::is_sample_id")]
     pub upload_layout: UploadLayout,
+    /// The installed wire date order, when established without guessing a century.
+    #[serde(default, skip_serializing_if = "DateOrder::is_unconfirmed")]
+    pub completion_date_order: DateOrder,
     /// Peer ACK deadline.
     pub acknowledgment_ms: u32,
     /// Interbyte deadline.

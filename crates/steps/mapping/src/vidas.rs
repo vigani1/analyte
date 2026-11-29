@@ -6,6 +6,7 @@ use crate::inbound::evidence::{
 use crate::orders::codes::{self, map_priority};
 use crate::orders::{AppOrder, map_patient};
 use crate::{Output, Position};
+use analyte_config::VidasDateOrder;
 use analyte_vidas::syntax::Subject;
 
 use analyte_model::{
@@ -37,7 +38,8 @@ pub fn map(
         return Ok(output);
     };
     let mut source = map_part(test, evidence.value, time)?;
-    let (completion, legacy_completion_valid) = completion_time(message)?;
+    let (completion, legacy_completion_valid) =
+        completion_time(message, machine.policy().completion_date_order)?;
     source.details = result_details(message, &evidence.subject, evidence.call)?;
     source.units = evidence.unit.map(Units::original);
     source.flags = EvidenceList::new(evidence.flag.into_iter().collect())?;
@@ -81,27 +83,25 @@ pub fn map(
     // BCI Link rev C, pp. 4-5 to 4-7: the result has no processing-mode field.
     let processing =
         absent_vendor_processing(machine.patient_work(), source.qc_class == QcClass::Control);
+    let position = Position {
+        record: 1,
+        field: 0,
+    };
     if machine
         .settings()
         .codes()
         .vidas_identity
         .as_ref()
         .is_some_and(|recipe| recipe.no_run_evidence)
+        && processing == ProcessingMode::Unknown
     {
-        let position = Position {
-            record: 1,
-            field: 0,
-        };
-        if processing == ProcessingMode::Unknown {
-            crate::finding(&mut output, position, crate::Problem::UnknownProcessing)?;
-        }
-        // Keep an unrecognized reported time visible after removing it from the key.
-        if completion.time.precision == TimePrecision::Unknown
-            && (processing == ProcessingMode::ProductionFromLabSetup
-                || !completion.time.original.as_str().trim().is_empty())
-        {
-            crate::finding(&mut output, position, crate::Problem::InvalidTime)?;
-        }
+        crate::finding(&mut output, position, crate::Problem::UnknownProcessing)?;
+    }
+    if completion.time.precision == TimePrecision::Unknown
+        && (processing == ProcessingMode::ProductionFromLabSetup
+            || !completion.time.original.as_str().trim().is_empty())
+    {
+        crate::finding(&mut output, position, crate::Problem::InvalidTime)?;
     }
     source.times = EvidenceList::new(vec![completion])?;
     push_result(
@@ -141,6 +141,7 @@ fn result_details(
 
 fn completion_time(
     message: &analyte_vidas::syntax::Message,
+    order: VidasDateOrder,
 ) -> Result<(NamedSourceTime, bool), Error> {
     let date = message.get("td").unwrap_or_default();
     let time = message.get("tt").unwrap_or_default();
@@ -149,7 +150,7 @@ fn completion_time(
     let legacy_completion_valid = date.len() == 10
         && time.len() == 5
         && jiff::civil::DateTime::strptime("%Y/%m/%d %H:%M", &original).is_ok();
-    let parsed = parse_completion(date, time, &original);
+    let parsed = parse_completion(order, date, time, &original);
     Ok((
         NamedSourceTime {
             role: Identifier::new("completion")?,
@@ -169,32 +170,38 @@ fn completion_time(
 }
 
 // Guide C pp. 4-3, 4-6 and Manual F p. 10-26: slash dates and colon times.
-// Neither the century nor an ambiguous day/month ordering is inferred.
-fn parse_completion(date: &str, time: &str, original: &str) -> Option<jiff::civil::DateTime> {
+// The installed wire order determines the meaning of each field.
+fn parse_completion(
+    order: VidasDateOrder,
+    date: &str,
+    time: &str,
+    original: &str,
+) -> Option<jiff::civil::DateTime> {
+    let (pattern, widths) = match order {
+        VidasDateOrder::YearMonthDay => ("%Y/%m/%d %H:%M", (4, 2, 2)),
+        VidasDateOrder::DayMonthYear => ("%d/%m/%Y %H:%M", (2, 2, 4)),
+        VidasDateOrder::MonthDayYear => ("%m/%d/%Y %H:%M", (2, 2, 4)),
+        VidasDateOrder::Unconfirmed => return None,
+    };
     if !matches!(
         time.as_bytes(),
         [b'0'..=b'9', b'0'..=b'9', b':', b'0'..=b'9', b'0'..=b'9']
     ) {
         return None;
     }
-    let parse = |pattern| jiff::civil::DateTime::strptime(pattern, original).ok();
     let mut parts = date.split('/');
-    let widths = (
+    let actual_widths = (
         parts.next()?.len(),
         parts.next()?.len(),
         parts.next()?.len(),
     );
-    if parts.next().is_some() || !date.bytes().all(|b| b == b'/' || b.is_ascii_digit()) {
+    if actual_widths != widths
+        || parts.next().is_some()
+        || !date.bytes().all(|b| b == b'/' || b.is_ascii_digit())
+    {
         return None;
     }
-    match widths {
-        (4, 2, 2) => parse("%Y/%m/%d %H:%M"),
-        (2, 2, 4) => match (parse("%d/%m/%Y %H:%M"), parse("%m/%d/%Y %H:%M")) {
-            (Some(day_first), Some(month_first)) if day_first != month_first => None,
-            (day_first, month_first) => day_first.or(month_first),
-        },
-        _ => None,
-    }
+    jiff::civil::DateTime::strptime(pattern, original).ok()
 }
 
 fn result_identity(

@@ -52,6 +52,7 @@ fn running(
             value: literal.clone(),
             value_label: label.clone(),
             version_evidence: VersionEvidence::Checked,
+            patient_work: None,
             suggested: Some((literal, label)),
             selected: false,
         });

@@ -3,7 +3,7 @@
 //! A choice can describe the analyzer's settings or version, or confirm how
 //! the lab uses the connection. Each value names a closed set of
 //! existing building blocks; nothing here is a field path or an expression.
-use super::{AckPoint, Encoding, Mappings, VidasSampleLimit, VidasUploadLayout};
+use super::{AckPoint, Encoding, Mappings, VidasDateOrder, VidasSampleLimit, VidasUploadLayout};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -12,7 +12,7 @@ pub const MAX_CHOICES: usize = 16;
 /// Most values one choice offers.
 pub const MAX_CHOICE_VALUES: usize = 16;
 /// Most combinations of values a definition may offer; each is checked at load.
-pub const MAX_CHOICE_COMBINATIONS: usize = 72;
+pub const MAX_CHOICE_COMBINATIONS: usize = 288;
 
 /// A choice or value name: 1 to 64 lower-case ASCII letters, digits, `-` or
 /// `_`, starting with a letter or digit, so it is the same key in the site
@@ -127,6 +127,8 @@ pub enum ChoiceKind {
 pub enum PatientWork {
     /// The lab confirms that the connection is used only for patient work.
     Yes,
+    /// The VIDAS link carries patient work and uses only the standard QC identifiers.
+    YesStandardControls,
     /// The lab cannot confirm exclusive use for patient work.
     #[default]
     NoOrNotSure,
@@ -190,6 +192,9 @@ pub struct VidasChoice {
     /// Installed VIDAS PC result layout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upload_layout: Option<VidasUploadLayout>,
+    /// Installed VIDAS PC wire date order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_date_order: Option<VidasDateOrder>,
 }
 
 /// Autolyser settings that can differ between documented operating modes.
@@ -218,6 +223,8 @@ pub enum ChoiceBlock {
     VidasSampleLimit,
     /// `vidas.upload_layout`.
     VidasUploadLayout,
+    /// `vidas.completion_date_order`.
+    VidasCompletionDateOrder,
     /// The mode's declared departures.
     Departures,
     /// The Autolyser report layout.
@@ -242,6 +249,7 @@ impl ChoiceBlock {
             Self::VidasAlternate => "vidas.alternate",
             Self::VidasSampleLimit => "vidas.sample_limit",
             Self::VidasUploadLayout => "vidas.upload_layout",
+            Self::VidasCompletionDateOrder => "vidas.completion_date_order",
             Self::Departures => "departures",
             Self::AutolyserControls => "autolyser.controls",
             Self::AutolyserRecovery => "autolyser.recover_last_on_poll",
@@ -304,6 +312,10 @@ impl ChoiceValue {
             (
                 vidas.upload_layout.is_some(),
                 ChoiceBlock::VidasUploadLayout,
+            ),
+            (
+                vidas.completion_date_order.is_some(),
+                ChoiceBlock::VidasCompletionDateOrder,
             ),
             (self.departures.is_some(), ChoiceBlock::Departures),
             (autolyser.controls.is_some(), ChoiceBlock::AutolyserControls),

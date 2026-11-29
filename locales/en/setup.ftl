@@ -1345,5 +1345,7 @@ setup-config-startup-timeout-range = store.startup_timeout_seconds must be betwe
 setup-patient-work-question = Is this connection used only for patient work? (No test, training or demonstration runs are sent over it.)
 setup-patient-work-yes = Yes, patient work only
 setup-patient-work-warning = The lab confirms that no test or training runs use this connection. If they do, those results can reach the lab app as patient results.
+setup-patient-work-vidas-yes = Yes, patient work only and only QC1–QC6 and C1–C3 for controls
+setup-patient-work-vidas-warning = Choose Yes only if this link carries no test, training or demonstration runs and uses only QC1–QC6 and C1–C3 for controls. Other control identifiers can reach the lab app as patient results. Choose No or not sure if the lab uses other identifiers or cannot confirm.
 setup-patient-work-no = No or not sure
 setup-patient-work-confirm-with-lab = Confirm with the lab.
