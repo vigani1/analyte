@@ -163,13 +163,21 @@ fn ask_choices(
             .iter()
             .map(|value| ask::Choice {
                 value: value.value.as_str().to_owned(),
-                label: choices::value_words(&value.label, value.version_evidence),
+                label: if value.patient_work == Some(analyte_config::PatientWork::Yes) {
+                    format!(
+                        "{}. {}",
+                        choices::option_words(value),
+                        choices::patient_work_warning()
+                    )
+                } else {
+                    choices::option_words(value)
+                },
             })
             .collect();
         let question = tr_args(
             "setup-step-2-analyzer-settings-the-model-suggests-none",
             [
-                ("label", (choice.label.as_str()).to_string().into()),
+                ("label", choices::question(choice).into()),
                 ("hint", choices::hint_in_line(choice.kind).into()),
             ],
         );

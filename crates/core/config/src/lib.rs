@@ -22,6 +22,7 @@ mod schema;
 use schema::MachineDocument;
 mod choices;
 pub use choices::{Chosen, declared as declared_choices};
+pub use schema::PatientWork;
 pub mod recording;
 pub use recording::{
     AnalyzerMode, AnalyzerModeValue, ProfileAnswers, RECORD_FILE, RecordLink, RecordStack,

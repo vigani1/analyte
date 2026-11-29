@@ -52,12 +52,13 @@ Setup step 2 requires the lab's answers. There are no suggested answers.
 | Seconds between polls (`autolyser_poll_seconds`) | whole seconds, 1–300 | Analyte policy. The delay follows the completed exchange. Rev18 §23.2 gives no interval. |
 | Record-only seconds between polls (`recording.poll_seconds`) | whole seconds, 1–3600 | Analyte policy. Record only asks for the next report. |
 | Last report after a complete invalid reply on an open connection (`recovery`) | `ask-last`, `stop` | Analyte policy. Rev18 §23.2 offers `L` and sets no retry rule. |
+| `patient_work` | `yes`: yes, patient work only. `no-or-not-sure`: no or not sure. | Confirm with the lab that test, training and demonstration runs never use this connection (Rev18 §23.2; [ADR 0040](../../../docs/adr/0040-lab-confirmed-patient-work-connections.md)). |
 | Repeated results | Always ask me | Rev18 §23.2 has no stable run field. |
 | Serial cable (`[serial]`) | the five standard settings | Autolyser PC: Utility > Setup Analyzer > Serial has Baud-Rate and Hand-Shake (Rev18 p.119). Confirm data bits, parity and stop bits with Dialab. |
 
 For an existing site configuration, replace the previous `controls` answer
 with `serial_reports` after checking the release workflow, and select the
-installed software version.
+installed software version. Answer the patient-work question explicitly.
 For an existing record-only site using `[recording].controls`, rerun Setup
 to record the confirmed layout and release workflow in `[recording].serial_reports`.
 
@@ -82,7 +83,9 @@ report preserves about external dilution.
 
 **Repeats.** The exact sample code and analysis code form the key for
 ordinary reports (Rev18 §23.2). Later receipts for the same key wait for
-staff to compare. A blank sample code still holds, as does a report with
+staff to compare. If the lab confirms patient-only use, an eligible first
+result can reach the lab app. Otherwise it waits for review because the
+internal report has no processing mode. A blank sample code still holds, as does a report with
 the analyzer's empty-code marker.
 
 **Result polling.** The host sends STX, waits for ACK, then sends `R` and
@@ -172,7 +175,7 @@ No typed departures are declared (`deviations = []`).
 | Rev18 source | Was | Now |
 | --- | --- | --- |
 | Title page, Figure 21-1, p.119, §§23.1–23.2 | Setup lacked the software version and report release confirmations. | Setup records the version and release workflow and asks staff to confirm Internal serial and `<NC>` transmission. It also asks the poll interval, controls setting and recovery policy. |
-| §23 introduction p.175, §23.2 | Reports were stored without being decoded. | Analyte maps the patient code, analysis codes, values, list, medium and QC details. Mapped results stay in Analyte for review. |
+| §23 introduction p.175, §23.2 | Reports were stored without being decoded. | Analyte maps the patient code, analysis codes, values, list, medium and QC details. The interpretation attributes production mode to the lab's confirmation when it applies. Control reports stay in Analyte for review. |
 | §§22.3–22.4, §23.2 | The decoder accepted any three-digit QC level. | Levels outside `001`–`003` park the report with a specific reason. |
 | §§23.2–23.3 | The normal dialog's `L` recovery could not be enabled from a shipped model. | `ask-last` requests `L` after a complete invalid reply on the same connection. `stop` requires operator reconciliation. |
 | p.119, §§23.2–23.3 | Record only omitted the analyzer confirmations, and the response deadline could expire before the full envelope arrived. | Both Setup modes ask the same serial report question and size the response budget from the cable settings. |
@@ -182,7 +185,7 @@ No typed departures are declared (`deviations = []`).
 
 | Rev18 source | Gap and consequence | Layer |
 | --- | --- | --- |
-| §§22.6, 23.2 pp.177–178 and §23.5 p.183 | The analyzer can recalculate or rerun results, but the internal report and the documented variable fields have no stable run or revision ID. The fixed-width sample code and analysis code support repeat review. Production processing mode remains unknown (ADR 0035). | Mapping / result custody |
+| §§22.6, 23.2 pp.177–178 and §23.5 p.183 | The analyzer can recalculate or rerun results, but the internal report and the documented variable fields have no stable run or revision ID. The fixed-width sample code and analysis code support repeat review. The internal format has no field for production mode. The lab's confirmation governs eligible first results (ADRs 0035 and 0040). | Mapping / result custody |
 | p.119, §23.2 | Release and NC sending are analyzer settings. The bridge cannot inspect or set them on the wire or tell an unreleased queue from an empty one. Suppressed NC never reaches the bridge. | Analyzer / operations |
 | §22.4 p.167, chapter 23 introduction p.175, §23.2 | The manual describes short patient codes and an empty-code marker without resolving their framing against the 15-byte field. Analyte recognizes a padded `{0}` and parks a width mismatch. Staff must verify tube association because cloned samples can share a patient code. | Syntax / identity |
 | §23.2 pp.177–178 | Parsing follows the stated field widths because the printed controls example disagrees with the widths and checksum. Both report modes still need qualification on the installed analyzer. | Syntax / mapping |
@@ -213,6 +216,9 @@ Shared recordings from an installed analyzer can raise the level to `proven`.
 
 ## Open questions
 
+- Confirm with the lab whether this connection carries only patient work. Test,
+  training or demonstration results sent over a confirmed connection can reach
+  the lab app as patient results.
 - Confirm the exact software version and whether it is the `M` build,
   and verify the installed unit's label and barcode reader fitment.
   Confirm the internal protocol, every serial setting, and which PC

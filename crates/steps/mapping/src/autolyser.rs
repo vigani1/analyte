@@ -1,6 +1,7 @@
 //! Maps Autolyser results and outgoing work lists.
 use crate::inbound::evidence::{
-    Error, map_part, map_result, map_test, map_units, push_result, sample_test_identity,
+    Error, absent_vendor_processing, map_part, map_result, map_test, map_units, push_result,
+    sample_test_identity,
 };
 use crate::orders::codes::{self, map_priority};
 use crate::orders::{AppOrder, map_patient, map_specimen};
@@ -8,8 +9,8 @@ use crate::{Output, Position};
 use analyte_autolyser::syntax::{List, Report, Sample};
 
 use analyte_model::{
-    EvidenceList, IdentityStatus, QcClass, Reason, ResultDetails, ResultValue, SampleId,
-    SampleIdentity, SampleSource, SourceText, ValueInterpretation,
+    EvidenceList, IdentityStatus, ProcessingMode, QcClass, Reason, ResultDetails, ResultValue,
+    SampleId, SampleIdentity, SampleSource, SourceText, ValueInterpretation,
 };
 /// Maps Autolyser results without inferring a specimen or immutable run.
 /// # Errors
@@ -37,9 +38,10 @@ pub fn map(
     let details = report_details(report)?;
     let mut output = Output::default();
     let recipe = machine.settings().codes().autolyser_identity.as_ref();
-    if recipe.is_some() {
-        // Rev18 §23.2: the report distinguishes routine/STAT and can name controls,
-        // but supplies no processing mode.
+    // Rev18 §23.2: the report distinguishes routine/STAT and can name controls,
+    // but supplies no processing mode.
+    let processing = absent_vendor_processing(machine.patient_work(), is_control);
+    if recipe.is_some() && processing == ProcessingMode::Unknown {
         crate::finding(
             &mut output,
             Position {
@@ -91,7 +93,7 @@ pub fn map(
         };
         push_result(
             &mut output,
-            map_result(receipt, sample.clone(), source, identity)?,
+            map_result(receipt, sample.clone(), source, identity, processing)?,
         )?;
     }
     if report.values.is_empty() {

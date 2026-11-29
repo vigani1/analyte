@@ -3,6 +3,7 @@
 all_software_versions = true
 autolyser_poll_seconds = 1
 ["controls-report.rec.jsonl".choices]
+patient_work = "yes"
 serial_reports = "controls-automatic"
 recovery = "stop"
 
@@ -15,6 +16,7 @@ held = true
 raw_response_event = 3
 null_fields = ["$.outcome.Results[0].sample", "$.outcome.Results[0].parts[0].dilution"]
 ["controls-report.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].processing" = "Unknown"
 "$.outcome.Results[0].parts[0].test.value" = "C4Q9"
 "$.outcome.Results[0].parts[0].values[0].original" = "<NC>   "
 "$.outcome.Results[0].parts[0].qc_class" = "Control"
@@ -26,6 +28,7 @@ null_fields = ["$.outcome.Results[0].sample", "$.outcome.Results[0].parts[0].dil
 all_software_versions = true
 autolyser_poll_seconds = 1
 ["corrupt-and-last.rec.jsonl".choices]
+patient_work = "no-or-not-sure"
 serial_reports = "patient-manual"
 recovery = "ask-last"
 
@@ -41,6 +44,7 @@ raw_response_event = 3
 all_software_versions = true
 autolyser_poll_seconds = 1
 ["empty-poll.rec.jsonl".choices]
+patient_work = "no-or-not-sure"
 serial_reports = "patient-manual"
 recovery = "stop"
 
@@ -48,6 +52,7 @@ recovery = "stop"
 all_software_versions = true
 autolyser_poll_seconds = 1
 ["invalid-control-level.rec.jsonl".choices]
+patient_work = "no-or-not-sure"
 serial_reports = "controls-automatic"
 recovery = "stop"
 
@@ -64,6 +69,7 @@ failure_reason = "Autolyser: invalid field: control level"
 all_software_versions = true
 autolyser_poll_seconds = 1
 ["next-report.rec.jsonl".choices]
+patient_work = "no-or-not-sure"
 serial_reports = "patient-manual"
 recovery = "stop"
 
@@ -86,6 +92,7 @@ null_fields = ["$.outcome.Results[0].parts[0].dilution"]
 all_software_versions = true
 autolyser_poll_seconds = 1
 ["ordinary-controls-report.rec.jsonl".choices]
+patient_work = "yes"
 serial_reports = "controls-automatic"
 recovery = "stop"
 
@@ -93,8 +100,7 @@ recovery = "stop"
 ["ordinary-controls-report.rec.jsonl".interpretation]
 receipts = 1
 results = 1
-deliveries = 0
-held = true
+deliveries = 1
 raw_response_event = 3
 null_fields = [
   "$.outcome.Results[0].parts[0].details.control_knowledge",
@@ -102,6 +108,7 @@ null_fields = [
   "$.outcome.Results[0].parts[0].details.control_lot",
 ]
 ["ordinary-controls-report.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].processing" = "ProductionFromLabSetup"
 "$.outcome.Results[0].sample.id" = "009xJH32       "
 "$.outcome.Results[0].parts[0].values[0].original" = " 23.456"
 "$.outcome.Results[0].parts[0].details.report_list" = "T"
@@ -115,5 +122,23 @@ all_software_versions = true
 vendor_worklist = "autolyser"
 autolyser_poll_seconds = 1
 ["worklist-download.rec.jsonl".choices]
+patient_work = "no-or-not-sure"
 serial_reports = "patient-manual"
 recovery = "stop"
+
+# Operator manual Rev18 section 23.2 and ADRs 0035, 0040.
+["patient-work-repeat.rec.jsonl"]
+autolyser_poll_seconds = 1
+["patient-work-repeat.rec.jsonl".choices]
+software_version = "v21-18"
+patient_work = "yes"
+serial_reports = "controls-automatic"
+recovery = "stop"
+
+["patient-work-repeat.rec.jsonl".interpretation]
+receipts = 2
+results = 2
+deliveries = 1
+review_reason = "result reconciliation: Conflict"
+["patient-work-repeat.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].processing" = "ProductionFromLabSetup"
