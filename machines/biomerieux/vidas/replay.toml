@@ -10,6 +10,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "alternate"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["alternate-invalid.rec.jsonl".interpretation]
@@ -32,6 +33,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "alternate"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["alternate-qualitative.rec.jsonl".interpretation]
@@ -54,6 +56,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "alternate"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 # Guide C pp. 4-5–4-7: sample and assay are present, while processing mode is absent.
@@ -77,6 +80,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "alternate"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["literal-bad-checksum.rec.jsonl".interpretation]
@@ -90,6 +94,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["literal-invalid.rec.jsonl".interpretation]
@@ -112,6 +117,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["literal-qualitative.rec.jsonl".interpretation]
@@ -134,6 +140,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["literal-quantitative.rec.jsonl".interpretation]
@@ -156,6 +163,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 # Work-list downloads are off in the shipped definition. This protocol-level
@@ -169,6 +177,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 # VIDAS PC User Manual F pp. 10-7 to 10-8 and 10-26; synthetic day-first Alternate upload.
@@ -177,6 +186,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "alternate"
 software_version = "manual-f"
 sample_id_length = "12"
+completion_date_order = "day-month-year"
 upload_layout = "sample-id"
 
 ["manual-f-alternate.rec.jsonl".interpretation]
@@ -198,6 +208,7 @@ patient_work = "yes"
 acknowledgment = "literal"
 software_version = "manual-f"
 sample_id_length = "12"
+completion_date_order = "year-month-day"
 upload_layout = "name-in-ci"
 
 ["special-patient-id.rec.jsonl".interpretation]
@@ -212,6 +223,7 @@ patient_work = "yes"
 acknowledgment = "literal"
 software_version = "other"
 sample_id_length = "12"
+completion_date_order = "year-month-day"
 upload_layout = "unconfirmed"
 
 ["unconfirmed-layout.rec.jsonl".interpretation]
@@ -226,6 +238,7 @@ patient_work = "yes"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["linearity-label.rec.jsonl".interpretation]
@@ -240,6 +253,7 @@ patient_work = "yes"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["quality-control.rec.jsonl".interpretation]
@@ -252,12 +266,33 @@ part = { assay = "KT9", value = "17.3", control_name = "QC1" }
 "$.outcome.Results[0].processing" = "Unknown"
 "$.outcome.Results[0].parts[0].qc_class" = "Control"
 
+# Guide C pp. 4-5, 4-7 and Manual F pp. 8-8, 8-49 to 8-50: a reserved QC label alone is sufficient.
+["quality-control-valid.rec.jsonl".choices]
+patient_work = "yes"
+acknowledgment = "literal"
+software_version = "vu-06"
+sample_id_length = "17"
+completion_date_order = "year-month-day"
+upload_layout = "sample-id"
+
+["quality-control-valid.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+review_reason = "VIDAS control lacks trusted run identity"
+part = { assay = "KT9", value = "17.3", control_name = "QC1" }
+["quality-control-valid.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].processing" = "Unknown"
+"$.outcome.Results[0].parts[0].qc_class" = "Control"
+"$.outcome.Results[0].parts[0].flags[0]" = "valid"
+
 # BCI Link 161150-486 C pp. 3-3, 4-7, 6-1; synthetic global or sub-assay in its own upload.
 ["hiv5-global.rec.jsonl".choices]
 patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["hiv5-global.rec.jsonl".interpretation]
@@ -275,6 +310,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["hiv5-ab.rec.jsonl".interpretation]
@@ -292,6 +328,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["hiv5-ag.rec.jsonl".interpretation]
@@ -309,6 +346,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["consecutive-uploads.rec.jsonl".interpretation]
@@ -324,6 +362,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["retry-after-nak.rec.jsonl".interpretation]
@@ -341,23 +380,26 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["idle-then-upload.rec.jsonl".interpretation]
+absent_review_reason = "VIDAS transfer incomplete or refused"
 receipts = 1
 results = 1
 deliveries = 0
 held = true
 
-# Guide C pp. 4-3, 4-6: no guessing between day-first and month-first.
-["ambiguous-completion.rec.jsonl".choices]
-patient_work = "no-or-not-sure"
+# Guide C pp. 4-3, 4-6: a day-first date conflicts with the confirmed year-first order.
+["conflicting-completion.rec.jsonl".choices]
+patient_work = "yes"
 acknowledgment = "alternate"
 software_version = "manual-f"
 sample_id_length = "12"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
-["ambiguous-completion.rec.jsonl".interpretation]
+["conflicting-completion.rec.jsonl".interpretation]
 receipts = 1
 results = 1
 deliveries = 0
@@ -370,6 +412,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["kit-control.rec.jsonl".interpretation]
@@ -389,6 +432,7 @@ patient_work = "no-or-not-sure"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["non-ascii-call.rec.jsonl".interpretation]
@@ -404,6 +448,7 @@ patient_work = "yes"
 acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
+completion_date_order = "year-month-day"
 upload_layout = "sample-id"
 
 ["patient-work-repeat.rec.jsonl".interpretation]

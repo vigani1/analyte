@@ -310,7 +310,12 @@ pub(crate) fn read(
         Stack::Law(s) => reading::law(input, &payload, s, config.effective().site()),
         Stack::Poct(s) => reading::poct(input, &payload, s, hello),
         Stack::Vidas(s) => reading::vidas(input, &payload, s),
-        Stack::Autolyser(s) => reading::autolyser(input, &payload, s),
+        Stack::Autolyser(s) => reading::autolyser(
+            input,
+            &payload,
+            s,
+            config.effective().machine().software_version(),
+        ),
         Stack::Record(_) => Err(ReadError::RecordedOnly),
     }
 }

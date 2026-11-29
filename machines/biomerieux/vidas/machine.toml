@@ -153,7 +153,7 @@ vidas = { sample_limit = 17 }
 # installed wire format and where the sample identifier is sent.
 name = "upload_layout"
 kind = "mode"
-label = "VIDAS uploads are stored for review with zero automatic deliveries. Confirm tags, ci, date and time formats, display and link status in Link BCI, Routine and Link Operations"
+label = "Confirm the VIDAS upload layout. An eligible first result can reach the lab app if ci carries a confirmed sample ID and patient work is confirmed. Other layouts or answers hold uploads."
 
 [[choices.values]]
 value = "sample-id"
@@ -170,6 +170,33 @@ value = "unconfirmed"
 label = "Upload layout or ci is unconfirmed (hold uploads for review)"
 vidas = { upload_layout = "unconfirmed" }
 
+[[choices]]
+# BCI Link rev C pp. 4-3, 4-6 and VIDAS PC Manual F pp. 10-7, 10-26:
+# read the installed wire order. A two-digit year has no verified century.
+name = "completion_date_order"
+kind = "mode"
+label = "Which date order does the VIDAS PC send? Check the date format in Link BCI and confirm it in an upload"
+
+[[choices.values]]
+value = "year-month-day"
+label = "YYYY/MM/DD"
+vidas = { completion_date_order = "year_month_day" }
+
+[[choices.values]]
+value = "day-month-year"
+label = "DD/MM/YYYY"
+vidas = { completion_date_order = "day_month_year" }
+
+[[choices.values]]
+value = "month-day-year"
+label = "MM/DD/YYYY"
+vidas = { completion_date_order = "month_day_year" }
+
+[[choices.values]]
+value = "unconfirmed"
+label = "Unconfirmed or two-digit year (hold uploads for review)"
+vidas = { completion_date_order = "unconfirmed" }
+
 [evidence]
 level = "documented"
 
@@ -181,10 +208,10 @@ driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
 dialogs = ["alternate-upload", "literal-upload"]
-failure_cases = ["ambiguous-completion", "name-in-ci"]
+failure_cases = ["conflicting-completion", "name-in-ci"]
 platform = "untested"
 evidence_files = [
-    "recordings/ambiguous-completion.rec.jsonl",
+    "recordings/conflicting-completion.rec.jsonl",
     "recordings/manual-f-alternate.rec.jsonl",
     "recordings/special-patient-id.rec.jsonl",
 ]
@@ -217,6 +244,7 @@ evidence_files = [
     "recordings/literal-quantitative.rec.jsonl",
     "recordings/non-ascii-call.rec.jsonl",
     "recordings/quality-control.rec.jsonl",
+    "recordings/quality-control-valid.rec.jsonl",
     "recordings/retry-after-nak.rec.jsonl",
 ]
 
@@ -229,8 +257,9 @@ label = "Is this connection used only for patient work? (No test, training or de
 
 [[choices.values]]
 value = "yes"
-label = "yes, patient work only"
-patient_work = "yes"
+# Manual F pp. 8-8 and 8-49 to 8-50: the PC allows custom QC identifiers.
+label = "Yes, patient work only and only QC1–QC6 and C1–C3 for controls on this connection"
+patient_work = "yes_standard_controls"
 
 [[choices.values]]
 value = "no-or-not-sure"

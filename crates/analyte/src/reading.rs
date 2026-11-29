@@ -75,6 +75,9 @@ pub enum Context {
     /// Setup has not established the outgoing field layout.
     #[error("VIDAS upload layout is unconfirmed")]
     VidasUploadUnconfirmed,
+    /// Rev18 describes report fields only for 21.18 and 21.18M.
+    #[error("Autolyser report held because of an unchecked software version")]
+    AutolyserUncheckedSoftware,
 }
 #[test]
 fn context_spellings_are_pinned() {
@@ -261,8 +264,15 @@ pub(crate) fn autolyser(
     input: analyte_mapping::Input<'_>,
     raw: &[u8],
     settings: &analyte_config::AutolyserStack,
+    software_version: Option<&analyte_config::software_version::Check>,
 ) -> Result<analyte_mapping::Output, Error> {
     let body = analyte_framing::autolyser::decode(raw)?;
+    if matches!(
+        software_version,
+        Some(analyte_config::software_version::Check::Unchecked)
+    ) {
+        return Err(Error::Context(Context::AutolyserUncheckedSoftware));
+    }
     let report = analyte_autolyser::syntax::Report::parse(body, settings.policy().controls)?;
     Ok(analyte_mapping::autolyser::map(settings, &report, input)?)
 }

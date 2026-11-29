@@ -1,8 +1,8 @@
 # Site answers for replaying each recording through machine.toml.
 ["controls-report.rec.jsonl"]
-all_software_versions = true
 autolyser_poll_seconds = 1
 ["controls-report.rec.jsonl".choices]
+software_version = "v21-18"
 patient_work = "yes"
 serial_reports = "controls-automatic"
 recovery = "stop"
@@ -25,9 +25,9 @@ null_fields = ["$.outcome.Results[0].sample", "$.outcome.Results[0].parts[0].dil
 "$.outcome.Results[0].parts[0].details.control_lot" = "LOT-D8              "
 
 ["corrupt-and-last.rec.jsonl"]
-all_software_versions = true
 autolyser_poll_seconds = 1
 ["corrupt-and-last.rec.jsonl".choices]
+software_version = "v21-18"
 patient_work = "no-or-not-sure"
 serial_reports = "patient-manual"
 recovery = "ask-last"
@@ -49,9 +49,9 @@ serial_reports = "patient-manual"
 recovery = "stop"
 
 ["invalid-control-level.rec.jsonl"]
-all_software_versions = true
 autolyser_poll_seconds = 1
 ["invalid-control-level.rec.jsonl".choices]
+software_version = "v21-18"
 patient_work = "no-or-not-sure"
 serial_reports = "controls-automatic"
 recovery = "stop"
@@ -66,9 +66,9 @@ raw_response_event = 3
 failure_reason = "Autolyser: invalid field: control level"
 
 ["next-report.rec.jsonl"]
-all_software_versions = true
 autolyser_poll_seconds = 1
 ["next-report.rec.jsonl".choices]
+software_version = "v21-18"
 patient_work = "no-or-not-sure"
 serial_reports = "patient-manual"
 recovery = "stop"
@@ -113,6 +113,15 @@ null_fields = [
 "$.outcome.Results[0].parts[0].values[0].original" = " 23.456"
 "$.outcome.Results[0].parts[0].details.report_list" = "T"
 "$.outcome.Results[0].parts[0].details.specimen_descriptor" = "U"
+
+# Rev18 title page and section 23.2: the same bytes outside the covered
+# versions stay in review as a retained report, without interpreting its fields.
+["ordinary-controls-report.rec.jsonl".unchecked_interpretation]
+receipts = 1
+results = 0
+deliveries = 0
+raw_response_event = 3
+review_reason = "unchecked software version"
 
 # The shipped definition keeps work lists off, so this replays against the
 # order-enabled synthetic Autolyser example (Rev18 §23.1).

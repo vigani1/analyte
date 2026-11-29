@@ -8,7 +8,7 @@
 use crate::schema::{
     ChoiceBlock, ChoiceKind, ChoiceLabel, ChoiceName, ChoiceSelections, ChoiceValue,
     MAX_CHOICE_COMBINATIONS, MAX_CHOICE_VALUES, MAX_CHOICES, MachineChoice, MachineDocument,
-    OrdersSwitch, VersionEvidence,
+    OrdersSwitch, PatientWork, VersionEvidence,
 };
 use crate::validation::validate_machine;
 use crate::{Error, invalid};
@@ -29,6 +29,8 @@ pub struct Chosen {
     pub value_label: ChoiceLabel,
     /// Whether the selected software version is covered by the manuals.
     pub version_evidence: VersionEvidence,
+    /// The lab's patient-work confirmation, when this choice records one.
+    pub patient_work: Option<PatientWork>,
     /// The definition's suggestion and its words; none when it suggests none.
     pub suggested: Option<(ChoiceName, ChoiceLabel)>,
     /// The site file chose it; otherwise the suggestion applies.
@@ -58,10 +60,11 @@ pub fn declared(path: &str, text: &str) -> Result<Vec<MachineChoice>, Error> {
 }
 
 /// TOML sections and keys which can be supplied by a choice.
-const BLOCK_KEYS: [(&str, &str); 7] = [
+const BLOCK_KEYS: [(&str, &str); 8] = [
     ("vidas", "alternate"),
     ("vidas", "sample_limit"),
     ("vidas", "upload_layout"),
+    ("vidas", "completion_date_order"),
     ("autolyser", "controls"),
     ("autolyser", "recover_last_on_poll"),
     ("autolyser", "download"),
@@ -351,6 +354,7 @@ fn check_choice(
             ChoiceBlock::VidasAlternate
                 | ChoiceBlock::VidasSampleLimit
                 | ChoiceBlock::VidasUploadLayout
+                | ChoiceBlock::VidasCompletionDateOrder
         )
     }) && document.vidas.is_none()
     {
@@ -371,8 +375,6 @@ fn check_patient_work(
     path: &str,
     key: &str,
 ) -> Result<(), Error> {
-    use crate::PatientWork;
-
     if choice.kind != ChoiceKind::PatientWork && !blocks.contains(&ChoiceBlock::PatientWork) {
         return Ok(());
     }
@@ -384,9 +386,14 @@ fn check_patient_work(
         && choice.values.len() == 2
         && choice.values.iter().all(|value| {
             matches!(
-                (value.value.as_str(), value.patient_work),
-                ("yes", Some(PatientWork::Yes))
-                    | ("no-or-not-sure", Some(PatientWork::NoOrNotSure))
+                (
+                    document.protocol.as_str(),
+                    value.value.as_str(),
+                    value.patient_work
+                ),
+                ("autolyser", "yes", Some(PatientWork::Yes))
+                    | ("vidas", "yes", Some(PatientWork::YesStandardControls))
+                    | (_, "no-or-not-sure", Some(PatientWork::NoOrNotSure))
             )
         })
     {
@@ -395,7 +402,7 @@ fn check_patient_work(
     Err(invalid(
         path,
         key,
-        "patient_work requires a VIDAS or Autolyser definition and explicit yes and no-or-not-sure answers without a suggestion",
+        "patient_work requires explicit yes and no-or-not-sure answers without a suggestion; VIDAS yes also confirms standard control identifiers",
     ))
 }
 
@@ -630,6 +637,9 @@ fn apply(document: &mut MachineDocument, value: &ChoiceValue) {
         if let Some(layout) = choice.upload_layout {
             vidas.upload_layout = layout;
         }
+        if let Some(order) = choice.completion_date_order {
+            vidas.completion_date_order = order;
+        }
     }
 }
 
@@ -647,6 +657,7 @@ pub(crate) fn chosen(choices: &[MachineChoice], resolved: &[(usize, bool)]) -> V
                 value: value.value.clone(),
                 value_label: value.label.clone(),
                 version_evidence: value.version_evidence,
+                patient_work: value.patient_work,
                 suggested: choice.suggested.as_ref().and_then(|suggested| {
                     choice
                         .value(suggested)
@@ -683,7 +694,8 @@ pub(crate) fn refuse_overrides(
                 | ChoiceBlock::AutolyserDownload
                 | ChoiceBlock::VidasAlternate
                 | ChoiceBlock::VidasSampleLimit
-                | ChoiceBlock::VidasUploadLayout => false,
+                | ChoiceBlock::VidasUploadLayout
+                | ChoiceBlock::VidasCompletionDateOrder => false,
             };
             if replaced {
                 return Err(Error::ChoiceOverridden {

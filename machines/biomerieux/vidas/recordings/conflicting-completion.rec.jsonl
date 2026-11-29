@@ -1,4 +1,4 @@
-{"version":1,"stack":["serial","vidas_literal","vidas_literal","vidas_literal"],"machine":"biomerieux/vidas","software":null,"evidence":"synthetic","de_identification":"All identifiers and measurements are invented.","source":"BCI Link 161150-486 C pp. 4-3, 4-6; synthetic date with two possible day/month interpretations"}
+{"version":1,"stack":["serial","vidas_literal","vidas_literal","vidas_literal"],"machine":"biomerieux/vidas","software":null,"evidence":"synthetic","de_identification":"All identifiers and measurements are invented.","source":"BCI Link 161150-486 C pp. 4-3, 4-6; synthetic day-first date on a year-first connection"}
 {"direction":"machine_to_host","time_ms":0,"bytes":"","link":"connect"}
 {"direction":"machine_to_host","time_ms":10,"bytes":"BQ=="}
 {"direction":"host_to_machine","time_ms":20,"bytes":"Bg=="}

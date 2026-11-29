@@ -66,7 +66,11 @@ pub(super) fn render_connection(
                     choice_fields(std::slice::from_ref(choice), &saved, draft)
                 })
         } else {
-            choice_fields(&model.details.choices, &choices::saved(current_site), draft)
+            choice_fields(
+                &model.details.choices,
+                &choices::saved(current_site, &model.details.choices),
+                draft,
+            )
         },
         vidas_patient_namespace: (!records_only && model.details.asks_vidas_patient_namespace)
             .then(|| {
@@ -528,11 +532,12 @@ fn choice_fields(
                 differs: choice.kind != analyte_config::ChoiceKind::PatientWork
                     && current.is_some()
                     && current != suggested,
-                hint: if choice.kind == analyte_config::ChoiceKind::PatientWork {
-                    choices::patient_work_warning().to_owned()
-                } else {
-                    hint
-                },
+                hint: choice
+                    .values
+                    .iter()
+                    .filter_map(|value| value.patient_work)
+                    .find_map(choices::patient_work_warning)
+                    .map_or(hint, str::to_owned),
                 options,
             }
         })

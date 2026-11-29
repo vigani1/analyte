@@ -1356,5 +1356,7 @@ setup-config-startup-timeout-range = store.startup_timeout_seconds doit être co
 setup-patient-work-question = Cette connexion est-elle réservée aux analyses de patients ? (Aucune analyse de test, de formation ou de démonstration ne transite par cette connexion.)
 setup-patient-work-yes = Oui, uniquement pour les analyses de patients
 setup-patient-work-warning = Le laboratoire confirme que les analyses de test ou de formation ne transitent pas par cette connexion. Si elles y transitent, leurs résultats peuvent parvenir à l’application du laboratoire en tant que résultats de patients.
+setup-patient-work-vidas-yes = Oui, uniquement des analyses de patients et uniquement QC1–QC6 et C1–C3 pour les contrôles
+setup-patient-work-vidas-warning = Choisissez Oui uniquement si cette liaison ne transmet aucune analyse de test, de formation ou de démonstration et si seuls QC1–QC6 et C1–C3 sont utilisés pour les contrôles. Les contrôles portant d’autres identifiants peuvent parvenir à l’application du laboratoire en tant que résultats de patients. Choisissez Non ou incertain si le laboratoire utilise d’autres identifiants ou ne peut pas le confirmer.
 setup-patient-work-no = Non ou incertain
 setup-patient-work-confirm-with-lab = Confirmez auprès du laboratoire.

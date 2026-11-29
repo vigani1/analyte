@@ -16,14 +16,23 @@ use analyte_i18n::{message as tr_args, text as tr};
 /// The prefix of a choice's form field: `choice.<name>`.
 pub(in crate::admin::setup) const FIELD: &str = "choice.";
 
-/// The values a site file chooses, as written; none when it writes none.
-pub(in crate::admin::setup) fn saved(site: &toml::Table) -> Vec<(String, String)> {
+/// The site answers Setup can reuse without asking the lab again.
+pub(in crate::admin::setup) fn saved(
+    site: &toml::Table,
+    declared: &[MachineChoice],
+) -> Vec<(String, String)> {
     site.get("choices")
         .and_then(toml::Value::as_table)
         .map(|table| {
+            // Earlier VIDAS sites did not attest to the control identifiers.
+            let reconfirm = !table.contains_key("completion_date_order")
+                && declared
+                    .iter()
+                    .any(|choice| choice.name.as_str() == "completion_date_order");
             table
                 .iter()
                 .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_owned())))
+                .filter(|(name, value)| !(reconfirm && name == "patient_work" && value == "yes"))
                 .collect()
         })
         .unwrap_or_default()
@@ -45,7 +54,7 @@ pub(in crate::admin::setup) fn keep_saved(
     site: &toml::Table,
     declared: &[MachineChoice],
 ) {
-    for (name, value) in saved(site) {
+    for (name, value) in saved(site, declared) {
         let known = declared.iter().any(|choice| choice.name.as_str() == name);
         if known && typed(draft, &name).is_none() {
             draft.choices.insert(name, value);
@@ -112,16 +121,27 @@ pub(in crate::admin::setup) fn question(choice: &MachineChoice) -> &str {
 
 /// A choice's words in Setup and at the terminal.
 pub(in crate::admin::setup) fn option_words(value: &ChoiceValue) -> String {
-    match value.patient_work {
-        Some(PatientWork::Yes) => tr("setup-patient-work-yes").into(),
-        Some(PatientWork::NoOrNotSure) => tr("setup-patient-work-no").into(),
-        None => value_words(&value.label, value.version_evidence),
+    value.patient_work.map_or_else(
+        || value_words(&value.label, value.version_evidence),
+        |answer| patient_work_words(answer).into(),
+    )
+}
+
+fn patient_work_words(answer: PatientWork) -> &'static str {
+    match answer {
+        PatientWork::Yes => tr("setup-patient-work-yes"),
+        PatientWork::YesStandardControls => tr("setup-patient-work-vidas-yes"),
+        PatientWork::NoOrNotSure => tr("setup-patient-work-no"),
     }
 }
 
-/// The consequence of sending test work on a confirmed connection.
-pub(in crate::admin::setup) fn patient_work_warning() -> &'static str {
-    tr("setup-patient-work-warning")
+/// The consequences of a positive patient-work confirmation.
+pub(in crate::admin::setup) fn patient_work_warning(answer: PatientWork) -> Option<&'static str> {
+    match answer {
+        PatientWork::Yes => Some(tr("setup-patient-work-warning")),
+        PatientWork::YesStandardControls => Some(tr("setup-patient-work-vidas-warning")),
+        PatientWork::NoOrNotSure => None,
+    }
 }
 
 /// Where the lab confirms or reads this choice.
@@ -163,16 +183,10 @@ pub(in crate::admin::setup) fn value_words(
 
 /// One choice in words: "Protocol: Alternate (the manual suggests Literal)".
 fn word(chosen: &Chosen) -> String {
-    if chosen.kind == ChoiceKind::PatientWork {
-        let value = if chosen.value.as_str() == "yes" {
-            format!(
-                "{}. {}",
-                tr("setup-patient-work-yes"),
-                patient_work_warning()
-            )
-        } else {
-            tr("setup-patient-work-no").into()
-        };
+    if let Some(answer) = chosen.patient_work {
+        let words = patient_work_words(answer);
+        let value = patient_work_warning(answer)
+            .map_or_else(|| words.into(), |warning| format!("{words}. {warning}"));
         return format!("{} {value}", tr("setup-patient-work-question"));
     }
     let value = value_words(&chosen.value_label, chosen.version_evidence);
@@ -216,6 +230,28 @@ mod tests {
             include_str!("../../../../core/config/examples/vidas_choices.toml"),
         )
         .unwrap_or_default()
+    }
+
+    // ADR 0040 amendment, VIDAS PC Manual F pp. 8-49 to 8-50: the earlier
+    // patient-work answer carried no confirmation of the wire QC identifiers.
+    #[test]
+    fn earlier_vidas_yes_requires_reconfirmation() -> Result<(), Box<dyn std::error::Error>> {
+        let declared = analyte_config::declared_choices(
+            "vidas/machine.toml",
+            include_str!("../../../../../machines/biomerieux/vidas/machine.toml"),
+        )?;
+        let mut site: toml::Table = "[choices]\npatient_work = 'yes'".parse()?;
+        let mut draft = Draft::default();
+        keep_saved(&mut draft, &site, &declared);
+        assert!(typed(&draft, "patient_work").is_none());
+
+        site.get_mut("choices")
+            .and_then(toml::Value::as_table_mut)
+            .ok_or("missing choices")?
+            .insert("completion_date_order".into(), "day-month-year".into());
+        keep_saved(&mut draft, &site, &declared);
+        assert_eq!(typed(&draft, "patient_work"), Some("yes"));
+        Ok(())
     }
 
     // ADR 0032 decision 3: a typed value wins, the suggestion fills the rest,

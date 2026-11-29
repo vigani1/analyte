@@ -37,7 +37,7 @@ the model and must not be the lab's to change.
    Every value of a choice selects the same blocks, a block belongs to one
    choice, and a setting a choice selects is written only in the choice (the
    definition's own `[mappings]` or `[vidas]` key beside it is refused). At
-   most 16 choices and 72 combinations (ADR 0040); **every combination is validated as a
+   most 16 choices and 288 combinations (ADR 0040); **every combination is validated as a
    whole stack when the definition loads**, so Setup never offers one the
    protocol code refuses. A new building block is a code change in the config
    crate with its own tests, never a config feature.

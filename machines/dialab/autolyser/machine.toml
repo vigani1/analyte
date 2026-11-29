@@ -91,7 +91,7 @@ value = "v21-18m"
 label = "21.18M"
 [[choices.values]]
 value = "other"
-label = "Other version (not checked)"
+label = "Other version (not checked; reports stay in review)"
 checked = false
 
 # Rev18 p.119 and §23.2: the controls setting selects the layout, and the

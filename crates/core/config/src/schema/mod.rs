@@ -3,7 +3,7 @@ pub(crate) mod law;
 pub use law::{Law, LawConnectionMode, LawPeer, LawQueryForm, LawWork, PeerSupport};
 mod vidas;
 pub use vidas::{
-    AckPoint, ChecksumAcceptance, ChecksumInclusion, HexCase,
+    AckPoint, ChecksumAcceptance, ChecksumInclusion, DateOrder as VidasDateOrder, HexCase,
     ResultControlLabels as VidasResultControlLabels, Settings as Vidas,
     UploadLayout as VidasUploadLayout, VidasIdentity,
 };

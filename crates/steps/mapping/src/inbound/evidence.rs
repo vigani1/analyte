@@ -114,9 +114,15 @@ pub(crate) fn absent_vendor_processing(
     is_control: bool,
 ) -> ProcessingMode {
     match (patient_work, is_control) {
-        (analyte_config::PatientWork::Yes, false) => ProcessingMode::ProductionFromLabSetup,
-        (analyte_config::PatientWork::Yes | analyte_config::PatientWork::NoOrNotSure, true)
-        | (analyte_config::PatientWork::NoOrNotSure, false) => ProcessingMode::Unknown,
+        (
+            analyte_config::PatientWork::Yes | analyte_config::PatientWork::YesStandardControls,
+            false,
+        ) => ProcessingMode::ProductionFromLabSetup,
+        (
+            analyte_config::PatientWork::Yes | analyte_config::PatientWork::YesStandardControls,
+            true,
+        )
+        | (analyte_config::PatientWork::NoOrNotSure, _) => ProcessingMode::Unknown,
     }
 }
 

@@ -4,9 +4,11 @@
 
 Original five-section VIDAS (A–E) operated from a VIDAS PC. The host cable
 connects to the PC's COM port. `machine.toml` is a full definition written
-from the interface manuals (ADR 0034 amendment, 2026-11-26). Analyte
-stores VIDAS uploads in Needs review with zero automatic deliveries.
-The upload fields carry no processing mode (guide C pp. 4-2, 4-6–4-8).
+from the interface manuals (ADR 0034 amendment, 2026-11-26). With a confirmed
+sample-ID layout and `patient_work = "yes"`, an eligible first result can
+reach the lab app. With `no-or-not-sure`, a name in `ci` or an unconfirmed
+layout, uploads stay in Needs review. The upload carries no processing mode
+(guide C pp. 4-2, 4-6–4-8).
 Work-list downloads are disabled. The evidence level is documented.
 
 ## Connection
@@ -63,10 +65,11 @@ settings (ADR 0032).
 | --- | --- | --- | --- |
 | `acknowledgment` | `literal`: acknowledge after the checksum. `alternate`: acknowledge after ETX. | The protocol of the RS232 link in the BCI Link settings | Guide C pp. 3-2–3-4 |
 | `software_version` | `manual-f`: software 4.0.0. `vu-06`: VU_06. `other`: Other version (not checked). | The VIDAS PC About screen (Manual F p. 8-54) | Manual F introduction, p. 4-14; guide C pp. 4-1, 4-5 |
-| `patient_work` | `yes`: yes, patient work only. `no-or-not-sure`: no or not sure. | Confirm with the lab that test, training and demonstration runs never use this connection. | Guide C pp. 4-5–4-7; [ADR 0040](../../../docs/adr/0040-lab-confirmed-patient-work-connections.md) |
+| `patient_work` | `yes`: patient work only, with only QC1–QC6 or kit C1–C3 as control identifiers. `no-or-not-sure`: other use, other control identifiers or unknown. | Confirm both conditions with the lab and check the identifiers sent in `ci`. | Manual F pp. 8-8, 8-49–8-50; guide C pp. 4-5–4-7; [ADR 0040](../../../docs/adr/0040-lab-confirmed-patient-work-connections.md) |
 | Repeated results | Always ask me | The guide describes completion only to the minute | Guide C p. 4-6 |
 | `sample_id_length` | `12` for up to 12 alphanumeric characters per Manual F. `17` for up to 17 characters on the wire per Guide C. | The longest sample ID the VIDAS PC accepts | Manual F pp. 4-14, 12-18; guide C pp. 4-1, 4-5 |
-| `upload_layout` | `sample-id` for a confirmed layout with the sample ID in `ci`. `name-in-ci` when the special layout sends a name. `unconfirmed` when the format still needs verification. All three settings hold uploads for review and create zero automatic deliveries. | Check Link BCI, Routine and Link Operations against a de-identified upload. | Manual F pp. 10-4–10-14, 10-25; guide C pp. 3-6, 4-5 |
+| `upload_layout` | `sample-id` can deliver an eligible first result when `patient_work` is `yes`. `name-in-ci` and `unconfirmed` hold uploads for review. | Check Link BCI, Routine and Link Operations against a de-identified upload. | Manual F pp. 10-4–10-14, 10-25; guide C pp. 3-6, 4-5 |
+| `completion_date_order` | `year-month-day`, `day-month-year`, `month-day-year` or `unconfirmed`. Select `unconfirmed` for a two-digit year or an order the lab cannot verify. | Check the format in Link BCI against `td` in a de-identified upload. | Guide C pp. 4-3, 4-6; Manual F pp. 10-7, 10-26 |
 
 Read the VIDAS PC software version from its About screen. BCI Link has its
 own version (guide C pp. 1-1, 2-2). Confirm the sample ID limit separately
@@ -74,7 +77,12 @@ on the installed PC. Manual F describes 12 characters and guide C describes
 a 17-character wire field. The manuals give no changeover version. Select
 Other version for an unlisted build. Setup keeps an unchecked-version
 warning visible (ADR 0036). VIDAS uploads carry no software version tag.
-Existing sites must answer the upload layout and patient-work questions in Setup.
+Existing sites must select the completion date order and reconfirm patient work
+in Setup. In the site file's `[choices]` table and with
+`analyte machines set --choice patient_work=yes`, `yes` confirms both
+patient-only use and the standard control identifiers. Select
+`no-or-not-sure` when the lab sends custom control identifiers or cannot
+confirm what it sends.
 
 Before choosing the confirmed layout, check that all per-control CR/LF
 switches are off and uploads use printable ASCII, variable-width fields,
@@ -96,6 +104,7 @@ definition.
 | Confirm or capture | Manual |
 | --- | --- |
 | BCI link started, Upload enabled and the RS232 protocol matched to Analyte's acknowledgment setting. | Manual F pp. 10-11–10-14 and guide C pp. 3-2–3-4 |
+| Every CR/LF switch for individual control characters turned off in BCI Link RS232 Configuration. | Guide C pp. 3-6–3-7; Manual F p. 10-19 |
 | A diluted sample on an assay the lab runs with dilution. | Guide C p. 4-6 |
 
 Open evidence: which assays use dilution at the site and what their result
@@ -114,12 +123,14 @@ text.
 | `ql`, `qn`, `y3` | Qualitative call, written test value and separately sent unit. Qualitative uploads can carry a numeric test value as well as the call and omit `y3`. Quantitative uploads can leave `ql` empty and place the comparator, number and unit together in `qn`. Analyte stores the exact nonempty call as structured evidence alongside the written value and keeps units as sent. |
 | `qd` | Analyte keeps dilution as written and leaves the applied state unknown. Guide C p. 4-6 describes integer dilution for requests. The Manual F p. 10-26 upload shows a ratio. |
 | `nc` | Source flag for expired lot or calibration, missing controls, incomplete calibration, control-rule failures or validated calibration (guide C p. B-7; Manual F p. 10-8). The mnemonic stays unchanged. |
-| `tt`, `td` | Completion time and date (guide C pp. 4-3, 4-6 and Manual F p. 10-26). With `HH:MM`, Analyte interprets unambiguous `YYYY/MM/DD`, `DD/MM/YYYY` and `MM/DD/YYYY` as local times at minute precision. It keeps the original text and holds ambiguous orders, two-digit years and unsupported separators for review. |
+| `tt`, `td` | Completion time and date (guide C pp. 4-3, 4-6 and Manual F p. 10-26). Analyte retains the original text and parses only the selected four-digit wire date order with `HH:MM`, as local time at minute precision. Conflicting dates, unconfirmed orders, two-digit years and unsupported separators go to review. |
 | `id`, `sn`, `m4` | Instrument ID, configured serial number and operator. Analyte retains these as structured evidence and in the original bytes. |
 
 The upload has no result status or free-text comment tag. The shipped
 `pc_slots` setting recognizes `C1`–`C3` and `QC1`–`QC6` as controls
-(Manual F pp. 8-3, 8-8, guide C pp. 4-5, B-7). Analyte holds `L1`–`L10`
+(Manual F pp. 8-3, 8-8, guide C pp. 4-5, B-7). Manual F pp. 8-49–8-50
+allows custom control identifiers. An ordinary result flag gives Analyte
+no way to recognize a custom identifier as a control. Analyte holds `L1`–`L10`
 for review. Manual F's workflow discusses `L1`–`L8`, and its glossary
 lists through `L10` (pp. 8-3, 8-14, 13-2). The upload classification
 requires installed-wire evidence.
@@ -135,9 +146,8 @@ can carry an empty `qn`, with the AB and AG measurements in separate uploads
 ### Repeats
 
 Analyte compares the exact sample ID and assay code. The first result keeps
-that key. The upload has no processing mode. If the lab confirms patient-only
-use, an eligible first result can reach the lab app. Otherwise it waits for
-review. Later receipts for the same key always wait for
+that key. The upload has no processing mode. The lab's patient-work
+confirmation supplies the mode for eligible uploads. Later receipts for the same key always wait for
 a repeat decision. Guide C p. 4-6 describes completion only to the minute.
 PC-side edits and retransmissions (Manual F chapter 10 and Guide C
 pp. 10-2–10-3) carry no revision marker. VIDAS CMVA doses stay unresolved
@@ -173,8 +183,8 @@ Closed by this definition:
 | Layer | Source | How it closed |
 | --- | --- | --- |
 | Result mapping | Guide C pp. 4-5 to 4-9 and appendix B | The definition reads uploads: exact `qn`, `ql`, `nc`, separate `y3` and explicit `qd`, with invalid calls and completion, instrument ID, serial and technologist exposed. |
-| QC and identity | Guide C p. 4-6; ADR 0035 | Sample ID and assay give a repeat key for ordinary uploads. The wire has no processing mode. The interpretation attributes production mode to the lab's confirmation when it applies. |
-| Config | Manual F pp. 10-4–10-14, 10-25; ADRs 0032, 0036 | Setup asks for acknowledgment mode, PC version, sample-ID ceiling and upload layout. The layout confirmation names the tags and screens to check and states the review-only result behavior. |
+| QC and identity | Manual F pp. 8-8, 8-49–8-50; guide C pp. 4-5–4-7; ADRs 0035, 0040 | Sample ID and assay give a repeat key. The lab confirms patient-only use and standard QC identifiers before eligible uploads can deliver. A standard QC label with a `valid` flag stays in review. |
+| Config | Manual F pp. 10-4–10-14, 10-25–10-26; guide C pp. 4-3, 4-6; ADRs 0032, 0036 | Setup asks for acknowledgment mode, PC version, sample-ID ceiling, upload layout and wire date order. Only the selected order is parsed. |
 | Dialog and custody | Guide C pp. 3-1–3-4 | With insufficient storage, Analyte refuses ENQ. ENQ starts transfer deadlines and triggers storage admission. A packet ACK requires durable custody. Bad checksums are retained before NAK, and EOT leaves the link ready for another session. |
 | Replay | ADRs 0009, 0032, 0034 | Each upload recording checks the wire replies and stored interpretation or review outcome. |
 
@@ -182,8 +192,8 @@ Still open:
 
 | Layer | Source | Gap and consequence |
 | --- | --- | --- |
-| Processing mode | Guide C pp. 4-2, 4-6–4-8; Manual F pp. 10-5, 10-23, 10-26 | All uploads stay in review. Automatic delivery requires trusted evidence of processing mode for each upload. The PC's release setting supplies no wire marker. |
-| Upload settings | Guide C pp. 3-6, 4-2–4-8, A-3; Manual F pp. 10-4–10-14, 10-25 | Setup asks for confirmation through `upload_layout`. Check the required tags, the date order and separators, Routine display and release settings, and whether Upload is on and Back in Service. Compare the settings with a de-identified upload. |
+| Processing mode and QC | Guide C pp. 4-2, 4-5–4-8; Manual F pp. 8-49–8-50, 10-5, 10-23, 10-26 | The PC's release setting supplies no processing marker. Labs with mixed use or custom QC identifiers choose `no-or-not-sure` and review uploads locally. |
+| Upload settings | Guide C pp. 3-6, 4-2–4-8, A-3; Manual F pp. 10-4–10-14, 10-25 | Compare the required tags, date order and separators, Routine display and release settings, and link status with a de-identified upload. |
 | Installed settings | Guide C pp. 2-2, 3-8, 4-1, A-3; Manual F pp. 4-14, 10-19 | Setup asks for PC version, sample-ID ceiling, serial settings and flow control. Record the separate BCI Link version, character restrictions, connectors and pinout. Verify an overlapping wire-capable setting. The PC's 110 baud, four data bits, forced parity and 1.5 stop bits are outside Setup's options. |
 | Timing and alarms | Guide C pp. 3-6, 3-8, A-3, 10-1; Manual F p. 10-19 | Record installed delays, response timeouts and retry limits and check them against the host deadlines. The BCI Link User Manual (4501-2122) is needed for authoritative timing, retry, configuration and alarm details. |
 | Framing | Guide C pp. 3-1, 3-6–3-7, C-4 | Setup and record-only use CR/LF off. Supporting CR/LF needs individual control-ending rules, including the documented RS ending inside the checksum span and GS ending after the checksum digits. |
@@ -213,13 +223,14 @@ replay de-identified real-machine recordings for the workflows claimed.
 
 ## Open questions
 
-- Confirm with the lab whether this connection carries only patient work. Test,
-  training or demonstration results sent over a confirmed connection can reach
-  the lab app as patient results.
+- Verify that the installed connection carries only patient work and sends
+  only QC1–QC6 and kit C1–C3 for controls. Capture the `ci` identifiers as
+  sent. Test, training and demonstration runs or custom controls sent on a
+  confirmed connection can reach the lab app as patient results.
 - Read the installed VIDAS PC and BCI Link versions. Confirm the sample-ID
   ceiling, patient-ID limit and any identifier character restrictions.
-- Confirm Literal or Alternate, active CR/LF switches, serial parameters
-  including flow control and parity reporting, both connector genders and
+- Confirm Literal or Alternate, that every CR/LF switch is off, serial
+  parameters including flow control and parity reporting, both connector genders and
   cable pinout. Check the configured waits, retry limits, codepage, case,
   date and time separators, display mode, enabled fields and result-release
   mode in Link Configuration, Link BCI, Routine and Link Operations.

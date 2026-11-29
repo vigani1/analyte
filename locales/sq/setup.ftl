@@ -1345,5 +1345,7 @@ setup-config-startup-timeout-range = store.startup_timeout_seconds duhet të jet
 setup-patient-work-question = A përdoret kjo lidhje vetëm për analizat e pacientëve? (Nëpërmjet saj nuk dërgohen rezultate nga prova, trajnime apo demonstrime.)
 setup-patient-work-yes = Po, vetëm për analizat e pacientëve
 setup-patient-work-warning = Laboratori konfirmon se kjo lidhje nuk përdoret për prova ose trajnime. Nëse përdoret për to, ato rezultate mund të mbërrijnë në aplikacionin e laboratorit si rezultate pacientësh.
+setup-patient-work-vidas-yes = Po, vetëm analiza të pacientëve dhe vetëm QC1–QC6 dhe C1–C3 për kontrollet
+setup-patient-work-vidas-warning = Zgjidhni Po vetëm nëse kjo lidhje nuk përdoret për prova, trajnime ose demonstrime dhe për kontrollet përdoren vetëm QC1–QC6 dhe C1–C3. Kontrollet me identifikues të tjerë mund të mbërrijnë në aplikacionin e laboratorit si rezultate pacientësh. Zgjidhni Jo ose nuk jam i sigurt nëse laboratori përdor identifikues të tjerë ose nuk mund ta konfirmojë.
 setup-patient-work-no = Jo ose nuk jam i sigurt
 setup-patient-work-confirm-with-lab = Konfirmojeni me laboratorin.
