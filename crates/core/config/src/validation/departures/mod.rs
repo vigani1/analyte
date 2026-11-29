@@ -18,12 +18,15 @@ const ASTM_SEND_TIMEOUT_MS: u32 = 15000;
 /// Applies ADR 0036 to validated declarations after mode selection.
 pub(super) fn restrict_departures(
     machine: &mut MachineDocument,
+    checked_value: Option<&str>,
     checked_band: Option<&ExpectedVersions>,
 ) -> bool {
     let mut changed = false;
     machine.deviations.retain(|departure| {
         let firmware = &departure.declaration().scope.firmware;
+        // A definition without a wire selector names the checked Setup value.
         if firmware.as_str() == "unknown"
+            || checked_value == Some(firmware.as_str())
             || checked_band.is_some_and(|band| band.checked.contains(firmware))
         {
             return true;
@@ -62,6 +65,7 @@ pub(super) fn restrict_departures(
             | MachineDeparture::Hl7AbsentObr25MeansFinal(_)
             | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
             | MachineDeparture::Hl7CategorizedOruResults(_)
+            | MachineDeparture::Hl7CategorizedResultAck(_)
             | MachineDeparture::Hl7Msh16MessageCategory(_) => {}
         }
         false
@@ -253,6 +257,7 @@ fn validate_scope(m: &ParsedMachine<'_>, departure: &MachineDeparture) -> Result
         MachineDeparture::Hl7AbsentObr25MeansFinal(_)
         | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
         | MachineDeparture::Hl7CategorizedOruResults(_)
+        | MachineDeparture::Hl7CategorizedResultAck(_)
         | MachineDeparture::Hl7RecordDisplayQuery(_)
         | MachineDeparture::Hl7Msh16MessageCategory(_)
         | MachineDeparture::Hl7Utf8InV231(_)
@@ -285,6 +290,7 @@ fn validate_scope(m: &ParsedMachine<'_>, departure: &MachineDeparture) -> Result
         departure,
         MachineDeparture::Hl7Msh16MessageCategory(_)
             | MachineDeparture::Hl7CategorizedOruResults(_)
+            | MachineDeparture::Hl7CategorizedResultAck(_)
     );
     if hl7
         && scope.message
@@ -329,7 +335,8 @@ fn validate_rule(
                 return Err(Refusal::InactiveSetting);
             }
         }
-        MachineDeparture::Hl7CategorizedOruResults(_) => {
+        MachineDeparture::Hl7CategorizedOruResults(_)
+        | MachineDeparture::Hl7CategorizedResultAck(_) => {
             validate_category_edition(scope.edition)?;
             if !m
                 .deviations

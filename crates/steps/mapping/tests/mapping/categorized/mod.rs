@@ -39,7 +39,7 @@ fn map(category: u8, body: &str, layout: bool) -> Result<Output, Box<dyn std::er
 }
 
 fn patient(obx: &str) -> String {
-    format!("PID|1\rOBR|1|000aB|37|PANEL|||||2.00|r02^004\r{obx}\r")
+    format!("PID|1\rOBR|1|000aB|37|PANEL||202611231241|||2.00|r02^004|||||SerumX\r{obx}\r")
 }
 
 // YHLO LIS V1.1 sections 2.3.4.1 and 2.3.5; service manual section 6.4.2.1.
@@ -53,6 +53,20 @@ fn barcode_rack_dilution_and_status_have_separate_source_meanings() -> TestResul
     assert_eq!(rack.carrier.as_ref().ok_or("missing rack")?.as_str(), "r02");
     assert_eq!(rack.slot.as_str(), "004");
     let part = first(&output)?;
+    let collected = part
+        .times
+        .as_slice()
+        .iter()
+        .find(|time| time.role.as_str() == "OBR.6")
+        .ok_or("missing collection time")?;
+    assert_eq!(collected.time.original.as_str(), "202611231241");
+    assert_eq!(
+        part.details
+            .as_ref()
+            .and_then(|details| details.specimen_descriptor.as_ref())
+            .map(SourceText::as_str),
+        Some("SerumX")
+    );
     let dilution = part.dilution.as_ref().ok_or("missing dilution")?;
     assert_eq!(
         dilution
@@ -162,49 +176,23 @@ fn empty_primary_preserves_the_reported_qualitative_call() -> TestResult {
     Ok(())
 }
 
-// YHLO LIS V1.1 section 2.3.5.
+// YHLO LIS V1.1 §2.3.5 defines these components only for SI; the
+// iFlash 1200 service manual §6.4.2.2 makes the assay channel configurable.
 #[test]
-fn interference_parts_keep_their_matching_reported_and_raw_values() -> TestResult {
-    let output = map(
-        0,
-        &patient("OBX|1|NM|A7|1|1.00^2.00^3.00||||||F||11^22^33"),
-        true,
-    )?;
-    let result = output.results.first().ok_or("missing panel")?;
-    let parts = result.content.parts.as_slice();
-    assert_eq!(parts.len(), 3);
-    for (part, (component, reported, raw)) in parts.iter().zip([
-        (InterferenceComponent::Turbidity, "1.00", "11"),
-        (InterferenceComponent::Hemolysis, "2.00", "22"),
-        (InterferenceComponent::Jaundice, "3.00", "33"),
-    ]) {
-        assert_eq!(part.interference.as_ref(), Some(&component));
-        let [value] = part.values.as_slice() else {
-            return Err("expected one value".into());
-        };
-        assert_eq!(value.original.as_str(), reported);
-        assert_eq!(
-            part.raw_measurement
-                .as_ref()
-                .ok_or("missing raw value")?
-                .as_str(),
-            raw
-        );
-    }
-    for raw in ["11^33", "11^^33", "11^22^33~44", ""] {
-        let body = patient(&format!("OBX|1|NM|A7|1|1^2^3||||||F||{raw}"));
-        assert!(map(0, &body, true).is_err());
-    }
-    for body in [
-        patient("OBX|1|NM|A7|1|1^2^3|unit|||||F||11^22^33"),
-        patient("OBX|1|ST|A7|1|1^2^3||||||F||11^22^33"),
-    ] {
-        assert!(map(0, &body, true).is_err());
-    }
+fn composite_readings_without_a_confirmed_si_channel_are_held() -> TestResult {
+    let body = patient("OBX|1|NM|A7|1|1.00^2.00^3.00||||||F||11^22^33");
+    let Err(error) = map(0, &body, true) else {
+        return Err("unverified channel was interpreted as SI".into());
+    };
+    assert!(
+        error
+            .to_string()
+            .contains("requires a confirmed SI channel")
+    );
     Ok(())
 }
 
-const QC: &str = "OBR|1|B9|B9|PANEL|||202611231250||||2|x^y|alpha^beta|L001^L009|202711^202811||L^H|1.0^2.0|0.1^0.2|01.10^02.20\r";
+const QC: &str = "OBR|1|B9|B9|PANEL|||202611231250||||2|x^y|alpha^beta|202611231241^L009|202711^202811||L^H|1.0^2.0|0.1^0.2|01.10^02.20\r";
 
 // YHLO LIS V1.1 sections 2.3.1, 2.3.4.2 and 2.4.1.2.
 #[test]
@@ -213,9 +201,15 @@ fn qc_counts_and_columns_keep_each_lot_and_level_with_its_value() -> TestResult 
     let result = output.results.first().ok_or("missing QC report")?;
     assert!(result.content.sample.is_none());
     assert!(output.requires_parking());
+    assert!(
+        !output
+            .findings
+            .iter()
+            .any(|finding| finding.problem == Problem::InvalidTime)
+    );
     assert_eq!(result.content.parts.as_slice().len(), 2);
     for (part, (lot, level, measured, name)) in result.content.parts.as_slice().iter().zip([
-        ("L001", "L", "01.10", "alpha"),
+        ("202611231241", "L", "01.10", "alpha"),
         ("L009", "H", "02.20", "beta"),
     ]) {
         assert_eq!(part.test.value.as_str(), "B9");
@@ -229,6 +223,19 @@ fn qc_counts_and_columns_keep_each_lot_and_level_with_its_value() -> TestResult 
             Some(name)
         );
         assert_eq!(metadata.lot.as_str(), lot);
+        assert!(
+            part.times
+                .as_slice()
+                .iter()
+                .any(|time| time.role.as_str() == "OBR.7")
+        );
+        assert!(
+            !part
+                .times
+                .as_slice()
+                .iter()
+                .any(|time| time.role.as_str() == "OBR.14")
+        );
         assert_eq!(metadata.level.as_str(), level);
         let [value] = part.values.as_slice() else {
             return Err("expected a single reading".into());
@@ -236,10 +243,10 @@ fn qc_counts_and_columns_keep_each_lot_and_level_with_its_value() -> TestResult 
         assert_eq!(value.original.as_str(), measured);
     }
     for (old, new) in [
-        ("L001^L009", "L001^^L009"),
+        ("202611231241^L009", "L001^^L009"),
         ("L^H", "^H"),
         ("|2|x^y", "|3|x^y"),
-        ("L001^L009", "L001~L009"),
+        ("202611231241^L009", "L001~L009"),
         ("B9|B9", "B9|B8"),
         ("01.10^02.20", "1"),
     ] {

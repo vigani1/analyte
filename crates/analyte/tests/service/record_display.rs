@@ -10,6 +10,7 @@ use tokio::{io::AsyncWriteExt as _, net::TcpStream};
 pub(super) enum Cache {
     Seeded,
     Unavailable,
+    MismatchedLocation,
 }
 
 // YHLO LIS V1.1 sections 2.3.6-2.3.11 and 2.4.2; ADR 0003 rules 8 and 9.
@@ -29,7 +30,7 @@ pub(super) async fn replay(
     .await?;
     let loaded = program(&path, &reference.url)?;
     let live = match cache {
-        Cache::Seeded => {
+        Cache::Seeded | Cache::MismatchedLocation => {
             seed_orders(&reference).await?;
             Some(reference)
         }
@@ -40,7 +41,7 @@ pub(super) async fn replay(
     };
     let running = Running::start_program(loaded, "synthetic-api").await?;
     let mut peer = connect(&path, "hl7").await?;
-    if matches!(cache, Cache::Seeded) {
+    if live.is_some() {
         wait_count(
             &path,
             "SELECT count(*) FROM feed WHERE trusted=1 AND complete=1",
@@ -59,7 +60,7 @@ pub(super) async fn replay(
             .await?;
             assert_eq!(count(&path, "SELECT count(*) FROM machine_orders")?, 2);
         }
-        Cache::Unavailable => {
+        Cache::Unavailable | Cache::MismatchedLocation => {
             assert_eq!(count(&path, "SELECT count(*) FROM machine_orders")?, 0);
             assert_quiet(&mut peer).await;
         }

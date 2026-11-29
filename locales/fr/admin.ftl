@@ -1604,6 +1604,7 @@ admin-empty-h-12-in-a-documented-upload-is-treated = Un champ H.12 vide dans un 
 admin-one-repeated-enq-before-any-frame-can-recover-a = Un seul ENQ répété avant toute trame peut rattraper un ACK d’établissement perdu.
 
 admin-answer-record-format-hl7-barcode-queries = Répondre aux requêtes HL7 de code-barres au format enregistrement
+admin-echoes-result-category-and-control-id-in-ack = Renvoyer la catégorie et l’identifiant de contrôle dans l’accusé de réception du résultat
 
 admin-reads-combined-patient-values-and-divides-control-uploads-into = Lit les valeurs patient combinées et divise les envois de contrôle en leurs lignes d’origine.
 

@@ -84,7 +84,9 @@ fn control_parts(
     let ancestors = source.ancestors(index)?;
     let position = source.position(index, 20);
     let times = list(
-        result::source_times(source, &ancestors, position, output)?,
+        // YHLO LIS V1.1 §§2.3.4.2, 2.4.1.2: OBR-7 is the
+        // measurement time. OBR-14 is exclusively the control lot.
+        result::source_times(source, &ancestors, &[7], position, output)?,
         position,
     )?;
     let path = result::source_path(source, index)?;

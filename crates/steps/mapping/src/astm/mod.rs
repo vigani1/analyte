@@ -65,12 +65,12 @@ pub fn map(
         &source,
         &crate::RecordSettings {
             absent_astm_processing: syntax.absent_processing().is_some(),
+            categorized_patient: false,
             mappings,
             limits: settings,
         },
         input,
         None,
-        false,
     )?;
     if let Some(declaration) = syntax.absent_processing()
         && let Some(header) = message.records().first()

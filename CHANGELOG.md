@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The documented iFlash 1200 profile echoes upload IDs and categories in
+  result acknowledgments and keeps QC lot identifiers as text. Setup confirms
+  ASCII, and barcode order replies remain off pending site evidence.
+
 - Biolyte 2000 retains preliminary uploads with an unknown processing mode
   for review. Both Setup selections keep the software warning, and the documented
   ENQ retry works with either selection.

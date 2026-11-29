@@ -11,10 +11,9 @@ name = "yhlo-iflash-1200"
 # Every departure depends on the communication type the lab picks, so all of
 # them are declared per mode in [[choice_departures]] below (ADR 0015, 0032).
 deviations = []
-# LIS V1.1 §1.1 and §2: the interface manual describes the iFlash series
-# protocol, not one software build, so these declarations cover the
-# installed build the lab has not read yet (as the cobas e 411 does).
-departure_scope = {model="yhlo/iflash-1200",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+# LIS V1.1 describes the 3000 series. The 1200 service manual shows the
+# shared installer for this build. Application to that build is provisional.
+departure_scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
 
 [transport]
 # Service §6.4.1: with TCP/IP the iFlash PC connects to the LIS server's
@@ -31,8 +30,8 @@ operation_timeout_ms = 10000
 limit = 1048576
 
 [dialog]
-# Analyte's own bounds (AGENTS rule 7). The 15 s bound uses the PC's
-# default LIS timeout setting as a reference (service §6.4.2.1, p. 97).
+# Analyte's own bounds (AGENTS rule 7). The PC's 15 s default in
+# service §6.4.2.1 covers connecting, not the individual HL7 phases.
 receive_timeout_ms = 30000
 send_timeout_ms = 15000
 # LIS V1.1 §2.2.1.2 and §2.3.2: every ORU^R01 gets an ACK^R01; Analyte sends
@@ -43,8 +42,7 @@ acknowledgment = "store_and_forward"
 # LIS V1.1 §1.3 and §2.3.1: MSH-18 says ASCII. The "ASCII" option really uses
 # the PC's local code page; Analyte reads strict ASCII and refuses other bytes
 # visibly. The UTF-8 option's MSH-18 label is undocumented, so it is not
-# offered (README, open gaps).
-encoding = "ascii"
+# offered. Setup supplies the supported encoding below.
 # LIS V1.1 §2.1.1: HL7 2.3.1.
 edition = "v231"
 # LIS V1.1 §2.1.4: every segment ends with CR.
@@ -70,9 +68,9 @@ units = []
 qc = []
 
 [mappings.sample]
-# LIS V1.1 §2.3.4.1: OBR-2 carries the sample barcode, scanned at the
-# analyzer or entered at the PC; kept as a string with case and zeros.
-source = "barcode"
+# LIS V1.1 §2.3.4.1: keep the OBR-2 barcode text. The upload does not
+# identify whether it was scanned or typed.
+source = "unknown"
 [mappings.sample.field]
 group = "order"
 record = "OBR"
@@ -96,30 +94,9 @@ run = [{group="order",record="OBR",field=8,component=1,repetition=1}]
 correction_status_codes = []
 evidence = {manual="YHLO LIS Protocol Manual V1.1 (2018)", section="2.3.4.1, p. 17 (OBR fields 2, 3 and 8)"}
 
-# Barcode queries (LIS V1.1 §§2.2.2, 2.3.6-2.3.11, 2.4.2.1). Used only when
-# the lab picks two-way below, and answered only from a trusted order cache:
-# an unavailable or stale cache gets an AE, never "no orders" (ADR 0003 rule 9).
-[orders]
-send_ahead = false
-# LIS V1.1 §2.3.10, DSP field 24: Y for an emergency sample, N otherwise.
-# The app's "urgent" has no documented code, so such orders are refused.
-priorities = [{app="routine",machine="N"},{app="stat",machine="Y"}]
-[orders.query]
-# Use the same host-side bound as the dialog's send timeout.
-deadline_ms = 15000
-when_untrusted = "error"
-[orders.hl7]
-# LIS V1.1 §2.3.6: QRD-8 holds the barcode, QRD-9 is OTH and QRD-12 is T.
-sample_field = 8
-sample_suffix = ""
-filters = [{field=9,value="OTH"},{field=12,value="T"}]
-# LIS V1.1 §2.3.7 and §2.4.2: QRF-1 names the device model, iFlash3000 in the
-# manual. The 1200 runs the same iFlash 3000 PC software (service §6.3); a
-# different QRF-1 gets an AE, never an answer (README, open questions).
-record_location = "iFlash3000"
-# Use the same host-side bound for the ACK^Q03 of each page.
-acknowledgment_ms = 15000
-lines = []
+# The example QRF-1 token belongs to the 3000 series (LIS V1.1 §§2.3.7,
+# 2.4.2.1). Service §§6.3.2.1, 6.4.3.1 do not establish the 1200 token.
+# Keep order replies off until the installed query agreement is confirmed.
 
 # Service §6.4.1 and the LIS settings screen (Figure 6-49): the lab picks
 # one-way (results only) or two-way (results and barcode queries). The
@@ -131,13 +108,22 @@ label = "Communication type on iFlash PC > Utility > System settings > LIS setti
 [[choices.values]]
 value = "one-way"
 label = "One-way (send results only)"
-orders = "off"
-departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results"]
+departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_categorized_result_ack"]
 [[choices.values]]
 value = "two-way"
-label = "Two-way (send results and query sample information by barcode)"
-orders = "on"
-departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_record_display_query"]
+label = "Two-way (results supported, order replies pending site verification)"
+departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_categorized_result_ack"]
+
+# LIS V1.1 §1.3: the PC offers a Windows code page and UTF-8.
+# Only the ASCII byte repertoire with MSH-18 ASCII has a supported profile.
+[[choices]]
+name = "encoding"
+kind = "mode"
+label = "LIS encoding and character repertoire confirmed on the iFlash PC"
+[[choices.values]]
+value = "ascii"
+label = "ASCII mode with ASCII characters only"
+encoding = "ascii"
 
 # Service §6.3.2.1, p. 93, Figures 6-39 and 6-40: the iFlash 1200
 # installer's confirmation and completion screens show this exact build.
@@ -159,7 +145,7 @@ checked = false
 rule = "hl7_msh16_message_category"
 [choice_departures.declaration]
 level = "documented"
-scope = {model="yhlo/iflash-1200",firmware="unknown",mode="one-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="one-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
 [[choice_departures.declaration.evidence]]
 kind = "manual"
 reference = "YHLO-LIS-V1.1"
@@ -167,14 +153,14 @@ title = "YHLO LIS Protocol Manual"
 revision = "V1.1 (2018-01-17)"
 section = "2.2.1, 2.3.1 (MSH-16), 2.4.1"
 guarantee = "msh16_message_category"
-covers_unknown_firmware = true
+covers_unknown_firmware = false
 contradicts = false
 
 [[choice_departures]]
 rule = "hl7_msh16_message_category"
 [choice_departures.declaration]
 level = "documented"
-scope = {model="yhlo/iflash-1200",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
 [[choice_departures.declaration.evidence]]
 kind = "manual"
 reference = "YHLO-LIS-V1.1"
@@ -182,7 +168,7 @@ title = "YHLO LIS Protocol Manual"
 revision = "V1.1 (2018-01-17)"
 section = "2.2.1, 2.3.1 (MSH-16), 2.4.1"
 guarantee = "msh16_message_category"
-covers_unknown_firmware = true
+covers_unknown_firmware = false
 contradicts = false
 
 # LIS V1.1 §§2.3.4.1, 2.3.4.2 and 2.3.5: OBR-9 dilution, OBR-10 rack and
@@ -192,7 +178,7 @@ contradicts = false
 rule = "hl7_categorized_oru_results"
 [choice_departures.declaration]
 level = "documented"
-scope = {model="yhlo/iflash-1200",firmware="unknown",mode="one-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="one-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
 [[choice_departures.declaration.evidence]]
 kind = "manual"
 reference = "YHLO-LIS-V1.1"
@@ -200,14 +186,14 @@ title = "YHLO LIS Protocol Manual"
 revision = "V1.1 (2018-01-17)"
 section = "2.3.4.1, 2.3.4.2, 2.3.5, 2.4.1"
 guarantee = "categorized_oru_results"
-covers_unknown_firmware = true
+covers_unknown_firmware = false
 contradicts = false
 
 [[choice_departures]]
 rule = "hl7_categorized_oru_results"
 [choice_departures.declaration]
 level = "documented"
-scope = {model="yhlo/iflash-1200",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
 [[choice_departures.declaration.evidence]]
 kind = "manual"
 reference = "YHLO-LIS-V1.1"
@@ -215,24 +201,39 @@ title = "YHLO LIS Protocol Manual"
 revision = "V1.1 (2018-01-17)"
 section = "2.3.4.1, 2.3.4.2, 2.3.5, 2.4.1"
 guarantee = "categorized_oru_results"
-covers_unknown_firmware = true
+covers_unknown_firmware = false
 contradicts = false
 
-# LIS V1.1 §§2.2.2, 2.3.6-2.3.11 and 2.4.2.1: record-format barcode query
-# with positional DSP replies, one DSR page per sample and ACK^Q03 per page.
+# LIS V1.1 §§2.3.2, 2.4.1: result ACKs echo the upload ID and
+# category, and use MSA-6 for the outcome.
 [[choice_departures]]
-rule = "hl7_record_display_query"
+rule = "hl7_categorized_result_ack"
 [choice_departures.declaration]
 level = "documented"
-scope = {model="yhlo/iflash-1200",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="one-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
 [[choice_departures.declaration.evidence]]
 kind = "manual"
 reference = "YHLO-LIS-V1.1"
 title = "YHLO LIS Protocol Manual"
 revision = "V1.1 (2018-01-17)"
-section = "2.2.2, 2.3.6-2.3.11, 2.4.2.1"
-guarantee = "record_display_query"
-covers_unknown_firmware = true
+section = "2.3.2, pp. 12-14; 2.4.1, pp. 30-32"
+guarantee = "categorized_result_ack"
+covers_unknown_firmware = false
+contradicts = false
+
+[[choice_departures]]
+rule = "hl7_categorized_result_ack"
+[choice_departures.declaration]
+level = "documented"
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+[[choice_departures.declaration.evidence]]
+kind = "manual"
+reference = "YHLO-LIS-V1.1"
+title = "YHLO LIS Protocol Manual"
+revision = "V1.1 (2018-01-17)"
+section = "2.3.2, pp. 12-14; 2.4.1, pp. 30-32"
+guarantee = "categorized_result_ack"
+covers_unknown_firmware = false
 contradicts = false
 
 # Built from the manuals only; synthetic recordings do not raise the level.

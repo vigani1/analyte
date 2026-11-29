@@ -4,32 +4,18 @@ use crate::inbound::{
     source::{Record, Source},
     value,
 };
-use crate::{Error, Output, Position, Problem, finding, identifier, list, text};
+use crate::{Error, Output, Problem, finding, identifier, list, text};
 use analyte_hl7::{Field, Segment};
 use analyte_model::{
-    CarrierKind, Decimal, Dilution, DilutionApplied, EvidenceList, InterferenceComponent, QcClass,
-    ResultPart, ResultStatus, ResultValue, SampleIdentity, SamplePosition, SourceText,
+    CarrierKind, Decimal, Dilution, DilutionApplied, EvidenceList, QcClass, ResultPart,
+    ResultStatus, ResultValue, SampleIdentity, SamplePosition,
 };
-
-pub(crate) enum PatientValues {
-    Combined(EvidenceList<ResultValue>),
-    Panel(Box<[ResultValue; 3]>, [SourceText; 3]),
-}
-
-impl PatientValues {
-    pub(crate) fn values(&self, position: Position) -> Result<EvidenceList<ResultValue>, Error> {
-        match self {
-            Self::Combined(values) => Ok(values.clone()),
-            Self::Panel(values, _) => list(values.to_vec(), position),
-        }
-    }
-}
 
 pub(crate) fn patient_values(
     source: &Source<'_>,
     index: usize,
     output: &mut Output,
-) -> Result<Option<PatientValues>, Error> {
+) -> Result<Option<EvidenceList<ResultValue>>, Error> {
     let Some(Record::Hl7(segment)) = source.nodes.get(index).map(|node| node.record) else {
         return Ok(None);
     };
@@ -39,37 +25,15 @@ pub(crate) fn patient_values(
     let composite = |field: Option<Field<'_>>| {
         field.is_some_and(|field| field.repetitions().any(|r| r.components().nth(1).is_some()))
     };
-    // LIS V1.1 section 2.3.5 defines the two arrays in the same component order.
+    // LIS V1.1 §2.3.5 assigns the component meanings only to SI.
+    // The configured PC channel establishes the assay (service §6.4.2.2).
     if composite(raw) || (matches!(datatype, b"NM" | b"BOTH" | b"ST") && composite(primary)) {
-        if datatype != b"NM" || present(segment.field(9)) || present(segment.field(10)) {
-            return Err(structure(
-                source,
-                index,
-                5,
-                "interference panel has conflicting value forms",
-            ));
-        }
-        for field in [6, 7, 8] {
-            if present(segment.field(field)) {
-                return Err(structure(
-                    source,
-                    index,
-                    field,
-                    "interference panel does not establish component units, ranges or flags",
-                ));
-            }
-        }
-        let values = components(source, index, segment, 5, 3)?;
-        let originals = components(source, index, segment, 13, 3)?;
-        let [first, second, third] = array(values, source.position(index, 5))?;
-        return Ok(Some(PatientValues::Panel(
-            Box::new([
-                numeric(first, source.position(index, 5))?,
-                numeric(second, source.position(index, 5))?,
-                numeric(third, source.position(index, 5))?,
-            ]),
-            array(originals, source.position(index, 13))?,
-        )));
+        return Err(structure(
+            source,
+            index,
+            5,
+            "composite OBX-5 or OBX-13 requires a confirmed SI channel",
+        ));
     }
 
     if datatype != b"BOTH" && !(datatype == b"ST" && present(segment.field(9))) {
@@ -102,7 +66,7 @@ pub(crate) fn patient_values(
         qualitative.reference = Some(scalar(source, index, segment, 10)?);
     }
     values.push(qualitative);
-    Ok(Some(PatientValues::Combined(list(values, position)?)))
+    Ok(Some(list(values, position)?))
 }
 
 pub(crate) fn patient_part(
@@ -110,9 +74,8 @@ pub(crate) fn patient_part(
     index: usize,
     part: &mut ResultPart,
     sample: Option<&mut SampleIdentity>,
-    readings: Option<PatientValues>,
     output: &mut Output,
-) -> Result<Option<[ResultPart; 2]>, Error> {
+) -> Result<(), Error> {
     if !matches!(part.qc_class, QcClass::Patient | QcClass::Unknown) {
         finding(
             output,
@@ -139,40 +102,11 @@ pub(crate) fn patient_part(
         }
         break;
     }
-    if let Some(PatientValues::Panel(values, originals)) = readings {
-        crate::reserve_evidence(output, source, index)?;
-        crate::reserve_evidence(output, source, index)?;
-        let [first, second, third] = *values;
-        let [first_raw, second_raw, third_raw] = originals;
-        let position = source.position(index, 5);
-        let mut hemolysis = part.clone();
-        let mut jaundice = part.clone();
-        for (part, component, value, raw) in [
-            (part, InterferenceComponent::Turbidity, first, first_raw),
-            (
-                &mut hemolysis,
-                InterferenceComponent::Hemolysis,
-                second,
-                second_raw,
-            ),
-            (
-                &mut jaundice,
-                InterferenceComponent::Jaundice,
-                third,
-                third_raw,
-            ),
-        ] {
-            part.interference = Some(component);
-            part.values = list(vec![value], position)?;
-            part.raw_measurement = Some(raw);
-        }
-        return Ok(Some([hemolysis, jaundice]));
-    }
     part.raw_measurement = source
         .present(source.raw(index, 13)?)
         .map(|value| text(&value, source.position(index, 13)))
         .transpose()?;
-    Ok(None)
+    Ok(())
 }
 
 fn patient_order(
@@ -202,6 +136,12 @@ fn patient_order(
             original: Some(original),
             applied: DilutionApplied::Unknown,
         });
+    }
+    // LIS V1.1 §2.3.4.1: OBR-15 is the original specimen description.
+    if let Some(specimen) = source.present(source.raw(order, 15)?) {
+        part.details
+            .get_or_insert_with(Default::default)
+            .specimen_descriptor = Some(text(&specimen, source.position(order, 15))?);
     }
     if let Some(sample) = sample.filter(|_| present(segment.field(10))) {
         let position = source.position(order, 10);
