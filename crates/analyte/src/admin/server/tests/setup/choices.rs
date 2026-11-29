@@ -280,6 +280,54 @@ async fn step_two_requires_and_saves_the_labs_poll_interval() -> Result<(), Erro
     Ok(())
 }
 
+// Autolyser Operator's Manual Rev18 p.119 and §23.2; ADR 0034.
+#[tokio::test(flavor = "multi_thread")]
+async fn record_only_requires_the_autolyser_report_confirmation() -> Result<(), Error> {
+    let fixture = start().await?;
+    let folder = fixture.root().join("machines/dialab/autolyser");
+    std::fs::create_dir_all(&folder)?;
+    let definition = include_str!("../../../../../../../machines/dialab/autolyser/machine.toml")
+        .replace("kind = \"serial\"", "kind = \"tcp_server\"");
+    std::fs::write(folder.join("machine.toml"), definition)?;
+
+    let page = fixture
+        .get("/setup/synthetic/connection?definition=dialab/autolyser&mode=record")
+        .await?;
+    for expected in [
+        "confirm Present, Internal protocol",
+        "name=\"choice.serial_reports\" required",
+        "controls on, staff release reports",
+        "automatic report release enabled",
+    ] {
+        assert!(page.contains(expected), "{page}");
+    }
+    let mut fields = vec![
+        ("definition", "dialab/autolyser"),
+        ("mode", "record"),
+        ("host", "127.0.0.1"),
+        ("tcp_port", "5601"),
+        ("poll_seconds", "42"),
+        ("lab_app", ""),
+    ];
+    let body = fixture.form(&fields).await?;
+    let refused = fixture.post("/setup/synthetic", &body).await?;
+    assert!(refused.contains("serial_reports"), "{refused}");
+    assert!(!refused.starts_with("HTTP/1.1 200"), "{refused}");
+
+    fields.push(("choice.serial_reports", "controls-manual"));
+    let body = fixture.form(&fields).await?;
+    let saved = fixture.post("/setup/synthetic", &body).await?;
+    assert!(saved.starts_with("HTTP/1.1 200"), "{saved}");
+    let site: toml::Table = std::fs::read_to_string(&fixture.site)?.parse()?;
+    assert_eq!(
+        site.get("recording")
+            .and_then(|recording| recording.get("serial_reports"))
+            .and_then(toml::Value::as_str),
+        Some("controls-manual"),
+    );
+    Ok(())
+}
+
 // ADR 0035 (2026-11-26), ADR 0027 (one code path): step 2 asks how repeated
 // results are handled, starting at "handle automatically (recommended)";
 // Save writes `repeated_results = "always_ask"` as `machines set

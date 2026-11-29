@@ -147,7 +147,16 @@ fn ask_model_choices(
             ],
         ))?;
     }
-    for choice in choices::missing(draft, &definition.choices) {
+    Ok(ask_choices(&definition.choices, draft, ask)? || asked)
+}
+
+fn ask_choices(
+    declared: &[analyte_config::MachineChoice],
+    draft: &mut Draft,
+    ask: Ask,
+) -> Result<bool, Failure> {
+    let mut asked = false;
+    for choice in choices::missing(draft, declared) {
         asked = true;
         let options: Vec<ask::Choice> = choice
             .values
@@ -201,7 +210,11 @@ fn ask_recording(
                     ],
                 ))?;
             }
-            if empty(&draft.controls) {
+            if let Some(choice) =
+                analyte_config::recording::autolyser_serial_reports(&definition.choices)
+            {
+                asked |= ask_choices(std::slice::from_ref(choice), draft, ask)?;
+            } else if empty(&draft.controls) {
                 asked = true;
                 let options =
                     [("yes", tr("setup-yes")), ("no", tr("setup-no"))].map(|(value, label)| {
@@ -277,6 +290,7 @@ fn ask_connection(
         definition: draft.definition.take(),
         lab_app: draft.lab_app.take(),
         mode: draft.mode.take(),
+        choices: std::mem::take(&mut draft.choices),
         poll_seconds: draft.poll_seconds.take(),
         controls: draft.controls.take(),
         acknowledgment: draft.acknowledgment.take(),

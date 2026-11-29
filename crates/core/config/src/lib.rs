@@ -241,6 +241,22 @@ pub enum Error {
         /// The setting without a value.
         setting: SerialSetting,
     },
+    /// The bounded Autolyser response cannot accommodate the installed cable.
+    #[error(
+        "{path}: {key}: Autolyser requires {required_ms} ms at {baud} baud for the largest report including the turnaround margin, above the {cap_ms} ms response limit"
+    )]
+    AutolyserSerialResponse {
+        /// Configuration source.
+        path: String,
+        /// Key that holds the fixed cap.
+        key: &'static str,
+        /// Minimum budget for transmission and turnaround.
+        required_ms: u32,
+        /// Installed bit rate.
+        baud: u32,
+        /// Maximum permitted response budget.
+        cap_ms: u32,
+    },
     /// A choice the definition declares has no value in any layer; none is
     /// assumed (ADR 0032).
     #[error(

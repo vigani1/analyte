@@ -50,11 +50,20 @@ pub(super) fn render_connection(
         hidden: draft.hidden_for_connection(),
         how,
         inputs,
-        // Record only asks its own questions and sends to no lab app (ADR 0034).
         choices: if records_only {
-            Vec::new()
+            analyte_config::recording::autolyser_serial_reports(&model.details.choices).map_or_else(
+                Vec::new,
+                |choice| {
+                    let saved = super::plan::recording::saved(current_site, choice.name.as_str());
+                    let saved: Vec<_> = saved
+                        .map(|value| (choice.name.to_string(), value))
+                        .into_iter()
+                        .collect();
+                    choice_fields(std::slice::from_ref(choice), &saved, draft)
+                },
+            )
         } else {
-            choice_fields(&model.details, current_site, draft)
+            choice_fields(&model.details.choices, &choices::saved(current_site), draft)
         },
         vidas_patient_namespace: (!records_only && model.details.asks_vidas_patient_namespace)
             .then(|| {
@@ -157,7 +166,9 @@ fn recording_questions(
     match definition.protocol.as_str() {
         "autolyser" => page::Recording::Autolyser {
             poll_seconds: value(&draft.poll_seconds, "poll_seconds"),
-            controls: value(&draft.controls, "controls"),
+            controls: analyte_config::recording::autolyser_serial_reports(&definition.choices)
+                .is_none()
+                .then(|| value(&draft.controls, "controls")),
         },
         "vidas" => page::Recording::Vidas {
             acknowledgment: value(&draft.acknowledgment, "acknowledgment"),
@@ -459,13 +470,11 @@ fn cable_fields(
 /// the draft's value, else the site file's saved one, else the manual's
 /// suggestion; without any, "Choose", so nothing is assumed.
 fn choice_fields(
-    definition: &DefinitionDetails,
-    current_site: &toml::Table,
+    declared: &[analyte_config::MachineChoice],
+    saved: &[(String, String)],
     draft: &Draft,
 ) -> Vec<Setting> {
-    let saved = choices::saved(current_site);
-    definition
-        .choices
+    declared
         .iter()
         .map(|choice| {
             let name = choice.name.as_str();

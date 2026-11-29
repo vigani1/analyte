@@ -116,6 +116,7 @@ null_fields = [
 
 # The shipped definition keeps work lists off, so this replays against the
 # order-enabled synthetic Autolyser example (Rev18 §23.1).
+# Y with the requested cup byte records Accepted.
 ["worklist-download.rec.jsonl"]
 all_software_versions = true
 vendor_worklist = "autolyser"

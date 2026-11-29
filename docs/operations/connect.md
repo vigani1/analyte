@@ -471,8 +471,9 @@ definition from.
 2. In step 2, choose the port or address and the cable settings from the
    analyzer's LIS/host settings screen. No lab app is asked. The VIDAS asks
    whether the VIDAS PC uses Literal or Alternate acknowledgment; the
-   Autolyser asks how many seconds between asks for the next report and
-   whether its reports carry controls. The cobas e 411 asks its **protocol
+   Autolyser asks for the poll interval and confirmation of Present,
+   Internal protocol, `<NC>` sending, controls and the release workflow.
+   The cobas e 411 asks its **protocol
    type** (Elecsys or cobas) from its Host Communication settings: in the
    cobas type it may put several records in one frame, so only then does
    Analyte accept such a frame. Nothing is guessed: every answer comes from
@@ -489,7 +490,7 @@ analyte --actor it-alex machines set cobas-1 `
 analyte --actor it-alex machines set autolyser-1 `
     --model dialab/autolyser --record-only --serial-port COM4 `
     --baud 9600 --data-bits 8 --parity none --stop-bits 1 --flow-control none `
-    --poll-seconds 30 --reports-carry-controls no
+    --poll-seconds 30 --choice serial_reports=patient-manual
 analyte --actor it-alex machines set vidas-1 `
     --model biomerieux/vidas --record-only --serial-port COM5 --flow-control none `
     --vidas-acknowledgment literal

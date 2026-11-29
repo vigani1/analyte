@@ -356,6 +356,30 @@ async fn autolyser_record_only_asks_only_for_the_next_report() -> Result<(), Err
     Ok(())
 }
 
+// Autolyser Operator's Manual Rev18 §§23.2–23.3; ADR 0034.
+#[tokio::test]
+async fn autolyser_record_only_keeps_the_full_controls_envelope() -> Result<(), Error> {
+    let mut run = Recorder::start("autolyser", "poll_seconds = 300\ncontrols = true\n").await?;
+    autolyser_poll(&mut run).await?;
+    let mut body = b"00012aBC       TSNK001                    999".to_vec();
+    body.extend(b"TEST<0.1   ".repeat(999));
+    let report = analyte_framing::autolyser::encode(body);
+    assert_eq!(report.len(), 11_038);
+    for chunk in report.chunks(512) {
+        run.send(chunk).await?;
+    }
+    tokio::time::timeout(analyte_fixtures::HANG_GUARD, async {
+        while run.count("SELECT count(*) FROM poll_intents WHERE state='confirmed'")? != 1 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Ok::<_, Error>(())
+    })
+    .await??;
+    run.finish(["tcp_server", "autolyser", "autolyser", "autolyser"], 0)
+        .await?;
+    Ok(())
+}
+
 // ADR 0034 decisions 6 and 10: a message kept by a record-only connection is
 // never reprocessed, and once the machine is connected normally, startup
 // recovery leaves it alone: nothing is read, parked or delivered from it.

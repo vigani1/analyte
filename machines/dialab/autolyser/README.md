@@ -2,10 +2,11 @@
 
 ## Machine
 
-The first lab's Dialab Autolyser REF 20010D was made in January 2020 and is
-operated from its own PC without a sample barcode reader. The lab must
-verify that the patient code on the analyzer identifies the tube in its
-lab app and that the operator loads the correct cup.
+The first lab reports REF 20010D and January 2020 from the installed unit's
+label, and operation from its own PC without a sample barcode reader. Confirm
+the installed hardware on site. The lab must verify that the patient code on
+the analyzer identifies the tube in its lab app and that the operator loads
+the correct cup.
 
 This is a full [machine definition](machine.toml) written from the Operator's
 Manual Rev18 under the 2026-11-26 amendment to ADR 0034. Analyte stores and
@@ -47,8 +48,9 @@ Setup step 2 requires the lab's answers. There are no suggested answers.
 | Setup question | Values | Where staff find the answer |
 | --- | --- | --- |
 | Software version (`software_version`) | 21.18 (`v21-18`), 21.18M (`v21-18m`), Other version (not checked) (`other`) | Autolyser PC main screen (Rev18 title page and Figure 21-1, p.160). |
-| Confirm serial Present, Internal protocol and `<NC>` transmission, then record how reports are sent (`serial_reports`) | Controls off or on, each with manual or automatic release | Utility > Setup Analyzer > Serial has the controls and automatic release switches. For manual release, use Utility > RS232 after each run or group of runs (Rev18 p.119 and §23.2). |
+| Confirm serial Present, Internal protocol and `<NC>` transmission, then record how reports are sent (`serial_reports`, normal and record only) | Controls off or on, each with manual or automatic release | Utility > Setup Analyzer > Serial has the controls and automatic release switches. For manual release, use Utility > RS232 after each run or group of runs (Rev18 p.119 and §23.2). |
 | Seconds between polls (`autolyser_poll_seconds`) | whole seconds, 1–300 | Analyte policy. The delay follows the completed exchange. Rev18 §23.2 gives no interval. |
+| Record-only seconds between polls (`recording.poll_seconds`) | whole seconds, 1–3600 | Analyte policy. Record only asks for the next report. |
 | Last report after a complete invalid reply on an open connection (`recovery`) | `ask-last`, `stop` | Analyte policy. Rev18 §23.2 offers `L` and sets no retry rule. |
 | `patient_work` | `yes`: yes, patient work only. `no-or-not-sure`: no or not sure. | Confirm with the lab that test, training and demonstration runs never use this connection (Rev18 §23.2; [ADR 0040](../../../docs/adr/0040-lab-confirmed-patient-work-connections.md)). |
 | Repeated results | Always ask me | Rev18 §23.2 has no stable run field. |
@@ -57,6 +59,8 @@ Setup step 2 requires the lab's answers. There are no suggested answers.
 For an existing site configuration, replace the previous `controls` answer
 with `serial_reports` after checking the release workflow, and select the
 installed software version. Answer the patient-work question explicitly.
+For an existing record-only site using `[recording].controls`, rerun Setup
+to record the confirmed layout and release workflow in `[recording].serial_reports`.
 
 Rev18 covers both named versions. The `M` suffix marks the open-parameters
 build (Rev18 §7.3 p.38). The internal protocol has no software version
@@ -94,8 +98,10 @@ polling resumes.
 With `recovery = "ask-last"`, a complete reply that fails checksum or
 layout validation triggers `L` at the next poll on the open connection.
 `R` stays blocked until a valid `L` reply arrives or staff reconcile the
-guard. An empty `L` reply leaves the guard unresolved. A timeout, disconnect
-or incomplete reply that closes the connection requires reconciliation, as
+guard. An empty or invalid `L` reply leaves the guard unresolved and
+`ask-last` can issue repeated `L` polls at the selected interval.
+A timeout, disconnect or incomplete reply that closes the connection
+requires reconciliation, as
 does `recovery = "stop"` after a damaged reply. Analyte never asks for the
 archive (`A`) and offers no manual `L` or `A` operation (Rev18 §23.2).
 
@@ -118,11 +124,14 @@ EOT included, which is the definition's frame limit.
 
 At the 9,600 baud used by the manual's utilities (§23.6), assuming 8N1
 (10 bits per byte), the full envelope takes about 11.5 s on the wire.
-Analyte allows 20 s for the whole response to leave time for pauses, with
-separate 5 s bounds for acknowledgment, silence before or between response
-bytes, and storage. These are Analyte's bounds. Rev18 gives no exchange
-deadlines. Qualify them with the installed baud, framing and flow control
-and the largest observed report before use.
+In both connection modes Analyte computes the 11,038-byte wire time using
+the selected baud, start bit, data bits, parity and stop bits, then adds
+5 s for turnaround and pauses. The 9,600 baud 8N1 example gets 16.498 s.
+Setup refuses a serial combination that needs more than 20 s. Separate
+5 s bounds apply to acknowledgment, silence before or between response
+bytes, and storage. Rev18 gives no exchange deadlines. Qualify Analyte's
+bounds with the installed baud, framing and flow control and the largest
+observed report before use.
 
 **Mapping.**
 
@@ -149,9 +158,13 @@ and the largest observed report before use.
 can map Routine to `T` and STAT to `R`, accept 1–99 tests, and refuse the
 lab app's separate Urgent priority. Analyte requires an explicit cup and
 refuses `00`, even though Rev18 permits analyzer-assigned placement.
-Two digits give the wire width. Confirm the physical tray range separately.
-A lost insertion reply stays uncertain. Turning work lists on needs the lab
-app's patient namespace and a policy for the analyzer's clone flag.
+Analyte admits explicit cups 01–62, the shared Routine and STAT tray range
+(Rev18 p.120). `Y` confirms insertion and must name the requested cup.
+A different cup leaves the order uncertain with both positions for staff
+to reconcile. `N` records rejection with its error detail. Analyte keeps the
+original reply bytes. A lost or unrecognized reply stays uncertain. Before
+enabling work lists, confirm the lab app's patient namespace, clone policy,
+and installed list-specific positions and extra-list workflow.
 
 ## Departures
 
@@ -165,20 +178,23 @@ No typed departures are declared (`deviations = []`).
 | §23 introduction p.175, §23.2 | Reports were stored without being decoded. | Analyte maps the patient code, analysis codes, values, list, medium and QC details. The interpretation attributes production mode to the lab's confirmation when it applies. Control reports stay in Analyte for review. |
 | §§22.3–22.4, §23.2 | The decoder accepted any three-digit QC level. | Levels outside `001`–`003` park the report with a specific reason. |
 | §§23.2–23.3 | The normal dialog's `L` recovery could not be enabled from a shipped model. | `ask-last` requests `L` after a complete invalid reply on the same connection. `stop` requires operator reconciliation. |
+| p.119, §§23.2–23.3 | Record only omitted the analyzer confirmations, and the response deadline could expire before the full envelope arrived. | Both Setup modes ask the same serial report question and size the response budget from the cable settings. |
+| p.120, §23.1 | Work-list replies did not record acceptance or refusal explicitly, and cups could exceed the tray range. | The host records confirmed outcomes, retains the reply and checks the cup against the configured request. |
 
 ### Gaps still open
 
 | Rev18 source | Gap and consequence | Layer |
 | --- | --- | --- |
 | §§22.6, 23.2 pp.177–178 and §23.5 p.183 | The analyzer can recalculate or rerun results, but the internal report and the documented variable fields have no stable run or revision ID. The fixed-width sample code and analysis code support repeat review. The internal format has no field for production mode. The lab's confirmation governs eligible first results (ADRs 0035 and 0040). | Mapping / result custody |
-| §23.1 pp.175–176 | Work lists need the lab app's patient namespace and an explicit clone policy. Setup cannot ask either for an Autolyser, and the definition cannot know them, so download is off with no choice. A follow-up adds a site namespace (as ADR 0032 decision 9 did for VIDAS) and a clone choice. | Configuration / Setup |
-| p.119, Figure 15-7 and §23.4 | TCP/IP exists on the analyzer, but its role, port and equivalence to RS-232 are unknown. A generic TCP transport is insufficient evidence. | Transport |
 | p.119, §23.2 | Release and NC sending are analyzer settings. The bridge cannot inspect or set them on the wire or tell an unreleased queue from an empty one. Suppressed NC never reaches the bridge. | Analyzer / operations |
 | §22.4 p.167, chapter 23 introduction p.175, §23.2 | The manual describes short patient codes and an empty-code marker without resolving their framing against the 15-byte field. Analyte recognizes a padded `{0}` and parks a width mismatch. Staff must verify tube association because cloned samples can share a patient code. | Syntax / identity |
 | §23.2 pp.177–178 | Parsing follows the stated field widths because the printed controls example disagrees with the widths and checksum. Both report modes still need qualification on the installed analyzer. | Syntax / mapping |
-| §§23.2–23.3 pp.177–179 | The manual gives no retry policy, timing or cursor persistence for `L`. The program has no manual `L` or archive `A` operation. | Dialog / operator controls |
+| §§23.2–23.3 pp.177–179 | The manual gives no retry policy, timing or cursor persistence for `L`. Manual `L` and archive `A` would need explicit, audited operations that preserve the poll guard. | Dialog / operator controls |
 | §23.5 pp.180–187 | The variable protocol is unsupported. Scripts can change widths, field order, delimiters, repeated fields, checksums and list codes. A script can mimic the internal layout, so Setup relies on staff confirming the analyzer's selected protocol. | Framing / syntax / mapping |
-| §23.6 p.188 | Vendor utilities illustrate communication but do not establish the installed application's serial settings or timing. Analyte has no integration with those utilities. | Qualification |
+| pp.119–120, §23.2 | Confirm on the installed PC the cable and release settings already asked by Setup, and choose the site poll cadence. Normal Setup also asks the software version and recovery policy. Verify the REF, label date, scanner fitment and host connector on site. | Setup / installed machine |
+| §22.4, §23.1 | Establish how staff match tube, patient code and cup during cloning and autobatch. Before enabling work lists, confirm the patient namespace, clone policy, list-specific positions and extra-list workflow. Setup does not ask for those decisions. | Site workflow |
+| §§23.2–23.3 | Capture de-identified patient reports in both layouts, known and unknown QC, `<NC>`, short and empty patient codes and the largest practical report. Measure widths, checksums, turnaround and stalls. Compare `L` after corruption, disconnect and restart, and observe repeated or empty replies. | Installed machine |
+| pp.119–120, §§23.2, 23.6, software revision history | Ask Dialab for the controls example erratum, the allowed vessel at position 62, the application's supported serial settings and timing, the Ethernet role, port and framing, and version-matched documentation outside 21.18 and 21.18M. | Vendor |
 
 The [protocol decisions](../../../docs/protocols/autolyser/decisions.md)
 explain the checksum boundaries, the controls layout and the recovery rules.
@@ -203,7 +219,8 @@ Shared recordings from an installed analyzer can raise the level to `proven`.
 - Confirm with the lab whether this connection carries only patient work. Test,
   training or demonstration results sent over a confirmed connection can reach
   the lab app as patient results.
-- Confirm the exact software version and whether it is the `M` build.
+- Confirm the exact software version and whether it is the `M` build,
+  and verify the installed unit's label and barcode reader fitment.
   Confirm the internal protocol, every serial setting, and which PC
   connector is the host port.
 - Confirm the controls setting, release workflow, NC transmission and
@@ -213,11 +230,12 @@ Shared recordings from an installed analyzer can raise the level to `proven`.
   code against the tube and cup. Capture the empty-code marker and any short
   code after trimming. For future work lists, confirm the lab app's patient
   namespace, clone policy, valid tray positions and extra-list use.
-- Capture de-identified internal exchanges for release, empty queue,
-  ordinary reports, QC and NC. Ask Dialab for the correct controls
-  example, safe timing bounds, `L` across restart and any available
-  run/revision identity. Confirm approved TCP/IP settings separately
-  if the lab wants network operation.
+- Capture de-identified internal exchanges for release, an empty queue,
+  both report layouts, known and unknown QC and NC. Check `L` across empty
+  replies and restart. Ask Dialab for the controls example erratum, the
+  valid vessel at cup 62, application serial limits, and any available
+  run/revision identity. Obtain the host interface specification before
+  qualifying TCP/IP or additional software versions.
 
 ## Sources
 

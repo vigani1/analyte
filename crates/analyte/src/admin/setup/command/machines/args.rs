@@ -322,7 +322,17 @@ fn keep_saved(
         Err(error @ SetupError::DefinitionFile(_)) => return Err(error),
         Err(_) => return Ok(()),
     };
-    choices::keep_saved(draft, table, &model.details.choices);
+    if plan::recording::chosen(draft) {
+        if let Some(choice) =
+            analyte_config::recording::autolyser_serial_reports(&model.details.choices)
+            && choices::typed(draft, choice.name.as_str()).is_none()
+            && let Some(value) = plan::recording::saved(table, choice.name.as_str())
+        {
+            draft.choices.insert(choice.name.to_string(), value);
+        }
+    } else {
+        choices::keep_saved(draft, table, &model.details.choices);
+    }
     if model.details.kind == TransportKind::TcpServer && draft.allowed_peers.is_none() {
         draft.allowed_peers = plan::saved_peers(table);
     }

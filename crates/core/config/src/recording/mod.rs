@@ -4,9 +4,9 @@
 //! link rules and keeps every byte; it reads no result, sends no order and
 //! delivers nothing, so it needs no test, specimen or identity mapping and no
 //! lab app. The profile is the same for every lab and ships in this crate; the
-//! model contributes only its protocol and link (from its `machine.toml`, or
-//! its `record.toml` while no definition is ready); the lab's site file gives
-//! the connection, the cable and the answers in `[recording]`.
+//! model contributes link facts and any analyzer choices needed for capture
+//! (from its `machine.toml`, or its `record.toml` while no definition is ready).
+//! The lab's site file gives the connection, cable and answers in `[recording]`.
 //!
 //! A model whose analyzer offers a mode that changes its framing (the cobas
 //! e 411's Elecsys or cobas protocol type) asks it in its `record.toml`
@@ -25,7 +25,7 @@ pub use checklist::ChecklistItem;
 use profile::Profile;
 pub use profile::{AstmCapture, AutolyserCapture, CaptureProtocol, Hl7Capture, VidasCapture};
 
-use crate::schema::{ChoiceValue, LabChoices, MachineChoice, MachineDocument};
+use crate::schema::{ChoiceValue, MachineChoice, MachineDocument};
 use crate::stack::{DialogTimeouts, StreamTransport, SyntaxLimits};
 use crate::{
     AckPoint, ChoiceLabel, ChoiceName, Error, Evidence, EvidenceLevel, LabAppSource, Machine,
@@ -65,14 +65,32 @@ pub struct ProfileAnswers {
     /// VIDAS only: where the VIDAS PC expects the packet acknowledgment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acknowledgment: Option<VidasAcknowledgment>,
-    /// Autolyser only: whether its reports carry the controls block (the
-    /// layout with controls enabled on the analyzer, Rev18 pp. 177 and 179).
+    /// Autolyser only: whether reports carry the controls block (Rev18
+    /// pp. 177–178), when the site does not use a model-defined choice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub controls: Option<bool>,
+    /// Autolyser only: the model's serial report confirmation and release
+    /// workflow. Selects the report layout when the model offers the choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_reports: Option<ChoiceName>,
     /// Only for a model whose record file asks it: the mode the analyzer's
     /// own settings screen shows, one of the values it offers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analyzer_mode: Option<ChoiceName>,
+}
+
+/// The report-layout choice shared by normal and record-only Autolyser Setup.
+#[must_use]
+pub fn autolyser_serial_reports(choices: &[MachineChoice]) -> Option<&MachineChoice> {
+    choices.iter().find(|choice| {
+        choice.name.as_str() == "serial_reports"
+            && choice.values.iter().all(|value| {
+                value
+                    .autolyser
+                    .as_ref()
+                    .is_some_and(|a| a.controls.is_some())
+            })
+    })
 }
 
 /// A mode the analyzer offers on its own settings screen that changes how it
@@ -623,43 +641,12 @@ struct CanonicalRecording<'a> {
     protocol: CaptureProtocol,
     transport: &'a Transport,
     profile: &'a Profile,
+    /// Resolved layout when the site selected a model-defined report choice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    autolyser_controls: Option<bool>,
     /// The departures in use for the chosen analyzer mode, exactly as declared.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     deviations: &'a [MachineDeparture],
-}
-
-/// Refuses site answers that only a normal connection uses, so none is
-/// silently ignored by a record-only snapshot.
-fn refuse_normal_answers(resolved: &Site, chosen: &LabChoices, path: &str) -> Result<(), Error> {
-    if chosen.vidas_patient_namespace.is_some() {
-        return Err(invalid(
-            path,
-            "vidas_patient_namespace",
-            "record-only connections do not send work lists",
-        ));
-    }
-    if chosen.autolyser_poll_seconds.is_some() {
-        return Err(invalid(
-            path,
-            "autolyser_poll_seconds",
-            "record only takes its poll interval under [recording]",
-        ));
-    }
-    if !chosen.choices.is_empty() {
-        return Err(invalid(
-            path,
-            "choices",
-            "record only asks its own questions in [recording]; remove [choices]",
-        ));
-    }
-    if !resolved.repeated_results.is_automatic() {
-        return Err(invalid(
-            path,
-            "repeated_results",
-            "record-only connections read no results; remove repeated_results",
-        ));
-    }
-    Ok(())
 }
 
 /// Loads a record-only snapshot from a model file (`record.toml` or a ready
@@ -688,14 +675,7 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
         site.1,
         &crate::LabApps::none(crate::LAB_APPS_FILE),
     )?;
-    let settings = resolved.recording.clone().ok_or_else(|| {
-        invalid(
-            site.0,
-            "recording",
-            "a record-only site file has a [recording] table",
-        )
-    })?;
-    refuse_normal_answers(&resolved, &chosen, site.0)?;
+    let settings = capture_answers(&resolved, &chosen, site.0)?;
     let profile = protocol.profile()?;
     let mut transport = Transport {
         kind: link.kind,
@@ -707,14 +687,22 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
         crate::choose_serial(&mut transport, chosen, site.0)?;
     }
     crate::validation::validate_site(&resolved, &transport, site.0)?;
-    let departures = chosen_departures(&file, &settings, site.0)?;
-    let stack = build(&profile, &settings, &transport, site.0, departures)?;
+    let departures = chosen_departures(&file, settings, site.0)?;
+    let report_choice = match &file.departures {
+        Declared::Definition { document, .. } if protocol == CaptureProtocol::Autolyser => {
+            autolyser_serial_reports(&document.choices)
+        }
+        Declared::Definition { .. } | Declared::Record(_) => None,
+    };
+    let controls = report_controls(report_choice, settings, site.0)?;
+    let stack = build(&profile, settings, controls, &transport, site.0, departures)?;
     let document = toml::Value::try_from(Canonical {
         schema_version: 1,
         recording: CanonicalRecording {
             protocol,
             transport: &transport,
             profile: &profile,
+            autolyser_controls: settings.serial_reports.as_ref().and(controls),
             deviations: &stack.departures,
         },
         site: &resolved,
@@ -747,11 +735,86 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
     })
 }
 
+/// Refuses normal-mode answers so capture never silently ignores them.
+fn capture_answers<'a>(
+    resolved: &'a Site,
+    chosen: &crate::schema::LabChoices,
+    path: &str,
+) -> Result<&'a ProfileAnswers, Error> {
+    let settings = resolved.recording.as_ref().ok_or_else(|| {
+        invalid(
+            path,
+            "recording",
+            "a record-only site file has a [recording] table",
+        )
+    })?;
+    if chosen.vidas_patient_namespace.is_some() {
+        return Err(invalid(
+            path,
+            "vidas_patient_namespace",
+            "record-only connections do not send work lists",
+        ));
+    }
+    if chosen.autolyser_poll_seconds.is_some() {
+        return Err(invalid(
+            path,
+            "autolyser_poll_seconds",
+            "record only takes its poll interval under [recording]",
+        ));
+    }
+    if !chosen.choices.is_empty() {
+        return Err(invalid(
+            path,
+            "choices",
+            "record only asks its own questions in [recording]; remove [choices]",
+        ));
+    }
+    if !resolved.repeated_results.is_automatic() {
+        return Err(invalid(
+            path,
+            "repeated_results",
+            "record-only connections read no results; remove repeated_results",
+        ));
+    }
+    Ok(settings)
+}
+
+/// Existing sites may still specify only the controls flag. A commissioned
+/// site records the actual choice and takes its layout from the definition.
+fn report_controls(
+    choice: Option<&MachineChoice>,
+    settings: &ProfileAnswers,
+    site: &str,
+) -> Result<Option<bool>, Error> {
+    let Some(answer) = &settings.serial_reports else {
+        return Ok(settings.controls);
+    };
+    if settings.controls.is_some() {
+        return Err(invalid(
+            site,
+            "recording.controls",
+            "serial_reports already selects the layout; remove controls",
+        ));
+    }
+    choice
+        .and_then(|choice| choice.value(answer))
+        .and_then(|value| value.autolyser.as_ref()?.controls)
+        .map(Some)
+        .ok_or_else(|| {
+            invalid(
+                site,
+                "recording.serial_reports",
+                "choose a report setting offered by this Autolyser definition",
+            )
+        })
+}
+
 /// Builds the stack from the profile and the lab's answers; an answer for
 /// another protocol is refused, so nothing in `[recording]` is silently unused.
 fn build(
     profile: &Profile,
     settings: &ProfileAnswers,
+    controls: Option<bool>,
     transport: &Transport,
     site: &str,
     departures: Vec<MachineDeparture>,
@@ -820,12 +883,23 @@ fn build(
                     "choose 1 to 3600 seconds between next-report requests",
                 ));
             }
-            let controls = settings.controls.ok_or(Error::MissingRecordingAnswer {
+            let controls = controls.ok_or(Error::MissingRecordingAnswer {
                 path: site.into(),
                 key: "controls",
                 question: "do the analyzer's reports carry its controls (controls enabled in its setup)",
             })?;
-            let capture = AutolyserCapture::new(p.clone(), seconds.saturating_mul(1000), controls);
+            let response_ms = crate::stack::autolyser::response_budget(
+                &stream,
+                p.response_cap_ms(),
+                site,
+                "recording.response_ms",
+            )?;
+            let capture = AutolyserCapture::new(
+                p.clone(),
+                seconds.saturating_mul(1000),
+                response_ms,
+                controls,
+            );
             let (bytes, receive, send) = (
                 capture.frame_limit(),
                 capture.response_ms(),

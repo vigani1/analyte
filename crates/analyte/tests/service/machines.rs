@@ -1124,7 +1124,7 @@ async fn replay_vendor_worklist(
     events: &[Event],
 ) -> Result<(), Error> {
     let temp = tempfile::tempdir()?;
-    let (machine, base, policy, mut order, code) = match vendor {
+    let (machine, base, policy, mut order, state, code) = match vendor {
         VendorWorklist::Vidas => (
             "vidas",
             include_str!("../../../core/config/examples/vidas_literal.toml").rewrite(
@@ -1146,6 +1146,7 @@ async fn replay_vendor_worklist(
                 },
                 "sample_origin":"LAB1"
             }),
+            "Sent",
             "VIDAS-transfer-confirmed",
         ),
         VendorWorklist::Autolyser => (
@@ -1156,6 +1157,7 @@ async fn replay_vendor_worklist(
             serde_json::from_slice(include_bytes!(
                 "../../../../docs/contract/vectors/order-context.json"
             ))?,
+            "Accepted",
             "Autolyser-insertion-confirmed-position-03",
         ),
     };
@@ -1186,8 +1188,8 @@ async fn replay_vendor_worklist(
         analyte_sim::replay(&mut peer, events, &header.exceptions, HANG_GUARD).await?;
         wait_database_count(
             &path,
-            "SELECT count(*) FROM machine_orders WHERE state = 'Sent' AND source_code = ?1",
-            [code],
+            "SELECT count(*) FROM machine_orders WHERE state = ?1 AND source_code = ?2",
+            [state, code],
             1,
         )
         .await

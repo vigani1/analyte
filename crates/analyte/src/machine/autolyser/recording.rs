@@ -28,7 +28,7 @@ pub(in crate::machine) struct Host {
 
 /// The poll settings of the capture profile and the lab's interval. Recovery
 /// is manual: the dialog never asks for L by itself.
-fn config(link: &AutolyserCapture, controls: bool) -> Config {
+pub(super) fn config(link: &AutolyserCapture) -> Config {
     Config {
         poll: ms(link.poll_ms()),
         ack: ms(link.acknowledgment_ms()),
@@ -36,7 +36,7 @@ fn config(link: &AutolyserCapture, controls: bool) -> Config {
         inter_byte: ms(link.interbyte_ms()),
         storage: ms(link.storage_ms()),
         max_bytes: link.frame_limit(),
-        controls,
+        controls: link.controls(),
         recovery: Recovery::ManualLast,
     }
 }
@@ -50,7 +50,7 @@ impl Host {
     ) -> Result<Self, Error> {
         custody::ensure_reconciled(store, machine).await?;
         Ok(Self {
-            dialog: Dialog::new(config(link, link.controls()))?,
+            dialog: Dialog::new(config(link))?,
             ready: false,
             stopped: false,
             guard: None,

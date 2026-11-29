@@ -109,11 +109,13 @@
 <legend class="field__label wizard__legend">{{ analyte_i18n::text("setup-recording") }}</legend>
 <div class="form-grid">
 <div class="field"><label class="field__label" for="s2-poll">{{ analyte_i18n::text("setup-seconds-between-asks") }}</label><input id="s2-poll" class="input mono" name="poll_seconds" required maxlength="4" inputmode="numeric" value="{{ poll_seconds }}"><span class="field__hint">{{ analyte_i18n::text("setup-how-often-analyte-asks-for-the-next-report") }}{{ recording_poll_range.start() }} {{ analyte_i18n::text("setup-to") }} {{ recording_poll_range.end() }}{{ analyte_i18n::text("setup-it-never-asks-for-the-archive") }}</span></div>
+{%- if let Some(controls) = controls %}
 <div class="field"><label class="field__label" for="s2-controls">{{ analyte_i18n::text("setup-reports-carry-controls") }}</label><select id="s2-controls" class="select" name="controls" required>
 {%- if controls.is_empty() %}<option value="" selected>{{ analyte_i18n::text("setup-choose") }}</option>{% endif %}
 <option value="yes"{% if controls == "yes" %} selected{% endif %}>{{ analyte_i18n::text("setup-yes") }}</option>
 <option value="no"{% if controls == "no" %} selected{% endif %}>{{ analyte_i18n::text("setup-no") }}</option>
 </select><span class="field__hint">{{ analyte_i18n::text("setup-whether-controls-are-enabled-in-the-analyzer-report-layout") }}</span></div>
+{%- endif %}
 </div>
 </fieldset>
 {%- when Recording::Nothing %}

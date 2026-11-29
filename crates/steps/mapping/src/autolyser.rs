@@ -188,7 +188,8 @@ pub fn map_order(
     let position = slot
         .parse::<u8>()
         .map_err(|_| OrderError::InvalidCupPosition)?;
-    if !(1..=99).contains(&position) {
+    // Rev18 p.120: Routine and STAT share physical positions 1–62.
+    if !(1..=62).contains(&position) {
         return Err(OrderError::InvalidCupPosition);
     }
     if order.tests.is_empty()

@@ -97,7 +97,7 @@ pub(super) enum Recording {
     /// Seconds between next-report requests, and whether reports carry controls.
     Autolyser {
         poll_seconds: String,
-        controls: String,
+        controls: Option<String>,
     },
 }
 

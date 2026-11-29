@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Autolyser Setup confirms report settings in both connection modes. The
+  bridge checks report deadlines against serial settings and reconciles
+  explicit work-list replies with the requested cup.
+
 - Roche cobas e 411 Setup validates the documented serial options. Uploads
   with error or unknown terminators go to Needs review, and both source
   specimen codes are retained with the documented cobas precedence.
