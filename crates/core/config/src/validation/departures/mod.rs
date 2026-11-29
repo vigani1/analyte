@@ -15,6 +15,18 @@ const ASTM_FRAME_LIMIT: usize = 64000;
 const ASTM_RECEIVE_TIMEOUT_MS: u32 = 30000;
 const ASTM_SEND_TIMEOUT_MS: u32 = 15000;
 
+/// The validated declaration applies to the checked token or band in Setup.
+pub(crate) fn firmware_applies(
+    departure: &MachineDeparture,
+    checked_value: Option<&str>,
+    checked_band: Option<&[analyte_model::Identifier]>,
+) -> bool {
+    let firmware = &departure.declaration().scope.firmware;
+    firmware.as_str() == "unknown"
+        || checked_value == Some(firmware.as_str())
+        || checked_band.is_some_and(|band| band.contains(firmware))
+}
+
 /// Applies ADR 0036 to validated declarations after mode selection.
 pub(super) fn restrict_departures(
     machine: &mut MachineDocument,
@@ -23,12 +35,11 @@ pub(super) fn restrict_departures(
 ) -> bool {
     let mut changed = false;
     machine.deviations.retain(|departure| {
-        let firmware = &departure.declaration().scope.firmware;
-        // A definition without a wire selector names the checked Setup value.
-        if firmware.as_str() == "unknown"
-            || checked_value == Some(firmware.as_str())
-            || checked_band.is_some_and(|band| band.checked.contains(firmware))
-        {
+        if firmware_applies(
+            departure,
+            checked_value,
+            checked_band.map(|band| band.checked.as_slice()),
+        ) {
             return true;
         }
         changed = true;

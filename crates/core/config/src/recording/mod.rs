@@ -14,11 +14,10 @@
 //! can need, packed ASTM records in one frame, scoped to the mode that packs.
 //! The lab's answer selects it; no other mode, model or protocol gets it.
 //!
-//! A ready `machine.toml` keeps the ASTM link departures its definition
-//! declares (packed records, a repeated ENQ), checked as the normal loader
-//! checks them; when a mode choice selects one, record only asks that choice
-//! as its analyzer mode. Departures that read records or narrow a bound the
-//! capture profile holds at the standard's value stay with a normal connection.
+//! A ready `machine.toml` can supply packed ASTM framing, a repeated ASTM ENQ
+//! and the categorized HL7 result acknowledgment. Record only asks for the
+//! analyzer mode when it selects one of these departures and the software
+//! version when it scopes the HL7 reply. All declarations use normal validation.
 mod checklist;
 mod profile;
 pub use checklist::ChecklistItem;
@@ -77,6 +76,9 @@ pub struct ProfileAnswers {
     /// own settings screen shows, one of the values it offers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analyzer_mode: Option<ChoiceName>,
+    /// Software version selected for a ready model's categorized HL7 reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub software_version: Option<ChoiceName>,
 }
 
 /// The report-layout choice shared by normal and record-only Autolyser Setup.
@@ -212,6 +214,11 @@ impl RecordStack {
             .iter()
             .any(|d| matches!(d, MachineDeparture::AstmRepeatEnqAfterLostAck(_)))
     }
+    /// Whether to echo the documented result category and control ID in HL7 replies.
+    #[must_use]
+    pub fn categorized_result_ack(&self) -> bool {
+        self.departures.iter().any(is_categorized_ack)
+    }
     pub(crate) const fn limits(&self) -> &SyntaxLimits {
         &self.limits
     }
@@ -257,15 +264,18 @@ enum Declared {
     },
 }
 
-/// Whether a ready definition's departure changes only the ASTM link a
-/// recording speaks, so it carries into record only (ADR 0034, amendment of
-/// 2026-11-27).
+const fn is_categorized_ack(departure: &MachineDeparture) -> bool {
+    matches!(departure, MachineDeparture::Hl7CategorizedResultAck(_))
+}
+
+/// Whether a ready definition's departure affects a record-only wire reply.
 const fn link_departure(departure: &MachineDeparture) -> bool {
     match departure {
         // Framing and establishment: without them a verified frame or a
         // repeated ENQ is refused and the analyzer raises alarms.
         MachineDeparture::AstmPackedRecordsInFrame(_)
-        | MachineDeparture::AstmRepeatEnqAfterLostAck(_) => true,
+        | MachineDeparture::AstmRepeatEnqAfterLostAck(_)
+        | MachineDeparture::Hl7CategorizedResultAck(_) => true,
         // The profile keeps LIS01-A2's own frame limit and timers, which a
         // narrower definition bound fits inside; the computer always yields on
         // contention; checksum digits stay strict, and a refused frame is kept.
@@ -280,8 +290,7 @@ const fn link_departure(departure: &MachineDeparture) -> bool {
         | MachineDeparture::Hl7AbsentObr25MeansFinal(_)
         | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
         | MachineDeparture::Hl7CategorizedOruResults(_)
-        | MachineDeparture::Hl7CategorizedResultAck(_)
-            | MachineDeparture::Hl7RecordDisplayQuery(_)
+        | MachineDeparture::Hl7RecordDisplayQuery(_)
         | MachineDeparture::Hl7Msh16MessageCategory(_)
         | MachineDeparture::Hl7Utf8InV231(_)
         | MachineDeparture::Hl7CrLfTerminators(_)
@@ -343,6 +352,21 @@ pub(crate) fn definition_mode(
     path: &str,
 ) -> Result<Option<AnalyzerMode>, Error> {
     Ok(link_mode(document, path)?.map(|(_, mode)| mode))
+}
+
+pub(crate) fn definition_version(document: &MachineDocument) -> Option<&MachineChoice> {
+    if !document
+        .deviations
+        .iter()
+        .chain(&document.choice_departures)
+        .any(is_categorized_ack)
+    {
+        return None;
+    }
+    document
+        .choices
+        .iter()
+        .find(|choice| choice.kind == crate::ChoiceKind::SoftwareVersion)
 }
 
 /// The link part of a model file: its kind and the manual's serial values.
@@ -420,6 +444,9 @@ fn model_link(path: &str, text: &str) -> Result<ModelFile, Error> {
         // site file gives the cable, so a serial value left to it is no fault.
         let first = vec![0; document.choices.len()];
         crate::choices::validate_offered(&document, &first, true, [path, path])?;
+        if definition_version(&document).is_some() {
+            crate::software_version::validate(&document, path)?;
+        }
     }
     let mode = link_mode(&document, path)?;
     Ok(ModelFile {
@@ -494,6 +521,7 @@ pub(crate) fn definition_details(
         repeat_default: None,
         asks_vidas_patient_namespace: false,
         analyzer_mode: file.analyzer_mode,
+        recording_software_version: None,
     })
 }
 
@@ -533,6 +561,26 @@ fn chosen_departures(
     site: &str,
 ) -> Result<Vec<MachineDeparture>, Error> {
     let chosen = chosen_mode(file, answers, site)?;
+    let version = match &file.departures {
+        Declared::Definition { document, .. } => definition_version(document),
+        Declared::Record(_) => None,
+    };
+    let checked = answers
+        .software_version
+        .as_ref()
+        .map(|value| {
+            version
+                .and_then(|choice| choice.value(value))
+                .ok_or_else(|| {
+                    invalid(
+                        site,
+                        "recording.software_version",
+                        "choose a software version offered for this recording",
+                    )
+                })
+        })
+        .transpose()?
+        .filter(|value| value.version_evidence == crate::VersionEvidence::Checked);
     Ok(match &file.departures {
         Declared::Record(declared) => declared
             .iter()
@@ -547,21 +595,31 @@ fn chosen_departures(
                 .iter()
                 .enumerate()
                 .map(|(at, choice)| {
-                    chosen
-                        .filter(|_| *mode == Some(at))
-                        .and_then(|name| {
-                            choice
-                                .values
-                                .iter()
-                                .position(|value| value.value.as_str() == name)
-                        })
-                        .unwrap_or(0)
+                    if *mode != Some(at) {
+                        return 0;
+                    }
+                    // A legacy capture without this answer selects no mode departure.
+                    choice
+                        .values
+                        .iter()
+                        .position(|value| chosen == Some(value.value.as_str()))
+                        .unwrap_or(choice.values.len())
                 })
                 .collect();
+            let band = checked
+                .and_then(|value| document.software_version.as_ref()?.bands.get(&value.value));
             crate::choices::applied(document, &combination)
                 .deviations
                 .into_iter()
                 .filter(link_departure)
+                .filter(|departure| {
+                    !is_categorized_ack(departure)
+                        || crate::validation::firmware_applies(
+                            departure,
+                            checked.map(|value| value.value.as_str()),
+                            band.map(Vec::as_slice),
+                        )
+                })
                 .collect()
         }
     })
@@ -582,6 +640,12 @@ fn chosen_mode<'a>(
                 "recording.analyzer_mode",
                 "this model asks no analyzer mode; remove it",
             ));
+        }
+        // Existing HL7 recording sites lack a mode and use the profile ACK.
+        (Some(_), None)
+            if file.protocol == CaptureProtocol::Hl7 && answers.software_version.is_none() =>
+        {
+            return Ok(None);
         }
         (Some(mode), None) => {
             return Err(Error::MissingAnalyzerMode {

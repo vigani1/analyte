@@ -204,12 +204,12 @@ impl<'a> Msh<'a> {
             });
         }
         validate_message_type(segment, version)?;
-        if message.control == crate::ControlProfile::RecordOnly {
+        if message.control.records_only() {
             return Ok(Self {
                 segment,
                 version,
                 mode: AckMode::Original,
-                category: None,
+                category: message_category(message.control, segment, version)?,
                 edition: Edition::Declared,
             });
         }
@@ -284,7 +284,7 @@ impl<'a> Msh<'a> {
             }
         }
         control_id_bytes(segment)?;
-        let (accept, application) = if message.control == crate::ControlProfile::RecordOnly {
+        let (accept, application) = if message.control.records_only() {
             (None, None)
         } else {
             let accept = condition(segment, 15)?;
@@ -389,7 +389,11 @@ fn message_category(
     segment: Segment<'_>,
     version: Version,
 ) -> Result<Option<MessageCategory>, Error> {
-    if profile != crate::ControlProfile::Msh16MessageCategory || version != Version::V231 {
+    if !matches!(
+        profile,
+        crate::ControlProfile::Msh16MessageCategory | crate::ControlProfile::RecordOnlyCategorized
+    ) || version != Version::V231
+    {
         return Ok(None);
     }
     let kind = required(segment, 9)?;

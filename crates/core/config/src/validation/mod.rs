@@ -10,7 +10,7 @@ use crate::{
 mod departures;
 mod mappings;
 mod stack;
-pub(crate) use departures::validate_recording;
+pub(crate) use departures::{firmware_applies, validate_recording};
 use departures::{restrict_departures, validate_departures};
 use mappings::{validate_mapping_family, validate_mappings};
 pub(crate) use stack::{check_serial, check_serial_transport, validate_dialog_and_framing};

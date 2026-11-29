@@ -32,6 +32,8 @@ communication_type = "one-way"
 encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
+# The Record-only replay also uses this QC upload and the quantitative patient
+# upload below, with the same ACK bytes apart from MSH-7 (LIS V1.1 §2.4.1).
 ["quality-control.rec.jsonl"]
 interpretation = { receipts = 1, results = 1, deliveries = 0 }
 ["quality-control.rec.jsonl".choices]

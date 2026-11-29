@@ -203,3 +203,14 @@ refused with NAK, which the `record.toml` it replaced had accepted. Clarified:
 - The guarantees do not change: every chunk is stored before any reply,
   nothing is read or delivered, and a frame that fails its checksum, number
   or length is refused with NAK and kept.
+
+### Amendment, 2026-11-29
+
+A ready HL7 definition may also carry `hl7_categorized_result_ack` into
+Record only. The lab selects the communication mode and software version in
+Setup when the model declares them for this reply. ADRs 0015 and 0036 govern
+which declaration applies. The capture reads MSH-16 only for that result
+acknowledgment and still journals each chunk before a positive reply. For
+ASTM, a journal refusal ends the session. An unconfirmed ENQ or complete
+frame gets NAK if the link can write within the original LIS01-A2 15-second
+window. The journal deadline reserves time for that write.

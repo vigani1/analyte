@@ -156,6 +156,16 @@ impl Dialog {
         self.deadline
     }
 
+    /// Finds an ENQ or completed frame in an uncommitted read, solely for a
+    /// custody refusal. Advances only the decoder and must end the session.
+    pub fn uncommitted_reply_needed(&mut self, bytes: &[u8]) -> bool {
+        bytes.iter().any(|&byte| match self.decoder.push(byte) {
+            Some(astm::Event::Outside(ENQ) | astm::Event::Frame(_)) => true,
+            Some(astm::Event::Rejected { raw, .. }) => raw.ends_with(&[astm::LF]),
+            Some(astm::Event::Outside(_)) | None => false,
+        })
+    }
+
     /// Starts the receiver's silence window at the confirmed ACK write time.
     /// Call after writing the ACK, before feeding more input. With an immediate
     /// writer the timer set by `step` already starts at the correct time.

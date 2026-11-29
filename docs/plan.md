@@ -272,11 +272,12 @@ be delivered ([ADR 0040](adr/0040-lab-confirmed-patient-work-connections.md)).
 - **Recordings:** retain and replay synthetic or de-identified conversations in
   the format owned by [ADR 0009](adr/0009-recording-format.md). The program can
   opt each machine into protected live capture (`capture = true`); capture failure
-  is separate from clinical custody and remains visible in status. A machine
-  whose definition is not ready can be connected to **record only**
+  is separate from clinical custody and remains visible in status. Models
+  with a shipped capture profile can connect in **record only**
   ([ADR 0034](adr/0034-record-only-connections.md)): its protocol's shipped
-  capture profile keeps the analyzer talking, every byte is stored and
-  captured, and nothing is read, delivered or ordered.
+  capture profile and applicable model reply departures keep the analyzer
+  talking. The bridge journals each chunk before accepting it and captures
+  the conversation without reading results, delivering or ordering.
 - **Failure paths:** broken checksums, lost acknowledgments, split and merged
   reads, timeouts, disconnects, restart between storing and acknowledging,
   disk full, corrected and repeated results, late query replies; a crash

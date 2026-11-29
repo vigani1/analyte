@@ -173,7 +173,7 @@ pub(super) async fn session(
                 }
                 RecordLink::Hl7(link) => {
                     let session = driver::Session::new(machine, settings, store, conn, stop);
-                    let open = async { hl7::recording::Host::open(link) };
+                    let open = async { hl7::recording::Host::open(link, settings) };
                     Ok(driver::serve(open, session).await?)
                 }
                 RecordLink::Vidas(link) => {

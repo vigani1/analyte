@@ -137,6 +137,17 @@ pub(super) mod recording {
         }
     }
 
+    pub(in crate::admin::setup) const fn answer_key(
+        choice: &analyte_config::MachineChoice,
+    ) -> &'static str {
+        match choice.kind {
+            analyte_config::ChoiceKind::SoftwareVersion => "software_version",
+            analyte_config::ChoiceKind::Mode | analyte_config::ChoiceKind::PatientWork => {
+                "serial_reports"
+            }
+        }
+    }
+
     /// The `[recording]` answers in the draft for this model's protocol.
     fn field(value: &Option<String>) -> Option<&str> {
         value.as_deref().map(str::trim).filter(|v| !v.is_empty())
@@ -147,6 +158,23 @@ pub(super) mod recording {
         draft: &wizard::Draft,
     ) -> Result<ProfileAnswers, SetupError> {
         let mut settings = ProfileAnswers::default();
+        if let Some(choice) = definition.recording_choice() {
+            let answer = choices::typed(draft, choice.name.as_str())
+                .and_then(|value| analyte_config::ChoiceName::new(value).ok())
+                .filter(|value| choice.value(value).is_some())
+                .ok_or_else(|| SetupError::ChoiceValue {
+                    choice: choice.name.to_string(),
+                    allowed: choice.allowed(),
+                })?;
+            match choice.kind {
+                analyte_config::ChoiceKind::SoftwareVersion => {
+                    settings.software_version = Some(answer);
+                }
+                analyte_config::ChoiceKind::Mode | analyte_config::ChoiceKind::PatientWork => {
+                    settings.serial_reports = Some(answer);
+                }
+            }
+        }
         match definition.protocol.as_str() {
             "autolyser" => {
                 settings.poll_seconds = field(&draft.poll_seconds)
@@ -160,19 +188,7 @@ pub(super) mod recording {
                             )))
                     })
                     .transpose()?;
-                if let Some(choice) =
-                    analyte_config::recording::autolyser_serial_reports(&definition.choices)
-                {
-                    settings.serial_reports = Some(
-                        choices::typed(draft, choice.name.as_str())
-                            .and_then(|value| analyte_config::ChoiceName::new(value).ok())
-                            .filter(|value| choice.value(value).is_some())
-                            .ok_or_else(|| SetupError::ChoiceValue {
-                                choice: choice.name.to_string(),
-                                allowed: choice.allowed(),
-                            })?,
-                    );
-                } else {
+                if settings.serial_reports.is_none() {
                     settings.controls = field(&draft.controls)
                         .map(|value| match value {
                             "yes" => Ok(true),

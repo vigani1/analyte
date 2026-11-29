@@ -1,5 +1,8 @@
-//! Proves stop handling, parking and store-before-ACK on the real VIDAS and POCT hosts.
-use super::super::{Flow, Protocol as _, Session, protocol::feed};
+//! Proves stop handling and store-before-ACK on the real chunk-journaled hosts.
+use super::super::{
+    Flow, Protocol as _, Session,
+    protocol::{feed, journal_and_feed},
+};
 use super::synthetic;
 use crate::intake;
 use crate::machine::{poct, protocols::StreamSession};
@@ -8,6 +11,102 @@ use analyte_store::{Handle, OperatorError, Reading};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::sync::watch;
+
+// LIS01-A2 §§6.5.2.3 and 6.5.2.5, Biolyte V4.2A Appendix VI §2.2,
+// and ADR 0034. The second read completes a split frame.
+#[tokio::test]
+async fn record_only_astm_refuses_a_stalled_frame_journal_within_the_original_window()
+-> Result<(), crate::Error> {
+    use analyte_framing::astm::{ACK, ENQ, FrameNumber, Limit, NAK, encode};
+    use std::time::Instant;
+
+    let temp = tempfile::tempdir()?;
+    let path = analyte_fixtures::write_machine(
+        temp.path(),
+        &analyte_fixtures::astm_tcp(),
+        "127.0.0.1:5600",
+    )?;
+    std::fs::write(
+        temp.path().join("site.toml"),
+        "schema_version = 1\nendpoint = '127.0.0.1:5600'\nretention = 'keep'\n[recording]\n",
+    )?;
+    let program = crate::installation::config::Program::load(&path)?;
+    let mut store =
+        crate::runtime::service::open_store(&program, Box::new(analyte_fixtures::UnlimitedSpace))
+            .await?;
+    let machine = program.machines().first().ok_or("synthetic machine")?;
+    let analyte_config::Stack::Record(settings) = machine.snapshot.effective().stack() else {
+        return Err("record settings".into());
+    };
+    let analyte_config::recording::RecordLink::Astm(link) = settings.link() else {
+        return Err("ASTM profile".into());
+    };
+    let evidence = intake::ConnectionEvidence::new(machine)?;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let mut peer = tokio::net::TcpStream::connect(listener.local_addr()?).await?;
+    let (stream, _) = listener.accept().await?;
+    let (mut conn, side) =
+        analyte_transport::connection(analyte_transport::Limits::new(4, Duration::from_secs(30))?);
+    let cancel = conn.cancellation();
+    let (_signal, stop) = watch::channel(false);
+    let exchange = async {
+        conn.receive().await?;
+        let mut host = crate::machine::astm::recording::Host::open(machine, link, settings)?;
+        let mut session = Session::new(&evidence, settings.as_ref(), &store, &mut conn, stop);
+        journal_and_feed(&mut host, &mut session, Instant::now(), vec![ENQ]).await?;
+        assert_eq!(peer.read_u8().await?, ACK);
+        let frame = encode(b"R|synthetic\r", FrameNumber::FIRST, Limit::default())?
+            .next()
+            .ok_or("frame")?;
+        let (&last, prefix) = frame.split_last().ok_or("empty frame")?;
+        journal_and_feed(&mut host, &mut session, Instant::now(), prefix.to_vec()).await?;
+
+        let (started, ready) = tokio::sync::oneshot::channel();
+        let (release, blocked) = std::sync::mpsc::channel();
+        let stall = store.request::<_, analyte_store::WorkerError>(crate::deadline()?, move |_| {
+            let _ = started.send(());
+            let _ = blocked.recv_timeout(Duration::from_secs(5));
+            Ok(())
+        });
+        let refuse = async {
+            ready.await?;
+            tokio::time::pause();
+            let received = tokio::time::Instant::now()
+                .checked_sub(Duration::from_millis(12_990))
+                .ok_or("arrival time")?;
+            let (outcome, ()) = tokio::join!(biased;
+                journal_and_feed(&mut host, &mut session, received.into_std(), vec![last]),
+                tokio::time::advance(Duration::from_millis(10)),
+            );
+            let elapsed = received.elapsed();
+            tokio::time::resume();
+            release.send(())?;
+            let error = outcome
+                .err()
+                .ok_or("journal timeout must end the session")?;
+            assert!(error.to_string().contains("storage"), "{error}");
+            assert!(elapsed < Duration::from_secs(15), "{elapsed:?}");
+            assert_eq!(peer.read_u8().await?, NAK);
+            Ok::<_, crate::Error>(())
+        };
+        let (stalled, refused) = tokio::join!(stall, refuse);
+        stalled?;
+        refused
+    };
+    let session = async {
+        let result = exchange.await;
+        cancel.cancel();
+        result
+    };
+    let (result, pumped) = tokio::time::timeout(analyte_fixtures::HANG_GUARD, async {
+        tokio::join!(session, analyte_transport::tcp::pump(stream, side))
+    })
+    .await?;
+    result?;
+    pumped?;
+    store.shutdown(crate::deadline()?).await?;
+    Ok(())
+}
 
 /// Every receipt in the store: its raw bytes and, when parked, its reason.
 async fn journal(store: &Handle) -> Result<Vec<(Vec<u8>, Option<String>)>, crate::Error> {

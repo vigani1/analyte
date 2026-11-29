@@ -460,9 +460,18 @@ pub struct DefinitionDetails {
     pub asks_vidas_patient_namespace: bool,
     /// The analyzer mode the capture profile asks the lab to choose, if any.
     pub analyzer_mode: Option<AnalyzerMode>,
+    recording_software_version: Option<ChoiceName>,
 }
 
 impl DefinitionDetails {
+    /// The model choice needed in addition to the standard capture profile.
+    #[must_use]
+    pub fn recording_choice(&self) -> Option<&MachineChoice> {
+        if let Some(name) = &self.recording_software_version {
+            return self.choices.iter().find(|choice| &choice.name == name);
+        }
+        recording::autolyser_serial_reports(&self.choices)
+    }
     /// Whether Setup shows repeated-results handling for this definition.
     #[must_use]
     pub const fn asks_repeated_results(&self) -> bool {
@@ -505,6 +514,8 @@ impl DefinitionDetails {
         let document: MachineDocument = load_table(path, table, None)?;
         choices::check(&document, path)?;
         let analyzer_mode = recording::definition_mode(&document, path)?;
+        let recording_software_version =
+            recording::definition_version(&document).map(|choice| choice.name.clone());
         let asks_repeated_results =
             selection::derive(&document.protocol, document.transport.kind, path)?
                 .asks_repeated_results();
@@ -530,6 +541,7 @@ impl DefinitionDetails {
             serial: document.transport.serial,
             choices: document.choices,
             analyzer_mode,
+            recording_software_version,
         })
     }
 }
