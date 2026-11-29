@@ -211,6 +211,18 @@ fn control_discriminators_and_layout_rules() {
     assert_eq!(Report::parse(&maximum.raw, true).unwrap(), maximum);
 }
 
+// Autolyser manual Rev18 §§22.3–22.4, pp. 166–168 and §23.2, p. 178.
+#[test]
+fn control_levels_outside_one_to_three_fail() {
+    for level in ["000", "004", "999", " 01"] {
+        let raw = format!("000042aZ       RSYK{level}SYNTHETIC LOT       001 A1  <0.100");
+        assert_eq!(
+            Report::parse(raw.as_bytes(), true),
+            Err(Error::Field("control level"))
+        );
+    }
+}
+
 proptest! {
     // Autolyser manual Rev18 §23.1, p. 175
     #[test]

@@ -618,8 +618,8 @@ fn autolyser_keeps_report_code_without_inventing_sample_or_run() -> TestResult {
     Ok(())
 }
 
-// Autolyser Rev18 §23.2 pp. 177–178. Follow the field widths, including the
-// original level and lot, in place of the inconsistent printed example.
+// Autolyser Rev18 §§22.3–22.4 and §23.2. Follow the stated level range and field
+// widths, keeping the original level and lot.
 #[test]
 fn autolyser_projects_controls_layout_and_leaves_normal_placeholders_raw() -> TestResult {
     use analyte_model::QcClass;
@@ -629,7 +629,7 @@ fn autolyser_projects_controls_layout_and_leaves_normal_placeholders_raw() -> Te
     };
     let lot = " 00lot              ";
     for (control, expected_class) in [
-        (format!("YU007{lot}"), QcClass::Control),
+        (format!("YU002{lot}"), QcClass::Control),
         (format!("NK001{:20}", ""), QcClass::Unknown),
     ] {
         let raw = format!("00aBc          RU{control}001SYN   <0.1 ");
@@ -658,7 +658,7 @@ fn autolyser_projects_controls_layout_and_leaves_normal_placeholders_raw() -> Te
         );
         assert_eq!(
             details.control_level.as_ref().map(SourceText::as_str),
-            control.then_some("007")
+            control.then_some("002")
         );
         assert_eq!(
             details.control_lot.as_ref().map(SourceText::as_str),
