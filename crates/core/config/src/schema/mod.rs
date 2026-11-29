@@ -506,6 +506,9 @@ pub(crate) struct MachineDocument {
     pub schema_version: u32,
     /// Definition identity.
     pub name: Identifier,
+    /// Operator guidance for Record only. It does not affect the snapshot's rules.
+    #[serde(default, skip_serializing)]
+    pub recording_checklist: Vec<crate::recording::ChecklistItem>,
     /// Transport settings, without endpoint.
     pub transport: Transport,
     /// Framing options.

@@ -59,6 +59,16 @@ patient ID, lists P.6 and O.3 as unused, and gives no dedicated wire field
 for accession. The manual leaves the keypad-to-wire mapping and what
 appears on the printed slip unconfirmed. A blank P.4 is held.
 
+### Record-only checklist
+
+| Confirm or capture | Manual |
+| --- | --- |
+| The analyzer's Data → Transfer command for stored results. | Service Manual V4.2A Appendix I, p. 73 |
+| Urine and CSF if the lab uses them, including the documented urine dilution workflow. | Service Manual V4.2A p. 61 and Appendix II, p. 74 |
+
+Open evidence: which, if any, fields distinguish these specimen types or
+their processing in installed uploads.
+
 ## Supported workflows
 
 Result upload only. Appendix VI §2 makes the analyzer the sender. The host

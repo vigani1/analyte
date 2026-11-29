@@ -2305,3 +2305,34 @@ admin-reported-software-warning = Das Gerät { $machine } meldet Software { $ver
 admin-unknown-software-warning = Die vom Gerät { $machine } gemeldete Softwareversion ist unbekannt. Seine Einstellungen wurden mit { $checked } geprüft. Prüfen Sie die Einstellungen, bevor Sie sich darauf verlassen.
 
 admin-delivery-position = Warteschlangennummer { $sequence } · Erfasste Versuche { $tries }
+admin-recording-checklist-title = Was während der Aufzeichnung zu tun ist
+
+admin-recording-checklist-patient-samples = Messen Sie einige übliche Patientenproben.
+
+admin-recording-checklist-control = Messen Sie eine Qualitätskontrollprobe.
+
+admin-recording-checklist-resend = Senden Sie, falls möglich, ein fertiges Ergebnis erneut über das Menü des Analysegeräts. Notieren Sie Uhrzeit und Probennummer.
+
+admin-recording-checklist-rerun = Messen Sie dasselbe Probenröhrchen ein zweites Mal. Notieren Sie Uhrzeit und Probennummer.
+
+admin-recording-checklist-software-version = Notieren Sie die Softwareversion, die das Analysegerät oder sein PC anzeigt.
+
+admin-recording-checklist-dilution = Messen Sie eine verdünnte Probe, wenn das Labor mit Verdünnungen arbeitet.
+
+admin-recording-checklist-barcode-order-request = Wenn das Labor Aufträge per Barcode abfragt, planen Sie einen beaufsichtigten Test mit aktivierten Auftragsabfragen und einem Testbarcode. Im reinen Aufzeichnungsmodus wird kein Auftrag zurückgegeben. Stellen Sie danach die Einstellungen für die Routineaufzeichnung wieder her.
+
+admin-recording-checklist-biolyte-urine-and-csf = Messen Sie eine Urinprobe und eine Liquorprobe, wenn das Labor diese Probenarten verwendet.
+
+admin-recording-checklist-biolyte-transfer = Suchen Sie vor der Aufzeichnung am Biolyte nach Data → Transfer, um gespeicherte Ergebnisse zu übertragen.
+
+admin-recording-checklist-cobas-e411-host-settings = Öffnen Sie vor der Aufzeichnung Utility → System → Host Communication Setting → Condition. Prüfen Sie Protocol type und Automatic result upload. Stellen Sie für den Protokolltyp cobas bei der Routineaufzeichnung Send result only auf Yes.
+
+admin-recording-checklist-iflash-communication-mode = Öffnen Sie vor der Aufzeichnung Utility → System settings → LIS settings am iFlash-PC. Verwenden Sie für die Routineaufzeichnung den unidirektionalen Modus.
+
+admin-recording-checklist-vidas-upload-settings = Öffnen Sie vor der Aufzeichnung am VIDAS-PC BCI RS232 Configuration → Link Operations. Prüfen Sie, ob die Verbindung gestartet und Upload aktiviert ist. Gleichen Sie den Bestätigungsmodus in Analyte mit dem RS232-Protokoll in den Verbindungseinstellungen ab.
+
+admin-recording-checklist-autolyser-serial-settings = Öffnen Sie vor der Aufzeichnung Utility → Setup Analyzer → Serial. Prüfen Sie, ob der Port auf Present und das Protokoll auf Internal steht und das Senden von <NC>-Ergebnissen aktiviert ist. Geben Sie fertige Ergebnisse bei manueller Freigabe unter Utility → RS232 frei.
+
+admin-recording-checklist-autolyser-controls-both-ways = Planen Sie unter Utility → Setup Analyzer → Serial einen Test mit aktiviertem und einen mit deaktiviertem Send also the controls. Stoppen Sie Analyte vor jeder Änderung und passen Sie die Einstellung für Kontrollen im Aufzeichnungsmodus vor dem Neustart an.
+
+admin-recording-checklist-swelab-communication-settings = Prüfen Sie vor der Aufzeichnung unter Setup → Communication → Host Communication und LIS Communication die Netzwerkeinstellungen und den LIS-Endpunkt.

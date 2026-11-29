@@ -23,6 +23,17 @@ Confirm Communication settings with authorized staff, ACK behavior and lookup
 options. Required site settings include endpoint, software, app destination,
 credential names, retention and local overrides. Obtain Boule's LIS supplement.
 
+### Record-only checklist
+
+| Confirm or capture | Manual |
+| --- | --- |
+| Host network and LIS endpoint settings in Setup → Communication. | User Manual 1504693 §§2.6.5.2–2.6.5.3 |
+| A sample in Predilute mode if the lab uses it. | User Manual 1504693 §6.5.3 |
+
+Open evidence: how the prediluted sample appears on the wire. The manual
+describes a patient-information lookup (§7.3). A barcode test-order
+request still needs documentation.
+
 ## Supported workflows
 
 Results and sample lookup are described, but the exact sample-ID field and

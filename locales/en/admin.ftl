@@ -2296,3 +2296,34 @@ admin-reported-software-warning = The { $machine } reports software { $version }
 admin-unknown-software-warning = The software version reported by { $machine } is unknown; its settings were checked with { $checked }. Check its settings before relying on it.
 
 admin-delivery-position = Queue sequence { $sequence } · Recorded tries { $tries }
+admin-recording-checklist-title = What to do while recording
+
+admin-recording-checklist-patient-samples = Run a few normal patient samples.
+
+admin-recording-checklist-control = Run one QC or control sample.
+
+admin-recording-checklist-resend = Send one finished result again from the analyzer’s own menu, if available. Write down the time and the sample number.
+
+admin-recording-checklist-rerun = Measure one tube again. Write down the time and the sample number.
+
+admin-recording-checklist-software-version = Note the software version shown on the analyzer or its workstation.
+
+admin-recording-checklist-dilution = Run a sample with a dilution if the lab uses one.
+
+admin-recording-checklist-barcode-order-request = If the lab uses barcode order requests, arrange a supervised test with order requests enabled and a test barcode. Record only cannot return an order. Restore the routine recording settings afterward.
+
+admin-recording-checklist-biolyte-urine-and-csf = Run one urine sample and one cerebrospinal fluid (CSF) sample if the lab uses those sample types.
+
+admin-recording-checklist-biolyte-transfer = Before recording, find Data → Transfer on the Biolyte to send stored results.
+
+admin-recording-checklist-cobas-e411-host-settings = Before recording, open Utility → System → Host Communication Setting → Condition. Check Protocol type and Automatic result upload. For the cobas protocol type, set Send result only to Yes for routine recording.
+
+admin-recording-checklist-iflash-communication-mode = Before recording, open Utility → System settings → LIS settings on the iFlash PC. Use one-way communication for routine recording.
+
+admin-recording-checklist-vidas-upload-settings = Before recording, open BCI RS232 Configuration → Link Operations on the VIDAS PC. Check that the link is started and Upload is enabled. Match Analyte’s acknowledgment mode to the RS232 protocol in the Connection settings.
+
+admin-recording-checklist-autolyser-serial-settings = Before recording, open Utility → Setup Analyzer → Serial. Check that the port is Present, the protocol is Internal, and sending <NC> results is enabled. If release is manual, use Utility → RS232 to release finished results.
+
+admin-recording-checklist-autolyser-controls-both-ways = Arrange a test with Send also the controls enabled and again with it disabled in Utility → Setup Analyzer → Serial. Stop Analyte before each change and match the Record only controls setting before restarting.
+
+admin-recording-checklist-swelab-communication-settings = Before recording, check the host network settings and LIS endpoint under Setup → Communication → Host Communication and LIS Communication.
