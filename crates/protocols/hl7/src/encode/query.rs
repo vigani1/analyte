@@ -23,6 +23,14 @@ pub fn acknowledgment(
     answer: CacheAnswer,
     options: crate::Options,
 ) -> Result<Message, crate::Error> {
+    if request.profile == Profile::RecordDisplay {
+        let reply = match answer {
+            CacheAnswer::Found => RecordReply::Found,
+            CacheAnswer::Empty => RecordReply::Empty,
+            CacheAnswer::Unavailable => RecordReply::Unavailable,
+        };
+        return record_acknowledgment(request, response, reply, options);
+    }
     let (code, status, responsibility) = match answer {
         CacheAnswer::Found => (
             AckCode::Aa,
@@ -51,36 +59,104 @@ pub fn acknowledgment(
     .ok_or(crate::Error::AckMode)?;
     let d = request.message.delimiters();
     let mut output = Vec::new();
-    // LIS V1.1 §§2.3.2, 2.4.2.1: MSA-6 carries the outcome. DSR pages
-    // copy this MSA from the successful QCK.
-    let outcome = (request.profile == Profile::RecordDisplay).then_some(
-        if answer == CacheAnswer::Unavailable {
-            crate::APPLICATION_INTERNAL_ERROR
-        } else {
-            b"0"
-        },
-    );
     encode_response_segments(
         &mut output,
         &ack,
         msh.version(),
         (b"QCK", b"Q02", b"QCK_Q02"),
-        outcome,
+        None,
     );
-    if let Some(outcome) = outcome {
-        output.extend_from_slice(b"ERR");
-        output.push(d.field);
-        output.extend_from_slice(outcome);
-        output.push(b'\r');
-    }
     output.extend_from_slice(b"QAK");
-    output.push(d.field);
-    if request.profile == Profile::RecordDisplay {
-        output.extend_from_slice(b"SR");
-    }
-    output.push(d.field);
+    output.extend_from_slice(&[d.field; 2]);
     output.extend_from_slice(status);
     output.push(b'\r');
+    Message::parse(&output, options)
+}
+
+/// Refuses a readable record query on a receive-only link (YHLO LIS V1.1 §§2.3.2, 2.3.8–2.3.9).
+///
+/// # Errors
+/// Rejects the wrong query profile, invalid response metadata and wire limits.
+pub fn record_refusal(
+    request: Request<'_>,
+    response: crate::Response<'_>,
+    options: crate::Options,
+) -> Result<Message, crate::Error> {
+    record_acknowledgment(request, response, RecordReply::Unsupported, options)
+}
+
+#[derive(Clone, Copy)]
+enum RecordReply {
+    Found,
+    Empty,
+    Unavailable,
+    Unsupported,
+}
+
+fn record_acknowledgment(
+    request: Request<'_>,
+    response: crate::Response<'_>,
+    reply: RecordReply,
+    options: crate::Options,
+) -> Result<Message, crate::Error> {
+    let msh = Msh::new(request.message)?;
+    if request.profile != Profile::RecordDisplay || msh.mode() != crate::AckMode::Original {
+        return Err(crate::Error::AckMode);
+    }
+    // YHLO LIS V1.1 §§2.3.2, 2.3.8–2.3.9 pair codes 200 and 207 with AR.
+    let (code, status, outcome, description): (_, &[u8], &[u8], &[u8]) = match reply {
+        RecordReply::Found => (AckCode::Aa, b"OK", b"0", super::ack::MESSAGE_ACCEPTED),
+        RecordReply::Empty => (AckCode::Aa, b"NF", b"0", super::ack::MESSAGE_ACCEPTED),
+        RecordReply::Unavailable => (
+            AckCode::Ar,
+            b"AR",
+            crate::APPLICATION_INTERNAL_ERROR,
+            b"Application internal error",
+        ),
+        RecordReply::Unsupported => (AckCode::Ar, b"AR", b"200", b"Unsupported message type"),
+    };
+    let responsibility = if code.success() {
+        crate::Responsibility::StoredAndInterpreted
+    } else {
+        crate::Responsibility::Stored
+    };
+    // Use the standard ACK builder for validation and swapped routing. The record
+    // example echoes the query ID in MSH-10 and adds fields to MSA, ERR and QAK.
+    let ack = crate::acknowledgment(
+        request.message,
+        response,
+        code,
+        responsibility,
+        None,
+        options,
+    )?
+    .ok_or(crate::Error::AckMode)?;
+    let field = ack.delimiters().field;
+    let mut output = Vec::new();
+    encode_response_segments(
+        &mut output,
+        &ack,
+        Version::V231,
+        (b"QCK", b"Q02", b"QCK_Q02"),
+        Some(RecordHeader::Query(msh.control_id())),
+    );
+    // Replace the terminal CR of the standard MSA with its documented fields.
+    output.pop();
+    output.push(field);
+    output.extend_from_slice(description);
+    output.extend_from_slice(&[field; 3]);
+    output.extend_from_slice(outcome);
+    output.extend_from_slice(&[field, b'\r']);
+    output.extend_from_slice(b"ERR");
+    output.push(field);
+    output.extend_from_slice(outcome);
+    output.extend_from_slice(&[field, b'\r']);
+    output.extend_from_slice(b"QAK");
+    output.push(field);
+    output.extend_from_slice(b"SR");
+    output.push(field);
+    output.extend_from_slice(status);
+    output.extend_from_slice(&[field, b'\r']);
     Message::parse(&output, options)
 }
 
@@ -167,7 +243,7 @@ pub fn record_display(
         &qck,
         Version::V231,
         (b"DSR", b"Q03", b"DSR_Q03"),
-        None,
+        Some(RecordHeader::Page(response.control_id.raw())),
     );
     // YHLO LIS V1.1 section 2.4.2 places the barcode in DSP-21.
     for (index, field) in request
@@ -194,6 +270,7 @@ pub fn record_display(
     if let Some(pointer) = continuation {
         output.extend_from_slice(pointer.to_string().as_bytes());
     }
+    output.push(d.field);
     output.push(b'\r');
     Message::parse(&output, options)
 }
@@ -226,6 +303,9 @@ fn encode_lines(
         if assay {
             output.extend_from_slice(&[d.component; 3]);
         }
+        if request.profile == Profile::RecordDisplay {
+            output.extend_from_slice(&[d.field; 3]);
+        }
         output.push(b'\r');
         if output.len() > options.limits.message_bytes {
             return Err(invalid("DSP", 0));
@@ -234,13 +314,19 @@ fn encode_lines(
     Ok(())
 }
 
-// Both query replies replace MSH-9 and carry the agreed acknowledgment outcome.
+#[derive(Clone, Copy)]
+enum RecordHeader<'a> {
+    Query(&'a [u8]),
+    Page(&'a [u8]),
+}
+
+// Both replies replace MSH-9. The record profile also selects routing and correlation.
 fn encode_response_segments(
     output: &mut Vec<u8>,
     message: &Message,
     version: Version,
     kind: (&[u8], &[u8], &[u8]),
-    outcome: Option<&[u8]>,
+    record: Option<RecordHeader<'_>>,
 ) {
     let (message_type, event, structure) = kind;
     let d = message.delimiters();
@@ -258,15 +344,20 @@ fn encode_response_segments(
                         output.extend_from_slice(structure);
                     }
                 } else {
-                    output.extend_from_slice(raw(segment, field));
+                    match (field, record) {
+                        (3..=6, Some(RecordHeader::Page(_))) => {}
+                        (10, Some(RecordHeader::Query(id) | RecordHeader::Page(id))) => {
+                            output.extend_from_slice(id);
+                        }
+                        _ => output.extend_from_slice(raw(segment, field)),
+                    }
                 }
+            }
+            if record.is_some() {
+                output.extend_from_slice(&[d.field; 3]);
             }
         } else {
             output.extend_from_slice(segment.raw());
-            if let Some(outcome) = outcome.filter(|_| segment.id() == b"MSA") {
-                output.extend_from_slice(&[d.field; 4]);
-                output.extend_from_slice(outcome);
-            }
         }
         output.push(b'\r');
     }
