@@ -1147,6 +1147,17 @@
           ],
           "description": "Source predilution indicator, independent of the selected factor."
         },
+        "qualitative_call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Qualitative call reported separately from the written test value."
+        },
         "report_list": {
           "anyOf": [
             {

@@ -1,0 +1,8 @@
+{"version":1,"stack":["serial","vidas_literal","vidas_literal","vidas_literal"],"machine":"biomerieux/vidas","software":null,"evidence":"synthetic","de_identification":"All assay codes, identifiers and result values are invented.","source":"BCI Link 161150-486 C pp. 3-2 to 3-4; synthetic ENQ after six idle seconds"}
+{"direction":"machine_to_host","time_ms":0,"bytes":"","link":"connect"}
+{"direction":"machine_to_host","time_ms":6000,"bytes":"BQ=="}
+{"direction":"host_to_machine","time_ms":6010,"bytes":"Bg=="}
+{"direction":"machine_to_host","time_ms":6020,"bytes":"Ah5tdHJzbHxwaUxhYjA3fHNpfGNpMDBDYXNlUXxydFpRNw=="}
+{"direction":"machine_to_host","time_ms":6030,"bytes":"fHJuU3ludGhldGljIHF1YW50aXR5fHR0MDY6NDJ8dGQyMDI2LzAyLzE5fHFsfHFuHjwgMi43NSBVL21MfHkzVS9tTHxxZDJ8bmN2YWxpZHxpZFN5bnRoUEN8HWJi"}
+{"direction":"host_to_machine","time_ms":6040,"bytes":"Bg=="}
+{"direction":"machine_to_host","time_ms":6050,"bytes":"AwQ="}

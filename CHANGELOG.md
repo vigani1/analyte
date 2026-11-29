@@ -10,6 +10,10 @@
   with error or unknown terminators go to Needs review, and both source
   specimen codes are retained with the documented cobas precedence.
 
+- VIDAS receives consecutive uploads on one serial link and starts transfer
+  deadlines at ENQ. It stores uploads for review with exact qualitative calls
+  and holds ambiguous completion dates and linearity labels.
+
 - ASTM receive replies share one deadline across storage and the write. An
   acknowledged Biolyte ENQ retry starts a fresh first-frame window.
 

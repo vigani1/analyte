@@ -1,0 +1,8 @@
+{"version":1,"stack":["serial","vidas_literal","vidas_literal","vidas_literal"],"machine":"biomerieux/vidas","software":null,"evidence":"synthetic","de_identification":"All identifiers and measurements are invented.","source":"BCI Link 161150-486 C pp. 4-5 and B-7; Manual F pp. 8-3, 8-8; synthetic kit control and strip lot"}
+{"direction":"machine_to_host","time_ms":0,"bytes":"","link":"connect"}
+{"direction":"machine_to_host","time_ms":10,"bytes":"BQ=="}
+{"direction":"host_to_machine","time_ms":20,"bytes":"Bg=="}
+{"direction":"machine_to_host","time_ms":30,"bytes":"Ah5tdHJzbHxwaXxzaXxjaUMxIDI2MDIyMS0yfHJ0S1Q5fHR0MDM6NDV8dGQyMDI2LzAyLzIxfHFsfHFuMTcuM3xuY2NvbnRobm9yfB0xOA=="}
+{"direction":"host_to_machine","time_ms":40,"bytes":"Bg=="}
+{"direction":"machine_to_host","time_ms":50,"bytes":"Aw=="}
+{"direction":"machine_to_host","time_ms":60,"bytes":"BA=="}

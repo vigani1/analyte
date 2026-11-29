@@ -412,6 +412,7 @@ impl From<&analyte_model::ResultDetails> for super::ResultDetails {
                     super::MeasurementMethod::Calculated
                 }
             }),
+            qualitative_call: v.qualitative_call.as_ref().map(Into::into),
             specimen_descriptor: v.specimen_descriptor.as_ref().map(Into::into),
             instrument_specimen_type: v.instrument_specimen_type.as_ref().map(Into::into),
             report_status: v.report_status.as_ref().map(Into::into),

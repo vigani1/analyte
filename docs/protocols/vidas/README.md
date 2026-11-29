@@ -19,18 +19,16 @@ There are no configuration defaults. Supply every framing setting explicitly:
   are enforced; installed chunking remains an explicit choice.
 - Checksum span (`include_stx`, normally false according to the notes), outgoing
   hex letter case and whether incoming case is flexible.
-- Control CR/LF suffix: none, CR, LF or CRLF. This API applies the chosen suffix
-  uniformly to controls; a site with selectively suffixed controls must not use
-  this profile. Whether suffix bytes participate in the checksum is required
-  separately (`include_suffix`). STX and its suffix are excluded together unless
-  `include_stx` is selected. ETX is always outside the sum.
+- Set every control CR/LF switch to off. The guide's optional endings have
+  independent switches and different checksum boundaries (guide C pp. 3-6–3-7).
+  Use `suffix = []` and `include_suffix = false` for installed links.
 - Sample ID limit: exactly the installed 12 or 17 character policy. Printable
   ASCII is preserved, never trimmed, folded or truncated. Additional installed
   punctuation restrictions belong to the host's order policy.
 - Explicit ACK, interbyte, whole-session and durable-commit deadlines.
-  Timeout, collision, peer refusal, disconnect and unexpected input stop the
-  conversation and park the affected work. Analyte closes without sending
-  an undocumented abort sequence. Reconcile before a new conversation.
+  An idle upload listener has no transfer deadline. ENQ starts the transfer.
+  A transfer timeout, collision, peer refusal, disconnect or unexpected input
+  ends the conversation and retains the affected work for reconciliation.
   Analyte never retries or replays orders.
 
 The checksum span/case, suffix treatment, chunking, timers and retry behavior
@@ -42,8 +40,9 @@ vendor rule. There are no imported ASTM timing constants.
 Journal **all** transport bytes before decoding, including rejected/oversize
 input and ETX/EOT after Literal's commit boundary. Keep the protected journal,
 driver version and effective configuration together. Decoder errors stop that
-instance. Feed one byte at a time and consume each emitted packet immediately;
-read splitting and merging therefore do not change boundaries.
+instance. Feed one byte at a time and consume each emitted packet immediately.
+EOT completes one upload. The host starts a fresh dialog on the same link and
+keeps feeding the remainder of the current read.
 
 Check storage admission before replying to upload ENQ. Refuse with NAK when
 the upload cannot be admitted (guide C pp. 3-1–3-4). This check is a snapshot.
@@ -61,8 +60,10 @@ Journaled byte activity refreshes only the byte-gap timer; the whole-session
 and durable-commit deadlines remain independent of progress.
 
 Unknown tags survive. Required fields, known-tag order, documented field length
-limits and direction are checked. Dates, calls and dilution remain exact text;
-no locale is guessed. `qn` is mapped to a model text value, `ql` to an exact call,
+limits and direction are checked. Analyte preserves the exact completion
+text and also interprets unambiguous four-digit slash dates with colon
+times at minute precision. `qn` is mapped to a model text value, `ql` to
+a separate structured call,
 `nc` to a source flag and `y3` to a separate original unit. This intentionally
 avoids the notes' ql/qn contradiction, comma/dot differences, omitted units and
 integer/ratio dilution ambiguity. No numeric conversion or dilution multiplication
