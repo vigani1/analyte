@@ -49,7 +49,8 @@ pub(crate) fn patient_values(
     }
 
     let position = source.position(index, 5);
-    let mut values = if datatype == b"BOTH" && present(primary) {
+    // LIS V1.1 §2.3.5 gives BOTH two required source values.
+    let mut values = if datatype == b"BOTH" {
         vec![numeric(scalar(source, index, segment, 5)?, position)?]
     } else if present(primary) {
         value::values(source, index, 5, output)?.as_slice().to_vec()

@@ -61,14 +61,7 @@ impl Source<'_> {
     }
 
     pub(crate) fn text_problem(&self, raw: &str) -> Option<crate::Problem> {
-        let Record::Hl7(header) = self.nodes.first()?.record else {
-            return None;
-        };
-        match analyte_hl7::inspect_text_escapes(
-            raw,
-            *header.field(2)?.raw().get(2)?,
-            header.field(2)?.raw().len() == 5,
-        ) {
+        match self.message?.inspect_text_escapes(raw) {
             Some(analyte_hl7::TextEscape::Unsupported) => Some(crate::Problem::UnsupportedEscape),
             Some(analyte_hl7::TextEscape::Formatting) => {
                 Some(crate::Problem::UnsupportedFormatting)
