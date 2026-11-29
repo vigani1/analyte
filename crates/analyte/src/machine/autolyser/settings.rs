@@ -31,7 +31,7 @@ mod tests {
     const MODEL: &str = include_str!("../../../../../machines/dialab/autolyser/machine.toml");
     const SITE: &str = "schema_version = 1\nretention = 'keep'\nendpoint = 'COM3'\n";
     const SERIAL: &str = "[serial]\nbaud = 9600\ndata_bits = 8\nparity = 'none'\nstop_bits = 1\nflow_control = 'none'\n";
-    const NORMAL_CHOICES: &str = "[choices]\nsoftware_version = 'v21-18'\nserial_reports = 'controls-manual'\nrecovery = 'stop'\n";
+    const NORMAL_CHOICES: &str = "[choices]\nsoftware_version = 'v21-18'\nserial_reports = 'controls-manual'\nrecovery = 'stop'\npatient_work = 'no-or-not-sure'\n";
     const RECORDING: &str = "[recording]\npoll_seconds = 1\nserial_reports = 'controls-manual'\n";
     const DESTINATION: &str = "[destination]\nname = 'demo'\nbase_url = 'https://lab.example.invalid'\napi_key_name = 'demo-api'\nsigning_key_name = 'demo-signing'\n";
 
