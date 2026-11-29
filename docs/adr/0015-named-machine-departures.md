@@ -21,7 +21,8 @@ the shared standard code would hide which rules a lab actually enabled.
   categorized ORU patient and QC result layout, packed ASTM records in one
   frame, the documented meaning of MSH-16 in HL7 2.3.1 ORU^R01 uploads, the
   existing HL7 and ASTM compatibility settings, and an ASTM rule for one
-  repeated ENQ before any frame arrives, within the original receive deadline.
+  repeated ENQ before any frame arrives, within the original receive deadline
+  (see the dated amendment for what happens after the retry ACK).
   An empty H.12 can supply production mode only under a declaration backed by
   vendor evidence for that meaning. Biolyte's Appendix VI describes H.12 as
   unused. Its measurement-marker layout keeps those readings with unknown
@@ -40,6 +41,15 @@ the shared standard code would hide which rules a lab actually enabled.
   contract v1 unchanged. A status derived from an HL7 departure parks with
   `departure-derived status requires a contract version that carries departure evidence`
   until a future contract can carry that evidence.
+
+### Amendment (2026-11-29)
+
+The first establishment ACK opens the normal receive window. The one allowed
+retry must arrive within that window, before a frame. A successful retry ACK
+starts a fresh first-frame window of the configured receive duration. Another
+ENQ or a refused retry cannot restart that window. The Biolyte 2000 Service
+Manual V4.2A, Appendix VI §§2.1–2.2, p. 80, gives the analyzer 30 seconds to
+send its first frame once it receives the ACK.
 
 The variant table and load rules are in
 [adding a machine](../develop/adding-a-machine.md#declare-departures-do-not-program-around-them);
