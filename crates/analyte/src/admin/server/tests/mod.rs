@@ -1051,6 +1051,7 @@ fn machine(
             .transpose()?,
         choices: Vec::new(),
         repeated_results: None,
+        recording_checklist: None,
         cable: matches!(connection, Connection::Serial(_)).then(|| {
             (
                 analyte_config::Serial {

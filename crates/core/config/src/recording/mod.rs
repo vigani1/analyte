@@ -19,7 +19,9 @@
 //! checks them; when a mode choice selects one, record only asks that choice
 //! as its analyzer mode. Departures that read records or narrow a bound the
 //! capture profile holds at the standard's value stay with a normal connection.
+mod checklist;
 mod profile;
+pub use checklist::ChecklistItem;
 use profile::Profile;
 pub use profile::{AstmCapture, AutolyserCapture, CaptureProtocol, Hl7Capture, VidasCapture};
 
@@ -209,6 +211,8 @@ struct RecordFile {
     protocol: String,
     transport: ModelTransport,
     #[serde(default)]
+    recording_checklist: Vec<ChecklistItem>,
+    #[serde(default)]
     analyzer_mode: Option<AnalyzerMode>,
     #[serde(default)]
     deviations: Vec<MachineDeparture>,
@@ -218,6 +222,7 @@ struct RecordFile {
 struct ModelFile {
     protocol: CaptureProtocol,
     transport: ModelTransport,
+    checklist: Vec<ChecklistItem>,
     analyzer_mode: Option<AnalyzerMode>,
     departures: Declared,
 }
@@ -383,7 +388,7 @@ fn model_link(path: &str, text: &str) -> Result<ModelFile, Error> {
     if is_record_file(&table) {
         return record_link(path, table);
     }
-    let document: MachineDocument = crate::load_table(path, table, None)?;
+    let mut document: MachineDocument = crate::load_table(path, table, None)?;
     let protocol = CaptureProtocol::of(&document.protocol, path)?;
     crate::choices::check(&document, path)?;
     if document
@@ -401,6 +406,7 @@ fn model_link(path: &str, text: &str) -> Result<ModelFile, Error> {
     let mode = link_mode(&document, path)?;
     Ok(ModelFile {
         protocol,
+        checklist: std::mem::take(&mut document.recording_checklist),
         transport: ModelTransport {
             kind: document.transport.kind,
             serial: document.transport.serial.clone(),
@@ -448,6 +454,7 @@ fn record_link(path: &str, table: toml::Table) -> Result<ModelFile, Error> {
     )?;
     Ok(ModelFile {
         protocol,
+        checklist: file.recording_checklist,
         transport: file.transport,
         analyzer_mode: file.analyzer_mode,
         departures: Declared::Record(file.deviations),
@@ -725,6 +732,7 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
             suggestion: link.serial.clone(),
             choices: Vec::new(),
             site_autolyser_poll_seconds: None,
+            recording_checklist: file.checklist,
             document,
         },
         canonical,

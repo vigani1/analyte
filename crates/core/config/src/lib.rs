@@ -575,6 +575,7 @@ pub struct Effective {
     /// Each declared choice as it resolved.
     choices: Vec<Chosen>,
     site_autolyser_poll_seconds: Option<u32>,
+    recording_checklist: Vec<recording::ChecklistItem>,
     document: toml::Value,
 }
 
@@ -743,6 +744,7 @@ impl Draft {
             suggestion,
             choices: chosen,
             site_autolyser_poll_seconds: self.autolyser_poll_seconds,
+            recording_checklist: Vec::new(),
             document,
         };
         let digest = Sha256::digest(canonical.as_bytes()).into();
@@ -1038,6 +1040,16 @@ impl Effective {
     #[must_use]
     pub const fn records_only(&self) -> bool {
         matches!(self.machine.stack, Stack::Record(_))
+    }
+
+    /// The model-specific checklist items for a record-only connection.
+    /// Returns an empty list for a model with only the common items, and
+    /// `None` for a normal connection. Checklist guidance does not affect
+    /// the configuration digest.
+    #[must_use]
+    pub fn recording_checklist(&self) -> Option<&[recording::ChecklistItem]> {
+        self.records_only()
+            .then_some(self.recording_checklist.as_slice())
     }
 
     /// The repeated-results choice in use (ADR 0035, 2026-11-26); none where

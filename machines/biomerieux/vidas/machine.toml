@@ -4,6 +4,10 @@
 schema_version = 2
 protocol = "vidas"
 name = "biomerieux-vidas"
+recording_checklist = [
+    "vidas_upload_settings", # VIDAS PC Manual F pp. 10-11–10-14; BCI Link guide C pp. 3-2–3-4.
+    "dilution", # BCI Link guide C p. 4-6, qd.
+]
 # ADR 0015: no protocol departure is declared.
 deviations = []
 
