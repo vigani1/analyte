@@ -45,6 +45,9 @@ software_version = "v4-2a"
 receipts = 1
 results = 4
 deliveries = 0
+held = true
+["patient.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 
 ["qc.rec.jsonl".choices]
 software_version = "v4-2a"

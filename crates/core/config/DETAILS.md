@@ -160,15 +160,20 @@ Credential references must resolve through host-owned protected storage.
 exactly `{fixed="system"}` or `{field=<selector>}`. `sub_id` is a selector or the
 literal `"none"`; only that declaration deliberately supplies an empty sub-ID.
 `run` is an ordered selector list. When `evidence = {manual, section}` is
-present, the recipe includes the sample ID and requires a nonempty run list.
-The citation belongs to the enclosing definition and its selected mapping.
+present, the recipe includes the sample ID. A run-based recipe requires
+a nonempty run list. To declare a sample-and-test key, set
+`no_run_evidence = true`, use an empty run list, and select the same
+field in `order_id` and `mappings.sample.field`. The citation belongs
+to the enclosing definition and its selected mapping.
 `correction_status_codes` and `rerun_status_codes` contain exact, distinct
 source codes. Nonempty rerun codes require evidence. Missing source fields
 leave the identity unresolved. LAW uses its fixed protocol identity rules.
 
 VIDAS can declare `[codes.vidas_identity]` with `sample_namespace` and
-`evidence = {manual, section}` for a sample/assay/completion-date-and-time
-recipe. Other stacks refuse this table.
+`evidence = {manual, section}`. Set `no_run_evidence = true` to use the
+sample and assay only. `[codes.autolyser_identity]` uses the same namespace
+and citation fields for the sample-and-test key. Each table applies only
+to its own stack.
 
 
 Vendor receive examples are `examples/poct.toml`, `examples/vidas_literal.toml`
@@ -339,14 +344,16 @@ uses it, as a noted tolerance; absent keeps refusing such headers.
 
 ## Site repeated results
 
-`repeated_results` is optional and is either `"automatic"` (the default when
-the key is absent) or `"always_ask"`; any other value fails loading
+`repeated_results` is optional and is either `"automatic"` or
+`"always_ask"`. Any other value fails loading
 ([ADR 0035](../../../docs/adr/0035-machine-result-identity-recipes.md),
 2026-11-26). `automatic` keeps the identity-recipe decisions. `always_ask`
 holds every result whose measurement key an earlier upload from the same
 machine retained, so a person decides in Needs review. A first-seen key still
 flows normally. The value is part of the effective snapshot; `automatic` is
-never written, so existing site files keep their bytes and digest.
+never written. A definition with a sample-and-test key requires
+`always_ask`. An omitted setting selects that policy for such a definition.
+An explicit `automatic` fails validation because the key has no run evidence.
 `Effective::repeated_results` returns the value only where it applies. It
 returns none for record only, IHE LAW and POCT, which keep their own rules.
 `always_ask` is refused for those three.

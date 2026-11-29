@@ -148,3 +148,22 @@ patient report.
   revision is above zero. With Needs review notices on (ADR 0038), the
   closing notice carries the new outcome `correction`, an additive value of
   the closed outcome enum.
+
+## Amendment (2026-11-29): no run evidence means always ask
+
+A machine definition without documented run evidence can declare a key from
+the exact sample ID and machine test code, with the same namespace and sub-ID
+rules. Analyte records the absence of run evidence in the interpretation.
+The first result for a key follows the usual delivery rules. A blank sample ID
+still holds, as do results with separate reasons for review.
+
+The definition requires `always_ask`. Setup and the CLI refuse `automatic`.
+Every later receipt for the same key waits in Needs review, including a
+machine-marked correction or rerun and a match to purged history. Staff use the
+existing comparison to decide whether it is a resend, rerun or correction.
+A lab that reuses sample IDs will see those repeats in review too.
+
+A changed recipe starts using a new key. Before changing a connection with
+previous deliveries under a run-based recipe, review the older results and
+settle any outstanding analyzer transfers. Their old keys remain in the
+store and cannot match the sample-and-test key.

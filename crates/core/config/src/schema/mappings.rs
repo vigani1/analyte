@@ -5,7 +5,7 @@ use super::{
 };
 
 /// Group-relative one-based field selection.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Field {
     /// Owning group.
@@ -158,14 +158,17 @@ pub struct IdentityEvidence {
     pub order_namespace: OrderNamespace,
     /// Source sub-ID or deliberate absence.
     pub sub_id: SubId,
-    /// Ordered run evidence; empty means reruns cannot be distinguished.
+    /// Use the exact sample ID and test code and require staff review of every repeat.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_run_evidence: bool,
+    /// Ordered run evidence; empty supplies no run selector.
     pub run: Vec<Field>,
     /// Exact source codes declaring a correction of the same observation.
     pub correction_status_codes: Vec<Identifier>,
     /// Exact source codes that mark reruns and override the standard status meaning.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rerun_status_codes: Vec<Identifier>,
-    /// Qualifies a recipe with run selectors or documents rerun status alone.
+    /// Documents the source fields and any rerun status overrides.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<IdentityReference>,
 }

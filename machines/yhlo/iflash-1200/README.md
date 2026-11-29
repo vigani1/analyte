@@ -55,6 +55,7 @@ Setup asks exactly these. Staff read each answer on the iFlash PC.
 | `communication_type` | `one-way` (results only), `two-way` (results, with order replies pending site verification) | iFlash PC → Utility → System settings → LIS settings, Communication type | None: the manuals give no factory default |
 | `encoding` | ASCII mode with ASCII characters only | iFlash PC LIS encoding setting and the site's character repertoire | Confirm explicitly. No suggested answer |
 | `software_version` | V1.01.10.01.10, Other version (not checked) | iFlash PC installer completion screen | None |
+| Repeated results | Always ask me | LIS V1.1 §2.3.4.1 gives no stable run field | Required |
 
 Choose V1.01.10.01.10 only when the full build is confirmed. Choose Other
 version (not checked) for any other or unconfirmed build. Overview warns
@@ -91,20 +92,16 @@ still need evidence from the installed PC.
 | Calibration upload | MSH-16 `1` is kept raw and held. | LIS V1.1 §2.3.1 |
 | Result acknowledgment | AA after durable storage of the raw upload and its accepted or held outcome. For categorized uploads the ACK echoes the numeric upload ID in MSH-10 and MSA-2, echoes the category in MSH-16, and writes MSA-6 `0` for AA. An unsupported MSH-12 gets AR with ERR code 203 after storage. The manual says AE or AR can trigger up to two resends. | ADR 0010, LIS V1.1 §§2.3.2 and 2.4.1, pp. 12–14, 30–32 |
 | Barcode query | The manual documents QRY^Q02, QCK^Q02, DSR^Q03 and page ACK^Q03. The shipped profile refuses order queries with AE pending model-specific evidence. The synthetic test profile exercises barcode QRD filters and DSP pages only. | LIS V1.1 §§2.2.2, 2.3.6–2.3.11, 2.4.2 |
-| Result identity | The barcode (OBR-2), the sample serial number (OBR-3), the observation end time (OBR-8) and the channel number. If any of them is missing, the result is held. Content that changes under the same key is held. | LIS V1.1 §2.3.4.1, p. 17, ADR 0035 |
+| Repeats | The exact barcode (OBR-2) and channel code form the key. An eligible first result can go to the lab app. Later results for the same key and results without a barcode wait in Needs review. | LIS V1.1 §2.3.4.1, p. 17, ADR 0035 |
 
-LIS V1.1 §2.3.4.1, p. 17 calls OBR-3 the sample serial number and
-OBR-8 the observation end time. It gives no guarantee that OBR-3 changes
-on each rerun. The resend rule (§2.3.2, p. 12) gives no guarantee that
-OBR-3 stays stable on a resend. The recipe therefore requires OBR-8 as
-additional run evidence. The sample upload (§2.4.1.1, p. 30) leaves OBR-8
-blank, so an upload like it is held. An iFlash 1200 recording must
-confirm which fields it sends and how their values behave.
+LIS V1.1 §2.3.4.1 describes OBR-3 as the sample serial number and OBR-8
+as observation end time. The resend rules in §2.3.2 leave the behavior
+of those fields across resends and reruns open. They stay as source
+evidence. The sample-and-test key uses OBR-2 and OBX-3.
 
-Patient uploads missing run evidence or a final report status and QC
-uploads without measurement identity stay in Needs review in Analyte.
-The iFlash PC receives AA for those uploads after storage. An operator
-releases or resolves the held results in Analyte.
+Incomplete patient reports and QC results without measurement identity
+remain in Needs review. A recording from the installed 1200 is still
+needed to establish final report status and any run identifier.
 
 ## Departures
 
@@ -134,7 +131,7 @@ Patient results with a blank OBR-25 therefore stay held for an operator. No
 | MSH-16 category, categorized results and ACK | **Documented:** enabled for the named build. Confirm on an installed PC |
 | Barcode query, paging and per-page ACK | **Open:** synthetic replay only. The shipped two-way profile responds with AE |
 | Lab choice of one-way or two-way | **Closed:** `communication_type` |
-| Result identity recipe | **Open:** the configured key requires OBR-8. Confirm the fields and their behavior across resends and reruns on a 1200 |
+| Run evidence | **Open:** confirm how the serial number and observation end time behave across resends and reruns on a 1200. These fields are outside the repeat key. |
 | Report completion when OBR-25 is blank | **Open:** such results stay held |
 | Uncompleted-test uploads | **Open:** no dedicated wire marker documented |
 | Corrections and reruns | **Open:** no correction or rerun code documented; changed content is held |

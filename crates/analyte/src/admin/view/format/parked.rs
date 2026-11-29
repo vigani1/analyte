@@ -176,6 +176,9 @@ fn problem_words(problem: &Problem, at: Position) -> (Words, String) {
         Problem::IncompleteAstmReport => {
             tr("admin-the-analyzer-did-not-report-normal-completion").to_owned()
         }
+        Problem::PreliminaryAstmReport => {
+            tr("admin-the-analyzer-marked-the-report-preliminary").to_owned()
+        }
         Problem::DerivedStatusContract => derived_status().1.to_owned(),
     };
     (problem_title(problem), sentence)
@@ -243,6 +246,10 @@ fn problem_title(problem: &Problem) -> Words {
         Problem::IncompleteAstmReport => Words::of(
             tr("admin-incomplete-astm-report"),
             tr("admin-incomplete-astm-report-in-line"),
+        ),
+        Problem::PreliminaryAstmReport => Words::of(
+            tr("admin-preliminary-report"),
+            tr("admin-preliminary-report-in-line"),
         ),
         Problem::DepartureConflict => departure_title(),
         Problem::DerivedStatusContract => derived_status().0,

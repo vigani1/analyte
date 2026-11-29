@@ -214,10 +214,11 @@ nothing is written before **Save**.
    results to" picks one lab app from the [Lab apps page](#lab-apps-page). With
    only one, it is chosen already. With none, the page links to the Lab app
    page to add one first. Keys are not asked here. **Repeated results**
-   starts at **handle automatically (recommended)**; choose **always ask me**
-   to have every repeat of a measurement wait in Needs review
-   ([Repeated results](connect.md#repeated-results)). IHE LAW, POCT and
-   record-only connections do not ask it.
+   offers **always ask me** for machines without documented run evidence.
+   For eligible run-based recipes, **handle automatically** is the default and
+   staff may choose **always ask me** to review every repeat. IHE LAW, POCT
+   and record-only connections follow their own rules.
+   [Repeated results](connect.md#repeated-results)
 3. **Test (listen only).** **Start the test** opens the chosen port or address
    and listens. The test page first says in one sentence what it saw, for
    example "Receiving data from the machine, looks like ASTM", or "Nothing

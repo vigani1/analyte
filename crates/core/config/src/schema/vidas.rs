@@ -190,10 +190,13 @@ pub struct Settings {
     pub dilution_required_assays: Vec<Identifier>,
 }
 
-/// VIDAS result identity from the sample ID, assay and completion date and time.
+/// VIDAS result identity from the sample ID and assay, with optional run evidence.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VidasIdentity {
+    /// Use the sample and assay only, with staff review of every repeat.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_run_evidence: bool,
     /// Assigning namespace for the VIDAS sample ID used as order context.
     pub sample_namespace: Identifier,
     /// Manual evidence for this installed mapping.
