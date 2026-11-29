@@ -389,6 +389,8 @@ pub(in crate::admin) enum Problem {
     FormExpired,
     /// The setup step refused; nothing was changed. The detail says why, in words.
     Refused(String),
+    /// A recording could not be listed or de-identified; the detail says why.
+    Recording(String),
     /// A Needs review action ran into an error and changed nothing; the detail
     /// says why.
     Failed(String),
@@ -465,6 +467,7 @@ impl Problem {
             Self::ReadingNumber => StatusCode::BAD_REQUEST,
             Self::SignIn | Self::FormExpired => StatusCode::FORBIDDEN,
             Self::Refused(_)
+            | Self::Recording(_)
             | Self::Failed(_)
             | Self::AlreadyResolved
             | Self::NoSingleMessage(_) => StatusCode::CONFLICT,
@@ -519,6 +522,11 @@ impl Problem {
                         tr("admin-that-could-not-be-done")
                     }
                 },
+                format::sentence(why),
+            ),
+            Self::Recording(why) => (
+                tr("admin-recordings"),
+                tr("admin-that-could-not-be-done"),
                 format::sentence(why),
             ),
             Self::Failed(_) => (
@@ -578,7 +586,7 @@ impl Problem {
             Self::ReadingNotFound => Some(tr("admin-interpretation-not-found").into()),
             Self::SignIn => Some(tr("admin-authenticated-session-required").into()),
             Self::FormExpired => Some(tr("admin-authenticated-csrf-session-required").into()),
-            Self::Refused(_) => None,
+            Self::Refused(_) | Self::Recording(_) => None,
             Self::AlreadyResolved => Some(tr("admin-parked-item-already-resolved").into()),
             Self::Purged => Some(tr("admin-linked-receipt-purged-by-retention").into()),
             Self::NothingMore => Some(tr("admin-no-linked-raw-evidence-at-this-cursor").into()),

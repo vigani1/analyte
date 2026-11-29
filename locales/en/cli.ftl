@@ -506,7 +506,7 @@ cli-captures-stopped-early = { " " }(capture stopped early: incomplete)
 
 cli-captures-modified-unknown = unknown
 
-cli-deidentify-checklist = Review the copy before sharing; free-text fields were replaced.
+cli-deidentify-checklist = Comments inside results are kept as written. Review the copy before sharing it.
 
 cli-deidentify-unsupported = de-identify is not supported for { $protocol } recordings; nothing was written
 

@@ -1524,7 +1524,22 @@ admin-serial = serial { $serial }
 
 admin-port = port { $port }
 
-admin-kept-since-the-start-export-the-recordings-with-analyte = { $messages } kept, { $exchanges } since the start; export the recordings with analyte captures export
+admin-recording-counts = { $messages } kept, { $exchanges } since the start
+admin-recordings = Recordings
+admin-recording-copy-review = The copy replaces patient names, IDs and birth dates. Comments inside results are kept as written. Review the copy before sharing it.
+admin-recording-original-cli = Original recordings contain patient data. Export an original only from the command line.
+admin-recording-none = No recordings are stored for this machine.
+admin-recording-reason-hint = Enter a reason for the audit. Keep patient details out of the reason.
+admin-recording-file = File
+admin-recording-size = Size in bytes
+admin-recording-last-change = Last changed
+admin-recording-action = Action
+admin-recording-download = Download a de-identified copy
+admin-recording-copy-preparing = Preparing the copy…
+admin-recording-copy-ready = The copy is ready to save.
+admin-recording-download-failed = The copy could not be downloaded.
+admin-recording-reason-required = Enter a reason to download the copy.
+admin-recording-download-busy = Another copy is being prepared. Try again when it finishes.
 
 admin-refused-connections-from-the-last-at = Refused { $count } connections from { $peer }, the last at { $at }
 
