@@ -93,6 +93,7 @@ pub(super) struct Detail {
     pub(super) frame: Frame,
     pub(super) head: Head,
     pub(super) actions: Vec<Button>,
+    pub(super) recordings: Option<String>,
     pub(super) software: super::software_version::Software,
     pub(super) notices: Vec<Notice>,
     /// What to do for a machine that is not set up yet.

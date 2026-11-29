@@ -506,7 +506,7 @@ cli-captures-stopped-early = { " " }(regjistrimi ndaloi herët: i paplotë)
 
 cli-captures-modified-unknown = e panjohur
 
-cli-deidentify-checklist = Rishikojeni kopjen para se ta ndani; fushat me tekst të lirë u zëvendësuan.
+cli-deidentify-checklist = Komentet brenda rezultateve ruhen siç janë shkruar. Rishikojeni kopjen para se ta ndani.
 
 cli-deidentify-unsupported = anonimizimi nuk mbështetet për regjistrimet { $protocol }; asgjë nuk u shkrua
 
