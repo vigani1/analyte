@@ -26,7 +26,7 @@ pub(crate) struct Declaration {
     selector: Selector,
     source: Identifier,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    bands: BTreeMap<ChoiceName, Vec<Identifier>>,
+    pub(crate) bands: BTreeMap<ChoiceName, Vec<Identifier>>,
 }
 
 /// Software version coverage for the settings in use.
@@ -83,7 +83,7 @@ pub fn reported(raw: &[u8]) -> Option<Identifier> {
     Identifier::new(std::str::from_utf8(raw).ok()?).ok()
 }
 
-fn validate(document: &MachineDocument, path: &str) -> Result<(), Error> {
+pub(crate) fn validate(document: &MachineDocument, path: &str) -> Result<(), Error> {
     let Some(declaration) = &document.software_version else {
         return Ok(());
     };

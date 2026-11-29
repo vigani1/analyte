@@ -196,6 +196,7 @@ fn ask_recording(
     ask: Ask,
 ) -> Result<bool, Failure> {
     let empty = |value: &Option<String>| value.as_deref().is_none_or(|v| v.trim().is_empty());
+    let choice = definition.recording_choice();
     let mut asked = false;
     match definition.protocol.as_str() {
         "autolyser" => {
@@ -210,11 +211,7 @@ fn ask_recording(
                     ],
                 ))?;
             }
-            if let Some(choice) =
-                analyte_config::recording::autolyser_serial_reports(&definition.choices)
-            {
-                asked |= ask_choices(std::slice::from_ref(choice), draft, ask)?;
-            } else if empty(&draft.controls) {
+            if choice.is_none() && empty(&draft.controls) {
                 asked = true;
                 let options =
                     [("yes", tr("setup-yes")), ("no", tr("setup-no"))].map(|(value, label)| {
@@ -245,6 +242,9 @@ fn ask_recording(
             )?;
         }
         _ => {}
+    }
+    if let Some(choice) = choice {
+        asked |= ask_choices(std::slice::from_ref(choice), draft, ask)?;
     }
     if let Some(mode) = &definition.analyzer_mode
         && empty(&draft.analyzer_mode)

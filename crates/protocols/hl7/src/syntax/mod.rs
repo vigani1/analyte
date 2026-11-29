@@ -172,8 +172,16 @@ pub enum ControlProfile {
     Standard,
     /// Original-mode capture acknowledgments from the routing header alone.
     RecordOnly,
+    /// Capture with the documented MSH-16 category for ORU^R01 replies.
+    RecordOnlyCategorized,
     /// HL7 2.3.1 ORU^R01 with a documented MSH-16 message category.
     Msh16MessageCategory,
+}
+
+impl ControlProfile {
+    pub(crate) const fn records_only(self) -> bool {
+        matches!(self, Self::RecordOnly | Self::RecordOnlyCategorized)
+    }
 }
 /// Whether a received LAW MSH-7 may omit its UTC offset (IHE `PaLM` TF-2b §C.4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -371,7 +379,7 @@ impl Message {
                 field: 12,
             });
         }
-        if !law && options.control == ControlProfile::RecordOnly {
+        if !law && options.control.records_only() {
             return Ok(message);
         }
         let charset = text::declared_charset(msh, version_id, options, law)?;
@@ -450,9 +458,7 @@ impl Message {
                         field: number,
                     });
                 }
-                if options.control != ControlProfile::RecordOnly
-                    && options.escapes == EscapePolicy::Reject
-                {
+                if !options.control.records_only() && options.escapes == EscapePolicy::Reject {
                     validate_escapes(value.raw, delimiters, position, number)?;
                 }
             }

@@ -51,17 +51,20 @@ pub(super) fn render_connection(
         how,
         inputs,
         choices: if records_only {
-            analyte_config::recording::autolyser_serial_reports(&model.details.choices).map_or_else(
-                Vec::new,
-                |choice| {
-                    let saved = super::plan::recording::saved(current_site, choice.name.as_str());
+            model
+                .details
+                .recording_choice()
+                .map_or_else(Vec::new, |choice| {
+                    let saved = super::plan::recording::saved(
+                        current_site,
+                        super::plan::recording::answer_key(choice),
+                    );
                     let saved: Vec<_> = saved
                         .map(|value| (choice.name.to_string(), value))
                         .into_iter()
                         .collect();
                     choice_fields(std::slice::from_ref(choice), &saved, draft)
-                },
-            )
+                })
         } else {
             choice_fields(&model.details.choices, &choices::saved(current_site), draft)
         },
