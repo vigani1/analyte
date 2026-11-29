@@ -51,6 +51,10 @@ const MARKER: &str = "measurement_marker";
 const CARET_PATIENT: &str = "O|1|000aBc|7^A1^1^^SAMPLE^NORMAL||||||||X";
 const SLASH_PATIENT: &str = "O|1|000aBc|7^A1^1^^S1^SC||||||||N";
 
+fn normal_completion(layout: &str) -> &'static str {
+    if layout == CARET { "" } else { "N" }
+}
+
 // Roche e 411 HIM v2.3 section 6 Table 18 (p. 41) and v2.2 section E, R.9.
 #[test]
 fn elecsys_keeps_source_status_without_claiming_finality() -> TestResult {
@@ -66,7 +70,7 @@ fn elecsys_keeps_source_status_without_claiming_finality() -> TestResult {
             CARET,
             CARET_PATIENT,
             &format!("R|1|^^^SYN^1^0|0.12|mg/L||||{source}\r"),
-            "N",
+            "",
             None,
         )?;
         let part = first(&output)?;
@@ -93,7 +97,7 @@ fn qualitative_code_and_cutoff_keep_distinct_meanings() -> TestResult {
                 layout,
                 order,
                 &format!("R|1|^^^{code}|{original}\r"),
-                "N",
+                normal_completion(layout),
                 Some("coded"),
             )?;
             let part = first(&output)?;
@@ -193,7 +197,7 @@ fn unambiguous_values_need_no_installed_assay_table() -> TestResult {
             layout,
             order,
             &format!("R|1|^^^{code}|{original}\r"),
-            "N",
+            normal_completion(layout),
             None,
         )?;
         let value = first(&output)?.values.as_slice().first().ok_or("value")?;
@@ -202,7 +206,7 @@ fn unambiguous_values_need_no_installed_assay_table() -> TestResult {
             matches!(value.parsed(), ValueInterpretation::Numeric(n) if n.comparator == Some(Comparator::Less))
         );
     }
-    let output = upload(CARET, CARET_PATIENT, "R|1|^^^SYN^1^0|1^0.92\r", "N", None)?;
+    let output = upload(CARET, CARET_PATIENT, "R|1|^^^SYN^1^0|1^0.92\r", "", None)?;
     let value = first(&output)?.values.as_slice().first().ok_or("value")?;
     assert_eq!(
         value.parsed(),
@@ -222,7 +226,7 @@ fn seven_spaces_are_absent_instead_of_a_numeric_value() -> TestResult {
             layout,
             order,
             &format!("R|1|^^^{code}|       \r"),
-            "N",
+            normal_completion(layout),
             Some("numeric"),
         )?;
         let value = first(&output)?.values.as_slice().first().ok_or("value")?;
@@ -232,7 +236,7 @@ fn seven_spaces_are_absent_instead_of_a_numeric_value() -> TestResult {
             layout,
             order,
             &format!("R|1|^^^{code}|1^       \r"),
-            "N",
+            normal_completion(layout),
             Some("coded"),
         )?;
         let cutoff = first(&output)?
@@ -262,7 +266,7 @@ fn dilution_preserves_both_indicators_without_multiplying() -> TestResult {
             layout,
             order,
             &format!("R|1|^^^{code}|0.12\r"),
-            "N",
+            normal_completion(layout),
             Some("numeric"),
         )?;
         let part = first(&output)?;
@@ -304,7 +308,7 @@ fn result_alarms_keep_the_dialects_own_number_and_comment() -> TestResult {
             layout,
             order,
             &format!("R|1|^^^{code}|0.12\rC|1|I|{comment}|I\r"),
-            "N",
+            normal_completion(layout),
             Some("numeric"),
         )?;
         let part = first(&output)?;

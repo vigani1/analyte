@@ -413,6 +413,7 @@ impl From<&analyte_model::ResultDetails> for super::ResultDetails {
                 }
             }),
             specimen_descriptor: v.specimen_descriptor.as_ref().map(Into::into),
+            instrument_specimen_type: v.instrument_specimen_type.as_ref().map(Into::into),
             report_status: v.report_status.as_ref().map(Into::into),
             cutoff_index: v.cutoff_index.as_ref().map(Into::into),
             message_code: v.message_code.as_ref().map(Into::into),

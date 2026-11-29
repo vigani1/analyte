@@ -267,7 +267,6 @@ pub(crate) fn enrich(
             }
             part.status = ResultStatus::Unknown;
             part.qc_class = QcClass::Unknown;
-            record_completion(source, details, output)?;
         }
         AstmResultLayout::CaretDilutionAndAlarm
         | AstmResultLayout::SlashDilutionAndAlarmCode
@@ -292,31 +291,53 @@ pub(crate) fn enrich(
             }
             part.dilution = dilution(source, index, layout, details)?;
             details.alarms = alarms(source, index, uses_slash(layout), output)?;
-            details.specimen_descriptor = source
+            let sample_type = source
                 .present(source.component(order, 4, 1, 5)?)
                 .map(|raw| text(&raw, source.position(order, 4)))
                 .transpose()?;
+            if uses_slash(layout) {
+                // HIM v2.3 Table 16 note 2. The separate descriptor takes
+                // precedence for a specimen, while QC markers govern controls.
+                details.instrument_specimen_type = sample_type;
+                details.specimen_descriptor = source_text(source, order, 16)?;
+            } else {
+                details.specimen_descriptor = sample_type;
+            }
         }
     }
-    Ok(())
+    record_completion(source, layout, details, output)
 }
 
 fn record_completion(
     source: &Source<'_>,
+    layout: AstmResultLayout,
     details: &mut ResultDetails,
     output: &mut Output,
 ) -> Result<(), Error> {
     let index = source.nodes.len().saturating_sub(1);
-    if source.nodes.get(index).is_some_and(|node| node.name == "L") {
+    let terminated = source.nodes.get(index).is_some_and(|node| node.name == "L");
+    if terminated {
         details.termination = source
             .raw(index, 3)?
             .map(|raw| text(&raw, source.position(index, 3)))
             .transpose()?;
     }
-    let completion = match details.termination.as_ref().map(SourceText::as_str) {
-        Some("N") => ReportCompletion::Normal,
-        Some("T") => ReportCompletion::SenderAborted,
-        _ => ReportCompletion::Unknown,
+    let code = details.termination.as_ref().map(SourceText::as_str);
+    let normal = match layout {
+        // HIM v2.3 Tables 12–13 and §7: Elecsys omits a normal upload code.
+        AstmResultLayout::CaretDilutionAndAlarm => {
+            terminated && code.unwrap_or_default().is_empty()
+        }
+        AstmResultLayout::MeasurementMarker
+        | AstmResultLayout::SlashDilutionAndAlarmCode
+        | AstmResultLayout::SlashDilutionAndAlarmCodeWithQcLot => code == Some("N"),
+    };
+    let completion = if normal {
+        ReportCompletion::Normal
+    } else if layout == AstmResultLayout::MeasurementMarker && code == Some("T") {
+        ReportCompletion::SenderAborted
+    } else {
+        ReportCompletion::Unknown
     };
     details.completion = Some(completion);
     if completion != ReportCompletion::Normal {

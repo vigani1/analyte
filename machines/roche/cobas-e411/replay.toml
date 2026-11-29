@@ -7,7 +7,7 @@ receipts = 2
 results = 1
 deliveries = 1
 
-# HIM v2.3 section 3 Table 3 and section 6 Table 16: retain the whole lot-mode label.
+# HIM v2.3 §3 Table 3, §6 Table 16 and §7 p. 53: keep the lot-mode label and both specimen fields.
 ["cobas-qc-lot.rec.jsonl".choices]
 protocol_type = "cobas_qc_lot"
 software_version = "him_v22_v23"
@@ -17,6 +17,12 @@ receipts = 1
 results = 1
 deliveries = 0
 
+# O.16 is also present in the manual's control-name upload (§7 p. 53).
+["cobas-qc-lot.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].qc_class" = "Control"
+"$.outcome.Results[0].parts[0].details.specimen_descriptor" = "1"
+"$.outcome.Results[0].parts[0].details.instrument_specimen_type" = "QC"
+
 ["cobas-qc.rec.jsonl".choices]
 protocol_type = "cobas"
 software_version = "him_v22_v23"
@@ -25,6 +31,11 @@ software_version = "him_v22_v23"
 receipts = 1
 results = 1
 deliveries = 0
+
+["cobas-qc.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].qc_class" = "Control"
+"$.outcome.Results[0].parts[0].details.specimen_descriptor" = "1"
+"$.outcome.Results[0].parts[0].details.instrument_specimen_type" = "QC"
 
 # HIM v2.3 §5 (p. 14) and §7 (pp. 49–50): inbound packing is model-wide.
 ["cobas-query-refusal.rec.jsonl".choices]
@@ -64,6 +75,26 @@ receipts = 1
 results = 1
 deliveries = 1
 
+# HIM v2.3 §6 Tables 12–13 and §7 pp. 51–53: N completes the cobas upload.
+["cobas-upload.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.termination" = "N"
+"$.outcome.Results[0].parts[0].details.completion" = "Normal"
+
+# HIM v2.3 §6 Table 16 note 2: O.16 takes precedence for a non-QC specimen.
+["cobas-specimen-disagreement.rec.jsonl".choices]
+protocol_type = "cobas"
+software_version = "him_v22_v23"
+
+["cobas-specimen-disagreement.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 1
+
+["cobas-specimen-disagreement.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].qc_class" = "Patient"
+"$.outcome.Results[0].parts[0].details.specimen_descriptor" = "2"
+"$.outcome.Results[0].parts[0].details.instrument_specimen_type" = "S1"
+
 ["elecsys-query-reply.rec.jsonl"]
 order_profile = "elecsys"
 
@@ -79,3 +110,37 @@ software_version = "him_v22_v23"
 receipts = 1
 results = 1
 deliveries = 1
+
+# HIM v2.3 §6 Tables 12–13 and §7 pp. 51–53: Elecsys completes with a blank L.3.
+["elecsys-upload.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.termination" = ""
+"$.outcome.Results[0].parts[0].details.completion" = "Normal"
+
+# HIM v2.3 §6 Tables 12–13: E is an error and Z has no defined upload meaning.
+["elecsys-completion-error.rec.jsonl".choices]
+protocol_type = "elecsys"
+software_version = "him_v22_v23"
+
+["elecsys-completion-error.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+
+["elecsys-completion-error.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.termination" = "E"
+"$.outcome.Results[0].parts[0].details.completion" = "Unknown"
+
+["elecsys-completion-unknown.rec.jsonl".choices]
+protocol_type = "elecsys"
+software_version = "him_v22_v23"
+
+["elecsys-completion-unknown.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+
+["elecsys-completion-unknown.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].details.termination" = "Z"
+"$.outcome.Results[0].parts[0].details.completion" = "Unknown"

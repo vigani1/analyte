@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Roche cobas e 411 Setup validates the documented serial options. Uploads
+  with error or unknown terminators go to Needs review, and both source
+  specimen codes are retained with the documented cobas precedence.
+
 - ASTM receive replies share one deadline across storage and the write. An
   acknowledged Biolyte ENQ retry starts a fresh first-frame window.
 
