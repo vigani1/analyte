@@ -153,13 +153,16 @@ pub(crate) fn response_budget(
     let StreamKind::Serial(serial) = transport.kind() else {
         return Ok(cap_ms);
     };
-    let bits = 1
-        + u32::from(serial.data_bits)
-        + u32::from(serial.parity != Parity::None)
-        + u32::from(serial.stop_bits);
-    let bytes = u32::try_from(analyte_framing::autolyser::MAX_ENVELOPE)
-        .expect("the Autolyser envelope fits u32");
-    let budget = (bytes * bits * 1000).div_ceil(serial.baud) + 5000;
+    let bits = 1_u32
+        .saturating_add(u32::from(serial.data_bits))
+        .saturating_add(u32::from(serial.parity != Parity::None))
+        .saturating_add(u32::from(serial.stop_bits));
+    let bytes = u32::try_from(analyte_framing::autolyser::MAX_ENVELOPE).unwrap_or(u32::MAX);
+    let budget = bytes
+        .saturating_mul(bits)
+        .saturating_mul(1000)
+        .div_ceil(serial.baud)
+        .saturating_add(5000);
     if budget > cap_ms {
         return Err(Error::AutolyserSerialResponse {
             path: path.into(),

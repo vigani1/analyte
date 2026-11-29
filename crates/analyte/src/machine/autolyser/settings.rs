@@ -69,8 +69,8 @@ mod tests {
             dialog.step(Duration::ZERO, Event::Poll(Request::Next))?;
             dialog.step(Duration::ZERO, Event::Byte(6))?;
             for (offset, byte) in (1u64..).zip(report.iter().copied()) {
-                let arrival = Duration::from_secs(3)
-                    + Duration::from_micros((offset * 10 * 1_000_000).div_ceil(9600));
+                let wire_us = offset.saturating_mul(10_000_000).div_ceil(9600);
+                let arrival = Duration::from_secs(3).saturating_add(Duration::from_micros(wire_us));
                 let actions = dialog.step(arrival, Event::Byte(byte))?;
                 if let [Action::Store(token, bytes), ..] = actions.as_slice() {
                     assert_eq!(bytes, &report);
