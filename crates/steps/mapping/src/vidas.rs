@@ -1,6 +1,7 @@
 //! Maps VIDAS codes, original values and outgoing work.
 use crate::inbound::evidence::{
-    Error, map_part, map_result, map_test, map_units, push_result, sample_test_identity,
+    Error, absent_vendor_processing, map_part, map_result, map_test, map_units, push_result,
+    sample_test_identity,
 };
 use crate::orders::codes::{self, map_priority};
 use crate::orders::{AppOrder, map_patient};
@@ -9,9 +10,9 @@ use analyte_vidas::syntax::Subject;
 
 use analyte_model::{
     Dilution, DilutionApplied, EvidenceList, Identifier, IdentityStatus, NamedSourceTime,
-    NamespacedId, ObservationIdentity, QcClass, Reason, ResultDetails, ResultIdentity, ResultValue,
-    SampleId, SampleIdentity, SampleSource, SourceText, SourceTime, TimePrecision, Units,
-    ValueInterpretation,
+    NamespacedId, ObservationIdentity, ProcessingMode, QcClass, Reason, ResultDetails,
+    ResultIdentity, ResultValue, SampleId, SampleIdentity, SampleSource, SourceText, SourceTime,
+    TimePrecision, Units, ValueInterpretation,
 };
 /// Maps VIDAS values and resolves identity from the configured source evidence.
 /// # Errors
@@ -78,6 +79,9 @@ pub fn map(
             )
         }
     };
+    // BCI Link rev C, pp. 4-5 to 4-7: the result has no processing-mode field.
+    let processing =
+        absent_vendor_processing(machine.patient_work(), source.qc_class == QcClass::Control);
     if machine
         .settings()
         .codes()
@@ -89,17 +93,22 @@ pub fn map(
             record: 1,
             field: 0,
         };
-        // BCI Link rev C, pp. 4-5 to 4-7: the result has no processing-mode field.
-        crate::finding(&mut output, position, crate::Problem::UnknownProcessing)?;
+        if processing == ProcessingMode::Unknown {
+            crate::finding(&mut output, position, crate::Problem::UnknownProcessing)?;
+        }
         // Keep an unrecognized reported time visible after removing it from the key.
         if completion.time.precision == TimePrecision::Unknown
-            && !completion.time.original.as_str().trim().is_empty()
+            && (processing == ProcessingMode::ProductionFromLabSetup
+                || !completion.time.original.as_str().trim().is_empty())
         {
             crate::finding(&mut output, position, crate::Problem::InvalidTime)?;
         }
     }
     source.times = EvidenceList::new(vec![completion])?;
-    push_result(&mut output, map_result(receipt, sample, source, identity)?)?;
+    push_result(
+        &mut output,
+        map_result(receipt, sample, source, identity, processing)?,
+    )?;
     Ok(output)
 }
 

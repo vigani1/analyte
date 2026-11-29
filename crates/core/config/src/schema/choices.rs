@@ -1,7 +1,7 @@
 //! Holds the choices a machine definition declares and the lab's selections of them (ADR 0032).
 //!
-//! A choice is a setting the analyzer itself offers (a mode on its own screen)
-//! or the installed software version. Each value names a closed set of
+//! A choice can describe the analyzer's settings or version, or confirm how
+//! the lab uses the connection. Each value names a closed set of
 //! existing building blocks; nothing here is a field path or an expression.
 use super::{AckPoint, Encoding, Mappings, VidasSampleLimit, VidasUploadLayout};
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ pub const MAX_CHOICES: usize = 16;
 /// Most values one choice offers.
 pub const MAX_CHOICE_VALUES: usize = 16;
 /// Most combinations of values a definition may offer; each is checked at load.
-pub const MAX_CHOICE_COMBINATIONS: usize = 64;
+pub const MAX_CHOICE_COMBINATIONS: usize = 72;
 
 /// A choice or value name: 1 to 64 lower-case ASCII letters, digits, `-` or
 /// `_`, starting with a letter or digit, so it is the same key in the site
@@ -107,7 +107,7 @@ impl From<ChoiceLabel> for String {
     }
 }
 
-/// Whether the lab is choosing an analyzer mode or identifying its software.
+/// The kind of information a choice asks the lab to provide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChoiceKind {
@@ -117,6 +117,19 @@ pub enum ChoiceKind {
     /// its values are version bands and may include an unchecked version.
     /// At most one per definition.
     SoftwareVersion,
+    /// The lab confirms how this connection is used.
+    PatientWork,
+}
+
+/// The lab's answer for a connection whose upload format has no processing mode.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PatientWork {
+    /// The lab confirms that the connection is used only for patient work.
+    Yes,
+    /// The lab cannot confirm exclusive use for patient work.
+    #[default]
+    NoOrNotSure,
 }
 
 /// Whether a software version choice value is covered by a manual.
@@ -215,6 +228,8 @@ pub enum ChoiceBlock {
     AutolyserDownload,
     /// The protocol's character encoding.
     Encoding,
+    /// Whether the lab confirms this connection is used only for patient work.
+    PatientWork,
 }
 
 impl ChoiceBlock {
@@ -232,6 +247,7 @@ impl ChoiceBlock {
             Self::AutolyserRecovery => "autolyser.recover_last_on_poll",
             Self::AutolyserDownload => "autolyser.download",
             Self::Encoding => "syntax.encoding",
+            Self::PatientWork => "patient_work",
         }
     }
 }
@@ -269,6 +285,9 @@ pub struct ChoiceValue {
     /// Selects the protocol's existing encoding.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub encoding: Option<Encoding>,
+    /// The explicit patient-work answer that this value supplies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patient_work: Option<PatientWork>,
 }
 
 impl ChoiceValue {
@@ -294,6 +313,7 @@ impl ChoiceValue {
             ),
             (autolyser.download.is_some(), ChoiceBlock::AutolyserDownload),
             (self.encoding.is_some(), ChoiceBlock::Encoding),
+            (self.patient_work.is_some(), ChoiceBlock::PatientWork),
         ]
         .into_iter()
         .filter_map(|(set, block)| set.then_some(block))

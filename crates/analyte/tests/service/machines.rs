@@ -3,7 +3,7 @@ use super::machine_identity::{has_measurement_recipe, replay_identity};
 use super::*;
 use analyte_config::{ChoiceKind, DefinitionDetails, Draft, EvidenceLevel, VersionEvidence};
 use analyte_fixtures::ConfigEdit as _;
-use analyte_transport::recording::{self, Direction, Event, Header};
+use analyte_transport::recording::{self, Direction, Event, Header, Link};
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::PathBuf};
 use tokio::io::AsyncWriteExt as _;
@@ -534,7 +534,16 @@ async fn shipped_identity_recipes_reconcile_first_results_and_repeats() -> Resul
                 }
                 checked_review = true;
             }
-            if !has_measurement_recipe(stack) {
+            // The prior identity replays use the unconfirmed setting. Confirmed
+            // patient delivery and repeat review are covered by patient-work-repeat.
+            if !has_measurement_recipe(stack)
+                || answers
+                    .choices
+                    .as_ref()
+                    .and_then(|choices| choices.get("patient_work"))
+                    .and_then(toml::Value::as_str)
+                    == Some("yes")
+            {
                 continue;
             }
             replay_machine(
@@ -560,6 +569,48 @@ async fn shipped_identity_recipes_reconcile_first_results_and_repeats() -> Resul
         sample_and_test.is_empty(),
         "missing reviewed definitions: {sample_and_test:?}"
     );
+    Ok(())
+}
+
+// ADR 0040; BCI Link rev C pp. 4-5 to 4-7; Autolyser Operator's Manual Rev18 section 23.2.
+#[test]
+fn only_vidas_and_autolyser_require_a_patient_work_answer() -> Result<(), Error> {
+    for definition in shipped_definitions()? {
+        let choice = definition
+            .details
+            .choices
+            .iter()
+            .find(|c| c.kind == ChoiceKind::PatientWork);
+        let expected = matches!(
+            definition
+                .model
+                .to_str()
+                .map(|p| p.replace('\\', "/"))
+                .as_deref(),
+            Some("biomerieux/vidas" | "dialab/autolyser")
+        );
+        assert_eq!(choice.is_some(), expected, "{}", definition.model.display());
+        if let Some(choice) = choice {
+            assert!(choice.suggested.is_none());
+            let mut answers = definition
+                .combinations()
+                .into_iter()
+                .next()
+                .ok_or("missing answers")?;
+            answers
+                .choices
+                .as_mut()
+                .ok_or("missing choices")?
+                .remove("patient_work");
+            let error = definition
+                .validate(&answers)
+                .expect_err("the answer must be explicit");
+            assert!(
+                error.to_string().contains("choices.patient_work: no value"),
+                "{error}"
+            );
+        }
+    }
     Ok(())
 }
 
@@ -1526,15 +1577,7 @@ async fn replay_ready_events(
     if let Some(incoming) = incoming {
         replay_file(path, incoming, events).await?;
     } else {
-        let mut peer = connect(path, "fixture").await?;
-        let replayed = analyte_sim::replay(&mut peer, events, &header.exceptions, deadline).await;
-        check_replies(replayed, answers.expected_gap.as_ref())?;
-        if answers.interpretation.is_some() {
-            peer.shutdown().await?;
-            let mut extra = [0];
-            let read = tokio::time::timeout(HANG_GUARD, peer.read(&mut extra)).await??;
-            assert_eq!(read, 0, "unscripted host byte: {extra:02x?}");
-        }
+        replay_ready_streams(path, events, header, answers, deadline).await?;
     }
     if answers.order_profile.is_some() {
         wait_database_count(
@@ -1547,6 +1590,49 @@ async fn replay_ready_events(
     }
     if let Some(expected) = &answers.interpretation {
         verify_interpretation(path, expected, events).await?;
+    }
+    Ok(())
+}
+
+async fn replay_ready_streams(
+    path: &Path,
+    events: &[Event],
+    header: &Header,
+    answers: &ReplaySettings,
+    deadline: Duration,
+) -> Result<(), Error> {
+    if header
+        .exceptions
+        .iter()
+        .any(|exception| exception.event >= events.len())
+    {
+        return Err("replay exception points outside the recording".into());
+    }
+    let mut start: usize = 0;
+    for session in events.split_inclusive(|event| event.link == Some(Link::Disconnect)) {
+        let exceptions: Vec<_> = header
+            .exceptions
+            .iter()
+            .filter_map(|exception| {
+                let event = exception.event.checked_sub(start)?;
+                (event < session.len()).then(|| recording::Exception {
+                    event,
+                    ..exception.clone()
+                })
+            })
+            .collect();
+        let mut peer = connect(path, "fixture").await?;
+        let replayed = analyte_sim::replay(&mut peer, session, &exceptions, deadline).await;
+        check_replies(replayed, answers.expected_gap.as_ref())?;
+        if answers.interpretation.is_some() {
+            peer.shutdown().await?;
+            let mut extra = [0];
+            let read = tokio::time::timeout(HANG_GUARD, peer.read(&mut extra)).await??;
+            assert_eq!(read, 0, "unscripted host byte: {extra:02x?}");
+        }
+        start = start
+            .checked_add(session.len())
+            .ok_or("replay event index overflow")?;
     }
     Ok(())
 }

@@ -1341,3 +1341,9 @@ setup-secret-missing = kredenciali { $name } mungon ose është bosh
 setup-secret-invalid = kredenciali { $name } është i pavlefshëm
 
 setup-config-startup-timeout-range = store.startup_timeout_seconds duhet të jetë nga 30 deri në 3600 sekonda
+
+setup-patient-work-question = A përdoret kjo lidhje vetëm për analizat e pacientëve? (Nëpërmjet saj nuk dërgohen rezultate nga prova, trajnime apo demonstrime.)
+setup-patient-work-yes = Po, vetëm për analizat e pacientëve
+setup-patient-work-warning = Laboratori konfirmon se kjo lidhje nuk përdoret për prova ose trajnime. Nëse përdoret për to, ato rezultate mund të mbërrijnë në aplikacionin e laboratorit si rezultate pacientësh.
+setup-patient-work-no = Jo ose nuk jam i sigurt
+setup-patient-work-confirm-with-lab = Konfirmojeni me laboratorin.

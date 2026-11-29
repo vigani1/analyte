@@ -8,6 +8,8 @@ pub enum ProcessingMode {
     Unknown,
     /// Eligible for production delivery.
     Production,
+    /// Production for an upload with no wire mode, based on the lab's Setup answer.
+    ProductionFromLabSetup,
     /// Training evidence only.
     Training,
     /// Debugging evidence only.
@@ -20,7 +22,7 @@ impl ProcessingMode {
     /// Only production mode is eligible for production delivery.
     #[must_use]
     pub fn may_deliver_to_production(self) -> bool {
-        self == Self::Production
+        matches!(self, Self::Production | Self::ProductionFromLabSetup)
     }
 }
 

@@ -1354,3 +1354,9 @@ setup-secret-missing = la credencial { $name } falta o está vacía
 setup-secret-invalid = la credencial { $name } no es válida
 
 setup-config-startup-timeout-range = store.startup_timeout_seconds debe estar entre 30 y 3600 segundos
+
+setup-patient-work-question = ¿Se usa esta conexión exclusivamente para análisis de pacientes? (No se envían análisis de prueba, formación ni demostración por esta conexión.)
+setup-patient-work-yes = Sí, solo para análisis de pacientes
+setup-patient-work-warning = El laboratorio confirma que no se envían análisis de prueba ni de formación por esta conexión. Si se envían, sus resultados pueden llegar a la aplicación del laboratorio como resultados de pacientes.
+setup-patient-work-no = No o no estoy seguro
+setup-patient-work-confirm-with-lab = Confírmelo con el laboratorio.

@@ -556,6 +556,8 @@ pub(super) struct Saved {
     pub(super) cable: Option<String>,
     /// The model's own choices in words; none when it declares none.
     pub(super) choices: Option<String>,
+    /// Stable site answer for the audit row, when the definition requests it.
+    patient_work: Option<analyte_config::ChoiceName>,
     /// How repeated results are handled, where the model asks it (ADR 0035).
     pub(super) repeated_results: Option<RepeatedResults>,
     /// The save moved a lab app into `lab-apps.toml`.
@@ -567,8 +569,13 @@ impl Saved {
     /// The audit reason: the connection and the lab app saved through `via`.
     pub(super) fn reason(&self, via: Via) -> String {
         format!(
-            "{} saved: {}{}{}{}, {}{}",
+            "{} saved: {}{}{}{}{}, {}{}",
             via.machines(),
+            // Keep the confirmation before the human-readable settings, which can be truncated.
+            self.patient_work
+                .as_ref()
+                .map(|answer| format!("patient_work={answer}, "))
+                .unwrap_or_default(),
             site::describe(&self.connection),
             self.cable
                 .as_deref()
@@ -636,6 +643,13 @@ pub(super) fn save_blocking(
         lab_app: plan.validated.effective().site().destination.clone(),
         cable,
         choices,
+        patient_work: plan
+            .validated
+            .effective()
+            .choices()
+            .iter()
+            .find(|choice| choice.kind == analyte_config::ChoiceKind::PatientWork)
+            .map(|choice| choice.value.clone()),
         repeated_results: plan.validated.effective().repeated_results(),
         moved,
         backups: written.backups,
