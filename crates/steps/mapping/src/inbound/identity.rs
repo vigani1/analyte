@@ -5,6 +5,9 @@ use crate::{Error, Output, Problem, finding, identifier, text};
 use analyte_config::{NoSubId, OrderNamespace, SubId};
 use analyte_model::{NamespacedId, ObservationIdentity, SampleId, SampleIdentity, SampleSource};
 
+// The literal cannot collide with the length-prefixed source run encoding.
+pub(crate) const NO_RUN_EVIDENCE: &str = "no-run-evidence";
+
 pub(crate) fn sample(
     source: &Source<'_>,
     index: usize,
@@ -13,7 +16,10 @@ pub(crate) fn sample(
 ) -> Result<Option<SampleIdentity>, Error> {
     let selection = &config.mappings.sample;
     let position = source.selection_position(index, &selection.field)?;
-    let Some(value) = source.present(source.selected(index, &selection.field)?) else {
+    let Some(value) = source
+        .present(source.selected(index, &selection.field)?)
+        .filter(|value| !value.trim().is_empty())
+    else {
         finding(output, position, Problem::MissingSample)?;
         return Ok(None);
     };
@@ -53,27 +59,18 @@ pub(crate) fn observation(
         };
         return law_observation(source, index, config, code, output, observation);
     }
-    let settings = &config.mappings.identity;
-    if let Some(profile) = &config.mappings.astm_results {
-        let undeclared_rerun = crate::astm::results::uses_slash(profile.layout)
-            && source.raw(index, 9)?.as_deref() == Some("C")
-            && !settings
-                .rerun_status_codes
-                .iter()
-                .any(|code| code.as_str() == "C");
-        if settings.evidence.is_none() || settings.run.is_empty() || undeclared_rerun {
-            // An upload layout describes syntax, and cannot qualify a stable measurement key.
-            finding(
-                output,
-                source.position(index, 3),
-                Problem::MissingIdentity {
-                    setting: crate::IdentitySetting::Run,
-                },
-            )?;
-            return Ok(None);
-        }
+    if lacks_astm_identity(source, index, config)? {
+        finding(
+            output,
+            source.position(index, 3),
+            Problem::MissingIdentity {
+                setting: crate::IdentitySetting::Run,
+            },
+        )?;
+        return Ok(None);
     }
-    let sample = if settings.evidence.is_some() {
+    let settings = &config.mappings.identity;
+    let sample = if settings.evidence.is_some() || settings.no_run_evidence {
         let Some(sample) = sample else {
             finding(
                 output,
@@ -103,7 +100,11 @@ pub(crate) fn observation(
             }
         }
     };
-    let order_id = required(&settings.order_id, crate::IdentitySetting::OrderId)?;
+    let order_id = if let Some(id) = sample.filter(|_| settings.no_run_evidence) {
+        id.to_owned()
+    } else {
+        required(&settings.order_id, crate::IdentitySetting::OrderId)?
+    };
     let namespace = match &settings.order_namespace {
         OrderNamespace::Fixed { fixed } => fixed.as_str().to_owned(),
         OrderNamespace::Field { field } => required(field, crate::IdentitySetting::OrderNamespace)?,
@@ -123,13 +124,17 @@ pub(crate) fn observation(
     Ok(Some(ObservationIdentity {
         code,
         sub_id: text(&sub_id, position)?,
-        run: crate::identity_run(
-            &sample
-                .into_iter()
-                .chain(run.iter().map(String::as_str))
-                .collect::<Vec<_>>(),
-        )
-        .map_err(|source| Error::Text { position, source })?,
+        run: if settings.no_run_evidence {
+            text(NO_RUN_EVIDENCE, position)?
+        } else {
+            crate::identity_run(
+                &sample
+                    .into_iter()
+                    .chain(run.iter().map(String::as_str))
+                    .collect::<Vec<_>>(),
+            )
+            .map_err(|source| Error::Text { position, source })?
+        },
         order: NamespacedId {
             value: identifier(
                 &order_id,
@@ -138,6 +143,27 @@ pub(crate) fn observation(
             namespace: identifier(&namespace, position)?,
         },
     }))
+}
+
+fn lacks_astm_identity(
+    source: &Source<'_>,
+    index: usize,
+    config: &RecordSettings<'_>,
+) -> Result<bool, Error> {
+    let Some(profile) = &config.mappings.astm_results else {
+        return Ok(false);
+    };
+    let settings = &config.mappings.identity;
+    // The report layout alone cannot qualify a measurement key.
+    if !settings.no_run_evidence && (settings.evidence.is_none() || settings.run.is_empty()) {
+        return Ok(true);
+    }
+    Ok(crate::astm::results::uses_slash(profile.layout)
+        && source.raw(index, 9)?.as_deref() == Some("C")
+        && !settings
+            .rerun_status_codes
+            .iter()
+            .any(|code| code.as_str() == "C"))
 }
 
 // TF-2b 3.29.4/B.3: preserve the complete OG, not just its first component.

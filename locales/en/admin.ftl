@@ -450,7 +450,7 @@ admin-help-case-correction = Correction
 
 admin-help-case-correction-text = The machine changed a result it had sent.
 
-admin-help-correction-note = A correction the machine marks as one goes to the lab app by itself, as a new revision of the result, unless the machine is set to Always ask me. If the machine changed a result without marking it, it waits here. Check on the machine which value is right before you choose; choose This is a correction only if the new value replaces the earlier one.
+admin-help-correction-note = A correction the machine marks as one goes to the lab app by itself, as a new revision of the result, unless the machine is set to Always ask me. If the machine changed a result without marking it, it waits here. Check on the machine which value is right before you choose; choose This is a correction only if the new value replaces the earlier one. Without documented run evidence, every later result for the same sample and test waits here, even if the machine marks it as a correction. The first result can go to the lab app if it is eligible.
 
 admin-help-buttons = What each button does:
 
@@ -2009,6 +2009,12 @@ admin-incomplete-astm-report = Incomplete ASTM report
 admin-incomplete-astm-report-in-line = incomplete ASTM report
 
 admin-the-analyzer-did-not-report-normal-completion = The analyzer did not report normal completion.
+
+admin-preliminary-report = Preliminary report
+
+admin-preliminary-report-in-line = preliminary report
+
+admin-the-analyzer-marked-the-report-preliminary = The analyzer marked the report preliminary.
 
 admin-final-status-cannot-be-sent = Final status cannot be sent
 

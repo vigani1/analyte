@@ -659,11 +659,14 @@ Step 2 also asks how to handle a result that the machine sends again
 | Choice | What happens |
 | --- | --- |
 | Handle automatically (recommended) | A resend is kept once and not delivered again. A correction goes to the lab app as a new revision. Changed content under the same measurement is held in Needs review. |
-| Always ask me | Every result whose measurement Analyte already holds from an earlier upload waits in Needs review. A person decides whether it is a resend or a rerun. New measurements still flow normally. |
+| Always ask me | Every result whose measurement Analyte already holds from an earlier upload waits in Needs review. A person compares the readings and decides whether it is a resend, rerun or correction. First-seen keys still follow the usual delivery rules. |
 
-The setting can only make handling more manual. Setup writes
-`repeated_results = "always_ask"` to the site file. Automatic is the default
-and is not written. From the command line, use `analyte machines set <id>
+A definition without documented run evidence requires Always ask me. Each
+later result for the same sample and test waits in Needs review, including
+when the analyzer marks it as a correction or rerun. Setup offers only
+Always ask me and the site file refuses `automatic` for that definition.
+Setup writes `repeated_results = "always_ask"` to the site file. For a
+definition with run evidence, automatic is the default and is left unwritten. From the command line, use `analyte machines set <id>
 --repeated-results always_ask` or `automatic`. The machine's page and
 `analyte machines list` show the choice in use. IHE LAW, POCT and record-only
 connections keep their own rules, so Setup does not ask this question for

@@ -5,6 +5,10 @@
 - Signed-in operators can list a machine's recordings and download an
   audited de-identified copy from its admin page.
 
+- The five documented machine definitions use sample-and-test keys for
+  repeats. The first eligible result can be delivered, and later receipts
+  for the same key wait in Needs review. Setup requires Always ask me.
+
 - The documented iFlash 1200 profile echoes upload IDs and categories in
   result acknowledgments and keeps QC lot identifiers as text. Setup confirms
   ASCII, and barcode order replies remain off pending site evidence.

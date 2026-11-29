@@ -120,6 +120,7 @@ struct ReplaySettings {
     #[serde(default)]
     all_software_versions: bool,
     autolyser_poll_seconds: Option<u32>,
+    repeated_results: Option<analyte_config::RepeatedResults>,
     vidas_patient_namespace: Option<String>,
     order_profile: Option<analyte_config::AstmOrderProfile>,
     vendor_worklist: Option<VendorWorklist>,
@@ -484,15 +485,55 @@ fn shipped_wire_version_selectors_respect_software_coverage() -> Result<(), Erro
     Ok(())
 }
 
-// ADR 0035: retain each upload, deliver an unchanged measurement once and
-// hold changed content under its key when the source declares no correction.
+// ADR 0035 and the cited machine manuals: a key without run evidence
+// accepts its first eligible result and holds every later receipt.
 #[tokio::test]
-async fn shipped_identity_recipes_reconcile_resends_and_conflicts() -> Result<(), Error> {
+async fn shipped_identity_recipes_reconcile_first_results_and_repeats() -> Result<(), Error> {
     let mut exercised = 0;
+    let mut sample_and_test = std::collections::BTreeSet::from([
+        PathBuf::from("biocare/biolyte-2000"),
+        PathBuf::from("biomerieux/vidas"),
+        PathBuf::from("dialab/autolyser"),
+        PathBuf::from("roche/cobas-e411"),
+        PathBuf::from("yhlo/iflash-1200"),
+    ]);
     for definition in shipped_definitions()? {
-        for answers in definition.combinations() {
+        let expected_review = sample_and_test.remove(&definition.model);
+        let mut checked_review = false;
+        for mut answers in definition.combinations() {
             let checked = definition.validate(&answers)?;
             let stack = checked.effective().stack();
+            if expected_review {
+                assert!(
+                    stack.requires_repeat_review(),
+                    "{} {:?}",
+                    definition.path.display(),
+                    answers.choices
+                );
+            }
+            if stack.requires_repeat_review() {
+                use analyte_config::RepeatedResults;
+                assert_eq!(
+                    checked.effective().repeated_results(),
+                    Some(RepeatedResults::AlwaysAsk)
+                );
+                answers.repeated_results = Some(RepeatedResults::Automatic);
+                let refused = definition
+                    .validate(&answers)
+                    .expect_err("automatic requires a documented run");
+                assert!(
+                    refused
+                        .to_string()
+                        .contains(RepeatedResults::NO_RUN_EVIDENCE),
+                    "{refused}"
+                );
+                answers.repeated_results = None;
+                // The wire identity is independent of Autolyser release, recovery and firmware choices.
+                if checked_review && matches!(stack, analyte_config::Stack::Autolyser(_)) {
+                    continue;
+                }
+                checked_review = true;
+            }
             if !has_measurement_recipe(stack) {
                 continue;
             }
@@ -515,6 +556,10 @@ async fn shipped_identity_recipes_reconcile_resends_and_conflicts() -> Result<()
         }
     }
     assert!(exercised > 0, "no shipped measurement recipes exercised");
+    assert!(
+        sample_and_test.is_empty(),
+        "missing reviewed definitions: {sample_and_test:?}"
+    );
     Ok(())
 }
 
@@ -1706,6 +1751,9 @@ fn site(endpoint: &str, answers: &ReplaySettings, serial: bool) -> Result<String
     site.insert("endpoint".into(), toml::Value::String(endpoint.into()));
     if let Some(choices) = &answers.choices {
         site.insert("choices".into(), choices.clone().into());
+    }
+    if let Some(repeats) = answers.repeated_results {
+        site.insert("repeated_results".into(), repeats.as_str().into());
     }
     if let Some(seconds) = answers.autolyser_poll_seconds {
         site.insert("autolyser_poll_seconds".into(), i64::from(seconds).into());

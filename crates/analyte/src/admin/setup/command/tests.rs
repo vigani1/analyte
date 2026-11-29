@@ -1838,3 +1838,42 @@ async fn repeated_results_option_saves_what_step_two_saves() -> Result<(), Error
     assert_eq!(site_repeats(&install, "cobas-1")?, None);
     Ok(())
 }
+
+// ADR 0035 (2026-11-29): the CLI must explain why it cannot save automatic.
+#[tokio::test(flavor = "multi_thread")]
+async fn automatic_repeats_require_run_evidence_in_the_cli() -> Result<(), Error> {
+    let install = install()?;
+    install.set_up().await?;
+    let path = install
+        .root
+        .join("machines/example/serial-astm/machine.toml");
+    let definition = std::fs::read_to_string(&path)?.rewrite(
+        "[mappings.identity]\n",
+        "[mappings.identity]\nno_run_evidence = true\nevidence = {manual = 'Synthetic Guide', section = 'Sample and test'}\n",
+    );
+    std::fs::write(&path, definition)?;
+    let before = install.settings()?;
+    let error = refusal(
+        install
+            .machines(&["set", "cobas-1", "--repeated-results", "automatic"])
+            .await,
+    )?;
+    assert!(
+        error
+            .to_string()
+            .contains("requires documented run evidence"),
+        "{error}"
+    );
+    assert_eq!(install.settings()?, before);
+    assert_eq!(
+        install
+            .machines(&["set", "cobas-1", "--repeated-results", "always_ask"])
+            .await?,
+        Outcome::Done
+    );
+    assert_eq!(
+        site_repeats(&install, "cobas-1")?,
+        Some(toml::Value::String("always_ask".into()))
+    );
+    Ok(())
+}

@@ -154,7 +154,7 @@ cli-help-main-parked-resolve = Mark an item resolved and keep it in the history
 
 cli-help-main-parked-id = Item ID from the Needs review list
 
-cli-help-main-parked-decision = Choice to record for the displayed comparison
+cli-help-main-parked-decision = Choice to record for the displayed comparison. Choose resend for the same measurement, rerun for a new measurement, or correction for a replacement value.
 
 cli-help-main-parked-snapshot = Confirmation snapshot printed by the comparison
 
@@ -358,7 +358,7 @@ cli-help-args-choice-vidas-acknowledgment = Record only, VIDAS: the VIDAS PC ack
 
 cli-help-args-choice-analyzer-mode = Record only, for a model that asks it (cobas e 411: elecsys or cobas): the mode the analyzer's own settings show; `machines models` lists it
 
-cli-help-args-choice-repeated-results = Repeated results, for a normal connection: `automatic` (recommended; a resend is kept once, a correction becomes a new revision) or `always_ask` (every repeat waits in Needs review). Not given keeps the saved choice, else automatic (ADR 0035)
+cli-help-args-choice-repeated-results = Repeated results, for a normal connection: `automatic` (recommended; a resend is kept once, a correction becomes a new revision) or `always_ask` (every repeat waits in Needs review). Not given keeps the saved choice, else automatic (ADR 0035). Machines without documented run evidence require always_ask. A first eligible result can be sent. Later results for the same sample and test wait in Needs review.
 
 cli-help-machines-command-list = Lists the machines in the settings: model, connection, lab app, whether set up, settings version and, from the running engine, the live state
 

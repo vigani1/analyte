@@ -9,9 +9,8 @@ lab app and that the operator loads the correct cup.
 
 This is a full [machine definition](machine.toml) written from the Operator's
 Manual Rev18 under the 2026-11-26 amendment to ADR 0034. Analyte stores and
-decodes reports. It holds mapped results locally for staff review because
-the report carries no run identity. It does not automatically deliver them
-to the lab app. The definition has never run against an installed analyzer,
+decodes reports. The internal report supplies no production processing
+mode, so the mapped results wait in Needs review. The definition has never run against an installed analyzer,
 so its evidence stays `documented`.
 
 ## Connection
@@ -51,6 +50,7 @@ Setup step 2 requires the lab's answers. There are no suggested answers.
 | Confirm serial Present, Internal protocol and `<NC>` transmission, then record how reports are sent (`serial_reports`) | Controls off or on, each with manual or automatic release | Utility > Setup Analyzer > Serial has the controls and automatic release switches. For manual release, use Utility > RS232 after each run or group of runs (Rev18 p.119 and §23.2). |
 | Seconds between polls (`autolyser_poll_seconds`) | whole seconds, 1–300 | Analyte policy. The delay follows the completed exchange. Rev18 §23.2 gives no interval. |
 | Last report after a complete invalid reply on an open connection (`recovery`) | `ask-last`, `stop` | Analyte policy. Rev18 §23.2 offers `L` and sets no retry rule. |
+| Repeated results | Always ask me | Rev18 §23.2 has no stable run field. |
 | Serial cable (`[serial]`) | the five standard settings | Autolyser PC: Utility > Setup Analyzer > Serial has Baud-Rate and Hand-Shake (Rev18 p.119). Confirm data bits, parity and stop bits with Dialab. |
 
 For an existing site configuration, replace the previous `controls` answer
@@ -64,6 +64,11 @@ revision history mentions external PC communication changes in 21.9 and
 does not establish compatibility with older versions.
 
 ## Supported workflows
+
+**Repeats.** The exact sample code and analysis code form the key for
+ordinary reports (Rev18 §23.2). Later receipts for the same key wait for
+staff to compare. A blank sample code still holds, as does a report with
+the analyzer's empty-code marker.
 
 **Result polling.** The host sends STX, waits for ACK, then sends `R` and
 EOT. The analyzer replies with a report ending in EOT, or a single NAK for
@@ -151,7 +156,7 @@ No typed departures are declared (`deviations = []`).
 
 | Rev18 source | Gap and consequence | Layer |
 | --- | --- | --- |
-| §§22.6, 23.2 pp.177–178 and §23.5 p.183 | The analyzer can recalculate or rerun results, but the internal report and the documented variable fields have no stable run or revision ID. No identity recipe is declared, so every result stays unresolved and held for staff (ADR 0035). | Mapping / result custody |
+| §§22.6, 23.2 pp.177–178 and §23.5 p.183 | The analyzer can recalculate or rerun results, but the internal report and the documented variable fields have no stable run or revision ID. The fixed-width sample code and analysis code support repeat review. Production processing mode remains unknown (ADR 0035). | Mapping / result custody |
 | §23.1 pp.175–176 | Work lists need the lab app's patient namespace and an explicit clone policy. Setup cannot ask either for an Autolyser, and the definition cannot know them, so download is off with no choice. A follow-up adds a site namespace (as ADR 0032 decision 9 did for VIDAS) and a clone choice. | Configuration / Setup |
 | p.119, Figure 15-7 and §23.4 | TCP/IP exists on the analyzer, but its role, port and equivalence to RS-232 are unknown. A generic TCP transport is insufficient evidence. | Transport |
 | p.119, §23.2 | Release and NC sending are analyzer settings. The bridge cannot inspect or set them on the wire or tell an unreleased queue from an empty one. Suppressed NC never reaches the bridge. | Analyzer / operations |

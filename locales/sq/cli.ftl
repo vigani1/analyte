@@ -154,7 +154,7 @@ cli-help-main-parked-resolve = Shënoje çështjen si të zgjidhur dhe mbaje në
 
 cli-help-main-parked-id = ID-ja e çështjes nga lista Kërkon shqyrtim
 
-cli-help-main-parked-decision = Zgjedhja që do të regjistrohet për krahasimin e shfaqur
+cli-help-main-parked-decision = Zgjedhja që do të regjistrohet për krahasimin e shfaqur. Zgjidhni resend për të njëjtën matje, rerun për një matje të re ose correction për një vlerë zëvendësuese.
 
 cli-help-main-parked-snapshot = Fotografia e konfirmimit që shfaq krahasimi
 
@@ -358,7 +358,7 @@ cli-help-args-choice-vidas-acknowledgment = Vetëm regjistrim, VIDAS: mënyra e 
 
 cli-help-args-choice-analyzer-mode = Regjistro vetëm, për një model që e kërkon (cobas e 411: elecsys ose cobas): modaliteti që tregojnë cilësimet e vetë analizatorit; `machines models` e rendit atë
 
-cli-help-args-choice-repeated-results = Rezultatet e përsëritura në një lidhje normale: `automatic` (rekomandohet, një rezultat i ridërguar ruhet vetëm një herë dhe një korrigjim krijon version të ri) ose `always_ask` (çdo përsëritje mbetet në pritje te «Kërkon shqyrtim»). Nëse nuk e caktoni, ruhet zgjedhja e mëparshme. Në mungesë të saj, përdoret automatic (ADR 0035)
+cli-help-args-choice-repeated-results = Rezultatet e përsëritura në një lidhje normale: `automatic` (rekomandohet, një rezultat i ridërguar ruhet vetëm një herë dhe një korrigjim krijon version të ri) ose `always_ask` (çdo përsëritje mbetet në pritje te «Kërkon shqyrtim»). Nëse nuk e caktoni, ruhet zgjedhja e mëparshme. Në mungesë të saj, përdoret automatic (ADR 0035). Pajisjet pa të dhëna të dokumentuara për matjen kërkojnë always_ask. Rezultati i parë që i plotëson kushtet mund të dërgohet. Rezultatet pasuese për të njëjtën mostër dhe analizë presin te «Kërkon shqyrtim».
 
 cli-help-machines-command-list = Liston pajisjet në cilësimet: modelin, lidhjen, aplikacionin e laboratorit, nëse është i konfiguruar, versioni i cilësimeve dhe, nga motori në punë, gjendja e drejtpërdrejtë
 

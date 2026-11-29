@@ -608,6 +608,8 @@ setup-kept-from-a-removed-machine = Von einem entfernten Gerät übernommen
 
 setup-when-the-machine-sends-a-result-it-sent-before = Wenn das Gerät ein bereits gesendetes Ergebnis erneut sendet. Automatisch: Eine erneute Übertragung wird einmal behalten und nicht noch einmal gesendet, und eine Korrektur geht als neue Revision an die Labor-App. Immer nachfragen: Jede Wiederholung wartet unter „Prüfung erforderlich“ auf eine Person.
 
+setup-automatic-repeats-require-run-evidence = Die automatische Verarbeitung setzt dokumentierte Angaben zum Messlauf voraus. Bei diesem Gerät muss jedes weitere Ergebnis für dieselbe Probe und denselben Test geprüft werden.
+
 setup-the-machine-connects-to-this-pc-over-the-lab = Das Gerät verbindet sich über das Labornetz mit diesem PC. Wählen Sie die Adresse, auf der Analyte lauscht, und geben Sie dann diese Adresse und den Port in die Host-(LIS-)Einstellungen des Geräts ein.
 
 setup-analyte-connects-to-the-machine-over-the-lab-network = Analyte verbindet sich über das Labornetz mit dem Gerät. Geben Sie die Adresse und den Port ein, die in den Netzwerk- oder Host-(LIS-)Einstellungen des Geräts angezeigt werden.

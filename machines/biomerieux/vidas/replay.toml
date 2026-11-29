@@ -33,11 +33,14 @@ software_version = "vu-06"
 sample_id_length = "17"
 upload_layout = "sample-id"
 
+# Guide C pp. 4-5–4-7: sample and assay are present, while processing mode is absent.
 ["alternate-quantitative.rec.jsonl".interpretation]
 receipts = 1
 results = 1
 deliveries = 0
-
+held = true
+["alternate-quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["alternate-quantitative.rec.jsonl".choices]
 acknowledgment = "alternate"
 software_version = "vu-06"
@@ -82,7 +85,9 @@ upload_layout = "sample-id"
 receipts = 1
 results = 1
 deliveries = 0
-
+held = true
+["literal-quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["literal-quantitative.rec.jsonl".choices]
 acknowledgment = "literal"
 software_version = "vu-06"
@@ -112,8 +117,10 @@ upload_layout = "sample-id"
 receipts = 1
 results = 1
 deliveries = 0
-review_reason = "missing or unrecognized VIDAS completion date or time"
+review_reason = "InvalidTime"
 part = { assay = "DX9", value = "37,52U/mL", value_is_text = true, dilution = "1:8", unrecognized_completion = "23/02/2026 07:51" }
+["manual-f-alternate.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 
 # VIDAS PC User Manual F p. 10-25; synthetic upload exercising the confirmed name-in-ci setting.
 ["special-patient-id.rec.jsonl".choices]

@@ -489,20 +489,25 @@ fn over_width_notation_is_kept_for_review() -> TestResult {
     Ok(())
 }
 
-// BioCARE Biolyte Service Manual 4.2A Appendix VI section 13.1.3 (p. 85).
+// BioCARE Biolyte Service Manual 4.2A Appendix VI §§9.4.26 and 13.1.3.
 #[test]
 fn sender_abort_holds_retained_measurements() -> TestResult {
-    for (code, completion) in [
-        ("N", ReportCompletion::Normal),
-        ("T", ReportCompletion::SenderAborted),
+    for (code, completion, preliminary) in [
+        ("N", ReportCompletion::Normal, false),
+        ("N", ReportCompletion::Normal, true),
+        ("T", ReportCompletion::SenderAborted, false),
+        ("T", ReportCompletion::SenderAborted, true),
     ] {
-        let output = upload(
-            MARKER,
-            &biolyte_order(),
-            "R|1|^^^SYN^M|1.20|mmol/L\r",
-            code,
-            None,
-        )?;
+        let order = biolyte_order();
+        // O.26 and L.3 have separate guarantees.
+        let order = if preliminary {
+            order.as_str()
+        } else {
+            order
+                .strip_suffix('P')
+                .ok_or("synthetic preliminary order")?
+        };
+        let output = upload(MARKER, order, "R|1|^^^SYN^M|1.20|mmol/L\r", code, None)?;
         let details = first(&output)?.details.as_ref().ok_or("details")?;
         assert_eq!(
             details.termination.as_ref().map(SourceText::as_str),
@@ -516,7 +521,14 @@ fn sender_abort_holds_retained_measurements() -> TestResult {
                 .any(|finding| finding.problem == Problem::IncompleteAstmReport),
             code == "T"
         );
-        // Isolate completion from the synthetic definition's unresolved run identity.
+        assert_eq!(
+            output
+                .findings
+                .iter()
+                .any(|finding| finding.problem == Problem::PreliminaryAstmReport),
+            preliminary
+        );
+        // Isolate report status and completion from the synthetic definition's unresolved run identity.
         let mut result = output.results.first().ok_or("result")?.content.clone();
         result.identity = IdentityStatus::Resolved(ResultIdentity {
             observation: ObservationIdentity {
@@ -530,7 +542,7 @@ fn sender_abort_holds_retained_measurements() -> TestResult {
             },
             revision: Revision(1),
         });
-        assert_eq!(result.requires_parking(), code == "T");
+        assert_eq!(result.requires_parking(), code == "T" || preliminary);
     }
     Ok(())
 }

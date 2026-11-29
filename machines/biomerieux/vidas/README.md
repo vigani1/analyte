@@ -50,6 +50,7 @@ installed build.
 | --- | --- | --- | --- |
 | `acknowledgment` | `literal`: acknowledge after the checksum. `alternate`: acknowledge after ETX. | The protocol of the RS232 link in the BCI Link settings | Guide C pp. 3-2–3-4 |
 | `software_version` | `manual-f`: software 4.0.0. `vu-06`: VU_06. `other`: Other version (not checked). | The VIDAS PC About screen (Manual F p. 8-54) | Manual F introduction, p. 4-14; guide C pp. 4-1, 4-5 |
+| Repeated results | Always ask me | The guide describes completion only to the minute | Guide C p. 4-6 |
 | `sample_id_length` | `12`: sample ID up to 12 characters. `17`: sample ID up to 17 characters on the wire. | The longest sample ID the VIDAS PC accepts | Manual F p. 4-14; guide C pp. 4-1, 4-5 |
 | `upload_layout` | `sample-id`: confirmed format with the sample ID in `ci`. `name-in-ci`: special layout sends a name, so uploads go to review. `unconfirmed`: hold uploads for review. | Inspect the BCI RS232 link settings and a de-identified upload. | Manual F pp. 10-7–10-8, 10-25; guide C pp. 3-6, 4-5 |
 
@@ -104,22 +105,15 @@ and `qn` as the value. The older Alternate form can send a decimal comma in
 can carry an empty `qn`, with the AB and AG measurements in separate uploads
 (guide C pp. 4-7, 6-1).
 
-### Result identity
+### Repeats
 
-The definition opts into the ADR 0035 recipe of sample ID, assay code and
-completion date and time (guide C p. 4-6). The completion time has minute
-precision. Two runs of the same sample and assay that finish in the same
-minute have the same key, so Analyte cannot tell them apart:
-
-- with different values, the second is held for an operator, never delivered
-  as a correction;
-- with identical values, the second counts as a resend and is not delivered
-  again. Both receipts stay in the store.
-
-VIDAS CMVA doses stay unresolved because the uploads lack a unique component
-or run key. PC-side edits and retransmissions (Manual F chapter 10 and guide
-C pp. 10-2–10-3) carry no revision marker; changed content under one key is
-held.
+Analyte compares the exact sample ID and assay code. The first result keeps
+that key. The upload supplies no production processing mode, so the first
+result still waits for review. Later receipts for the same key also wait for
+a repeat decision. Guide C p. 4-6 describes completion only to the minute.
+PC-side edits and retransmissions (Manual F chapter 10 and Guide C
+pp. 10-2–10-3) carry no revision marker. VIDAS CMVA doses stay unresolved
+because the uploads lack a unique component.
 
 ### Work lists
 
@@ -151,7 +145,7 @@ Closed by this definition:
 | Layer | Source | How it closed |
 | --- | --- | --- |
 | Result mapping | Guide C pp. 4-5 to 4-9 and appendix B | The definition reads uploads: exact `qn`, `ql`, `nc`, separate `y3` and explicit `qd`, with invalid calls and completion, instrument ID, serial and technologist exposed. |
-| QC and identity | Guide C p. 4-6; ADR 0035 | The completion recipe resolves ordinary uploads instead of parking every one. The minute-precision limit is documented above. |
+| QC and identity | Guide C p. 4-6; ADR 0035 | Sample ID and assay give a repeat key for ordinary uploads. The source processing mode remains unknown. |
 | Config | Manual F pp. 10-7–10-8, 10-25; ADRs 0032, 0036 | Setup asks for the acknowledgment mode, version, sample-ID ceiling and upload layout independently. |
 | Dialog and custody | Guide C pp. 3-1–3-4 | With insufficient storage, Analyte refuses ENQ. The packet ACK still requires durable custody. Bad checksums are retained before NAK. |
 | Replay | ADRs 0009, 0032, 0034 | Each upload recording checks the wire replies and stored interpretation or review outcome. |
@@ -166,7 +160,7 @@ Still open:
 | Dialog and orders | Guide C pp. 3-2–3-4, 4-6, 10-2–10-3 | The PC can refuse unknown assays or dilution settings, coalesce repeats, or prompt for demographic changes after transport ACKs. Work lists stay off until acceptance can be confirmed. |
 | Config and orders | ADR 0032, Guide C pp. 4-4 to 4-6, Manual F pp. 10-7 to 10-9 | Which assays expect a dilution is an installed setting (`vidas.dilution_required_assays`) the shipped definition cannot know. A lab enabling work lists also needs its patient namespace and enabled fields confirmed. |
 | Syntax and encoding | Guide C pp. 3-2–3-3, 4-1–4-8, B-1, C-1–C-2; Manual F pp. 10-7–10-8 | The framing limit covers up to 1,920 payload bytes per packet. Separately, the shipped parser settings budget one 1,920-byte tagged result, 128 fields and scalar tags. Other block layouts and non-ASCII ISO-8859-1/UTF-8 need captures. Unsupported bytes, missing required tags or padded structural fields can lead to a retained framing or parsing failure. |
-| Result identity | Guide C p. 4-6; ADR 0035 | Minute precision cannot separate two runs in the same minute (see [Result identity](#result-identity)). Retransmission, rerun and correction behavior still needs captures. |
+| Result identity | Guide C p. 4-6; ADR 0035 | Minute precision cannot distinguish runs. Retransmission, rerun and correction behavior still needs captures. |
 | QC | Guide C pp. 4-5, 4-8–4-9, B-7; Manual F pp. 8-3, 8-14 | Confirm the wire classification of linearity uploads and whether controls with other identifiers carry the exact Appendix B flags. |
 | Transport and syntax | Guide C pp. 2-6 and chapters 6–9 | BCI Link also describes ASTM-derived XML over FTP for the VIDAS PC. Its file exchange and XML message schema are outside this serial stack. |
 

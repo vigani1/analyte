@@ -457,7 +457,7 @@ admin-help-case-correction = Korrigjim
 
 admin-help-case-correction-text = Pajisja ndryshoi një rezultat që e kishte dërguar.
 
-admin-help-correction-note = Një korrigjim që pajisja e shënon si të tillë shkon vetë te aplikacioni i laboratorit si version i ri i rezultatit, përveç kur pajisja është vendosur te «Më pyet gjithmonë». Nëse pajisja e ndryshoi një rezultat pa e shënuar, ai pret këtu. Kontrolloni në pajisje cila vlerë është e saktë para se të zgjidhni; zgjidhni «Ky është një korrigjim» vetëm nëse vlera e re zëvendëson të mëparshmen.
+admin-help-correction-note = Një korrigjim që pajisja e shënon si të tillë shkon vetë te aplikacioni i laboratorit si version i ri i rezultatit, përveç kur pajisja është vendosur te «Më pyet gjithmonë». Nëse pajisja e ndryshoi një rezultat pa e shënuar, ai pret këtu. Kontrolloni në pajisje cila vlerë është e saktë para se të zgjidhni; zgjidhni «Ky është një korrigjim» vetëm nëse vlera e re zëvendëson të mëparshmen. Pa të dhëna të dokumentuara për matjen, çdo rezultat pasues për të njëjtën mostër dhe analizë pret këtu, edhe nëse pajisja e shënon si korrigjim. Rezultati i parë mund të dërgohet te aplikacioni i laboratorit nëse i plotëson kushtet.
 
 admin-help-buttons = Çfarë bën secili buton:
 
@@ -2012,6 +2012,12 @@ admin-incomplete-astm-report = Raport ASTM jo i plotë
 admin-incomplete-astm-report-in-line = raport ASTM jo i plotë
 
 admin-the-analyzer-did-not-report-normal-completion = Analizatori nuk raportoi përfundimin normal.
+
+admin-preliminary-report = Raport paraprak
+
+admin-preliminary-report-in-line = raport paraprak
+
+admin-the-analyzer-marked-the-report-preliminary = Pajisja e shënoi raportin si paraprak.
 
 admin-final-status-cannot-be-sent = Statusi përfundimtar nuk mund të dërgohet
 

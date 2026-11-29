@@ -182,6 +182,8 @@ pub enum Problem {
     UnqualifiedHl7Report,
     /// Result upload did not terminate normally.
     IncompleteAstmReport,
+    /// The source explicitly marked the report preliminary.
+    PreliminaryAstmReport,
     /// Populated source status contradicts an enabled final-only guarantee.
     DepartureConflict,
     /// Version 1 cannot carry the provenance of departure-derived final status.

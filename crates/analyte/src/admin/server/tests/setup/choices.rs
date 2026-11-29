@@ -353,3 +353,48 @@ async fn step_two_saves_the_repeated_results_choice() -> Result<(), Error> {
     assert!(!poct.contains("name=\"repeated_results\""), "{poct}");
     Ok(())
 }
+
+// ADR 0035 (2026-11-29): Setup shows why the sample-and-test key always asks.
+#[tokio::test(flavor = "multi_thread")]
+async fn step_two_offers_only_review_without_run_evidence() -> Result<(), Error> {
+    let fixture = start().await?;
+    let definition = "example/network-hl7";
+    let path = fixture
+        .root()
+        .join("machines")
+        .join(definition)
+        .join("machine.toml");
+    let source = std::fs::read_to_string(&path)?
+        .replace("[mappings.identity]\n", "[mappings.identity]\nno_run_evidence = true\nevidence = {manual = 'Synthetic Guide', section = 'Sample and test'}\n");
+    std::fs::write(path, source)?;
+    let page = fixture
+        .get("/setup/synthetic/connection?definition=example/network-hl7")
+        .await?;
+    assert!(
+        page.contains("Automatic handling requires documented run evidence"),
+        "{page}"
+    );
+    assert!(
+        page.contains(r#"<option value="always_ask" selected>always ask me</option>"#),
+        "{page}"
+    );
+    assert!(!page.contains(r#"<option value="automatic""#), "{page}");
+    let before = std::fs::read_to_string(&fixture.site)?;
+    let body = fixture
+        .form(&[
+            ("definition", definition),
+            ("host", "127.0.0.1"),
+            ("tcp_port", "5601"),
+            ("allowed_peers", ""),
+            ("repeated_results", "automatic"),
+        ])
+        .await?;
+    let answer = fixture.post("/setup/synthetic", &body).await?;
+    assert!(answer.starts_with("HTTP/1.1 409"), "{answer}");
+    assert!(
+        answer.contains("requires documented run evidence"),
+        "{answer}"
+    );
+    assert_eq!(std::fs::read_to_string(&fixture.site)?, before);
+    Ok(())
+}
