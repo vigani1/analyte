@@ -804,8 +804,8 @@ async fn captures(
     actor: Option<Identifier>,
     command: analyte::operator::captures::Command,
 ) -> Result<(), Error> {
-    let program = Program::load(config)?;
     use analyte::operator::captures::{self, Command};
+    let program = Program::load(config)?;
     match command {
         Command::Checklist { machine } => captures::print_checklist(&program, machine)?,
         Command::Recordings(command) => {
