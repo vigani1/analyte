@@ -248,17 +248,17 @@ fn invalid_protocol_transport_pairs_fail_loading() -> TestResult {
             } else {
                 ""
             };
+            let overrides = format!(
+                "schema_version=1\n[transport]\nkind='{transport}'\noperation_timeout_ms=10000\n{serial_settings}"
+            );
             // Autolyser Rev18 §§23.2–23.3: the full controls envelope at this
             // baud needs more than the example's TCP response deadline.
-            let response_cap = if (protocol, transport) == ("autolyser", "serial") {
-                "[autolyser]\nresponse_ms=20000\n"
+            let result = if (protocol, transport) == ("autolyser", "serial") {
+                let definition = definition.rewrite("response_ms = 10000", "response_ms = 20000");
+                load(&definition, SITE, &overrides)
             } else {
-                ""
+                load(&definition, SITE, &overrides)
             };
-            let overrides = format!(
-                "schema_version=1\n[transport]\nkind='{transport}'\noperation_timeout_ms=10000\n{serial_settings}{response_cap}"
-            );
-            let result = load(&definition, SITE, &overrides);
             let allowed = matches!(transport, "tcp_client" | "tcp_server")
                 || (serial && transport == "serial");
             if allowed {
