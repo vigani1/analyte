@@ -335,9 +335,9 @@ be delivered ([ADR 0040](adr/0040-lab-confirmed-patient-work-connections.md)).
   not change the running service's snapshot, queued deliveries or machine orders.
   The config library provides draft, validated and active types, but there is no
   operator hot-reload command. Activation between conversations remains future
-  work. Store and config formats carry a version. Nothing is released yet, so
-  each has one starting format and refuses any other version; upgrade steps
-  start with the first release.
+  work. Store and config formats carry a version and refuse unsupported
+  versions. Changes to a released format need upgrade steps for versions
+  already in use.
 - **Monitoring:** pending bytes and oldest item age, storage commit time,
   order cache freshness, unexpected analyzer software (ADR 0036) and uncertain orders, each alert with a named
   responder.

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/analyte", "crates/app", "crates/steps/*", "crates/protocols/*", "crates/core/*", "crates/testing/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
@@ -14,23 +14,23 @@ publish = false
 # and add only the features they need. Adding an entry here is a reviewed change.
 [workspace.dependencies]
 # Analyte crates
-analyte-i18n = { path = "crates/core/i18n", version = "0.1.0" }
-analyte-model = { path = "crates/core/model", version = "0.1.0" }
-analyte-store = { path = "crates/core/store", version = "0.1.0" }
-analyte-transport = { path = "crates/steps/transport", version = "0.1.0" }
-analyte-framing = { path = "crates/steps/framing", version = "0.1.0" }
-analyte-dialog = { path = "crates/steps/dialog", version = "0.1.0" }
-analyte-astm = { path = "crates/protocols/astm", version = "0.1.0" }
-analyte-hl7 = { path = "crates/protocols/hl7", version = "0.1.0" }
-analyte-config = { path = "crates/core/config", version = "0.1.0" }
-analyte-mapping = { path = "crates/steps/mapping", version = "0.1.0" }
-analyte-contract = { path = "crates/core/contract", version = "0.1.0" }
-analyte-sink = { path = "crates/steps/sink", version = "0.1.0" }
-analyte-sim = { path = "crates/testing/sim", version = "0.1.0" }
-analyte-receiver = { path = "crates/testing/receiver", version = "0.1.0" }
-analyte-poct = { path = "crates/protocols/poct", version = "0.1.0" }
-analyte-vidas = { path = "crates/protocols/vidas", version = "0.1.0" }
-analyte-autolyser = { path = "crates/protocols/autolyser", version = "0.1.0" }
+analyte-i18n = { path = "crates/core/i18n", version = "0.1.1" }
+analyte-model = { path = "crates/core/model", version = "0.1.1" }
+analyte-store = { path = "crates/core/store", version = "0.1.1" }
+analyte-transport = { path = "crates/steps/transport", version = "0.1.1" }
+analyte-framing = { path = "crates/steps/framing", version = "0.1.1" }
+analyte-dialog = { path = "crates/steps/dialog", version = "0.1.1" }
+analyte-astm = { path = "crates/protocols/astm", version = "0.1.1" }
+analyte-hl7 = { path = "crates/protocols/hl7", version = "0.1.1" }
+analyte-config = { path = "crates/core/config", version = "0.1.1" }
+analyte-mapping = { path = "crates/steps/mapping", version = "0.1.1" }
+analyte-contract = { path = "crates/core/contract", version = "0.1.1" }
+analyte-sink = { path = "crates/steps/sink", version = "0.1.1" }
+analyte-sim = { path = "crates/testing/sim", version = "0.1.1" }
+analyte-receiver = { path = "crates/testing/receiver", version = "0.1.1" }
+analyte-poct = { path = "crates/protocols/poct", version = "0.1.1" }
+analyte-vidas = { path = "crates/protocols/vidas", version = "0.1.1" }
+analyte-autolyser = { path = "crates/protocols/autolyser", version = "0.1.1" }
 
 # Runtime, errors, logging
 windows-services = { version = "0.100.0", default-features = false }
@@ -108,7 +108,7 @@ clap = { version = "4.6", features = ["derive"] }
 clap_complete = { version = "4.6.12", default-features = false } # `analyte completions`; needs only clap
 
 # Tests only
-analyte-fixtures = { path = "crates/testing/fixtures", version = "0.1.0" }
+analyte-fixtures = { path = "crates/testing/fixtures", version = "0.1.1" }
 proptest = "1.12"
 tempfile = "3.27"
 # Checks the published vectors against the generated schema (owner-approved

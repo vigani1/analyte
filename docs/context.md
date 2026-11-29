@@ -157,5 +157,5 @@ Details are in the [plan](plan.md) status.
 3. Before a pilot: choose the alert relay and named responders, and write down
    the supported outage length, disk reserve, retention, and backup and
    restore targets.
-4. Lab pilot: install as a service, rehearse a restore, raise each machine to
-   proven with its recordings; then cut the first release.
+4. Lab pilot: install as a service, rehearse a restore and use the recordings
+   to qualify each machine before switching it to normal mode.
