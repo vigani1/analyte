@@ -6,7 +6,9 @@ use crate::{AckCode, Field, Message, Msa, Msh, Segment};
 
 mod specimen;
 mod validation;
-pub use crate::encode::query::{CacheAnswer, acknowledgment, display, record_display};
+pub use crate::encode::query::{
+    CacheAnswer, acknowledgment, display, record_display, record_refusal,
+};
 pub use specimen::{SpecimenSelector, record_specimen, specimen};
 
 pub(crate) fn invalid(segment: &'static str, field: usize) -> crate::Error {

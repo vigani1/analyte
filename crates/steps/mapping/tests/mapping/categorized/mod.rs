@@ -1,6 +1,7 @@
 //! Exercises the documented categorized ORU layouts through validated machine settings.
 use super::*;
 use analyte_fixtures::ConfigEdit as _;
+use analyte_mapping::Error;
 
 fn definition(layout: bool) -> String {
     let category = include_str!("../../../../../core/config/tests/fixtures/departure.toml")
@@ -158,21 +159,94 @@ fn both_retains_quantity_and_call_as_values_of_one_observation() -> TestResult {
 // YHLO LIS V1.1 sections 2.3.5 and 2.4.1.1.
 #[test]
 fn empty_primary_preserves_the_reported_qualitative_call() -> TestResult {
-    for datatype in ["ST", "BOTH"] {
-        let body = patient(&format!("OBX|1|{datatype}|A7|1|||||-|neg|F"));
-        let output = map(0, &body, true)?;
-        let [call] = first(&output)?.values.as_slice() else {
-            return Err("expected one value".into());
+    let output = map(0, &patient("OBX|1|ST|A7|1|||||-|neg|F"), true)?;
+    let [call] = first(&output)?.values.as_slice() else {
+        return Err("expected one value".into());
+    };
+    assert_eq!(call.original.as_str(), "-");
+    assert_eq!(call.reference.as_ref().map(SourceText::as_str), Some("neg"));
+    Ok(())
+}
+
+// YHLO LIS V1.1 §§2.3.5 and 2.4.1.1.
+#[test]
+fn both_with_a_missing_quantity_or_call_cannot_be_mapped() -> TestResult {
+    for (obx, field) in [
+        ("OBX|1|BOTH|A7|1|||||-|neg|F", 5),
+        ("OBX|1|BOTH|A7|1|00.20|mg/L|0.1-0.3||||F", 9),
+    ] {
+        let Err(error) = map(0, &patient(obx), true) else {
+            return Err("incomplete BOTH was interpreted".into());
         };
-        assert_eq!(call.original.as_str(), "-");
-        assert_eq!(
-            call.reference
-                .as_ref()
-                .ok_or("missing qualitative reference")?
-                .as_str(),
-            "neg"
-        );
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::Structure { position, .. }) if position.field == field
+        ));
     }
+    Ok(())
+}
+
+// YHLO LIS V1.1 §2.1.5.
+#[test]
+fn in_field_line_break_keeps_original_text() -> TestResult {
+    let original = r"first\.br\second";
+    let body = patient(&format!("OBX|1|ST|A7|1|{original}||||||F"));
+    let output = map(0, &body, true)?;
+    let [value] = first(&output)?.values.as_slice() else {
+        return Err("expected one text value".into());
+    };
+    assert_eq!(value.original.as_str(), original);
+    assert!(matches!(value.parsed(), ValueInterpretation::Text));
+    assert_eq!(
+        value.decoded_text().map(SourceText::as_str),
+        Some("first\rsecond")
+    );
+    Ok(())
+}
+
+// YHLO LIS V1.1 §§2.2.1.3 and 2.3.5; AGENTS.md clinical rule 7.
+#[test]
+fn grouped_uploads_respect_text_and_message_bounds() -> TestResult {
+    let group = |count, value: &str| {
+        let observations: Vec<_> = (1..=count)
+            .map(|index| format!("OBX|{index}|ST|A{index}|1|{value}||||||F"))
+            .collect();
+        patient(&observations.join("\r"))
+    };
+    let at_limit = "x".repeat(16 * 1024);
+    for count in [50, 1] {
+        let body = group(count, &at_limit);
+        let output = map(0, &body, true)?;
+        assert_eq!(output.results.len(), count);
+        for result in output.results {
+            let [part] = result.content.parts.as_slice() else {
+                return Err("expected one part".into());
+            };
+            let [value] = part.values.as_slice() else {
+                return Err("expected one value".into());
+            };
+            assert_eq!(value.original.as_str(), at_limit);
+        }
+    }
+    for value in ["x".repeat(16 * 1024 + 1), "x".repeat(64 * 1024)] {
+        let Err(error) = map(0, &group(1, &value), true) else {
+            return Err("overlong OBX-5 was mapped".into());
+        };
+        assert!(matches!(
+            error.downcast_ref::<Error>(),
+            Some(Error::Limit { position, .. }) if position.field == 5
+        ));
+    }
+    let Err(error) = map(0, &group(50, &"x".repeat(64 * 1024)), true) else {
+        return Err("overlong upload was parsed".into());
+    };
+    assert!(matches!(
+        error.downcast_ref::<analyte_hl7::Error>(),
+        Some(analyte_hl7::Error::Limit {
+            kind: "message bytes",
+            ..
+        })
+    ));
     Ok(())
 }
 

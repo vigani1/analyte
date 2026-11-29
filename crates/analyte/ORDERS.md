@@ -380,8 +380,10 @@ This selects QRD-8 and an explicit list of QRD qualifiers, and requires
 
 The query accepts QRD-2 R, QRD-7 RD and an empty QRD-10. The only lookup
 uses the barcode and the declared barcode QRF qualifiers. Sample-number
-and collection-time filters yield QCK with AE because the cache has no
-trusted keys for them. QCK uses QAK tag SR. Each matching eligible app
+and collection-time filters yield QCK with AR and code 207 because the cache
+has no trusted keys for them. QCK echoes the query ID and uses QAK tag SR.
+The departure on an upload-only link selects a QCK refusal with AR and code
+200. Each matching eligible app
 order is one DSR page. DSP-21 carries the exact barcode, DSP-22 is blank
 because the app has no analyzer-assigned sample number, and DSP-29 onward
 carry machine assay codes with three empty components. DSP-24 uses the app

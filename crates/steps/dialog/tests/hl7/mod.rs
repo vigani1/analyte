@@ -948,8 +948,8 @@ fn categorized_result_ack_echoes_wire_fields_after_durable_hold() -> TestResult 
     );
     dialog.step(Duration::ZERO, Event::Held(id))?;
     let reply = respond(&mut dialog, id, b"generated")?;
-    let expected =
-        b"\x0bMSH|^~\\&|||SYN||20261115||ACK^R01|014|P|2.3.1||||2||ASCII\rMSA|AA|014||||0\r\x1c\r";
+    let expected = b"\x0bMSH|^~\\&|||SYN||20261115||ACK^R01|014|P|2.3.1||||2||ASCII|||\r\
+        MSA|AA|014|Message accepted|||0|\r\x1c\r";
     assert!(reply.iter().any(|action| {
         matches!(action, Action::Write(analyte_dialog::Write { bytes, .. }) if bytes == expected)
     }));
