@@ -2,6 +2,7 @@
 use super::page::{Detail, Message};
 use crate::admin::command::live::Lines;
 use crate::admin::view::{Tab, format};
+use crate::operator::captures::checklist;
 use analyte_i18n::{message as tr_args, text as tr};
 
 pub(super) fn detail(page: Detail) -> Lines {
@@ -25,6 +26,10 @@ pub(super) fn detail(page: Detail) -> Lines {
     }
     if let Some(todo) = page.todo {
         lines.push(todo.text);
+    }
+    if let Some(items) = page.recording_checklist {
+        lines.push(checklist::title());
+        lines.extend(items.into_iter().map(|item| format!("- {item}")));
     }
     lines.push(Tab::Setup.label());
     lines.facts(&page.facts);

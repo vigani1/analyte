@@ -502,6 +502,13 @@ nothing is sent to a lab app**, with the messages kept and the failed
 exchanges since the start; `analyte machines list` and `analyte doctor` say it
 too. A failed exchange is counted there, not put in Needs review.
 
+Open the machine's page and follow **What to do while recording** over about
+a week. Review the model's settings before recording and check the message
+and failed-exchange counts during the visit. `analyte machines show cobas-1`
+shows the same live counts and checklist. To read the checklist from saved
+settings, including before the engine starts, use
+`analyte captures checklist cobas-1`.
+
 How each protocol behaves while recording:
 
 | Protocol | Answers | Queries |

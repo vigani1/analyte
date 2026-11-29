@@ -1,12 +1,13 @@
-//! Lists, exports and de-identifies the recorded conversations kept under the data folder, each audited first (ADR 0009, ADR 0034, ADR 0037).
+//! Shows recording guidance and lists, exports and de-identifies recorded conversations (ADR 0009, ADR 0034, ADR 0037).
 //!
 //! A recording holds every byte the analyzer sent, so it **contains patient
-//! data**. Every command is audited before anything is shown or copied, as
-//! `parked show` is. Export copies one file, byte for byte, to a folder the
+//! data**. Commands accessing recordings are audited before showing or copying
+//! anything, as `parked show` is. Export copies one file, byte for byte, to a folder the
 //! operator names and never overwrites a file there. De-identify writes a new
 //! copy with synthetic patient fields and never changes the original; the
 //! copy still needs a review before it is shared
 //! (docs/develop/adding-a-machine.md, "Capture, de-identify and replay").
+pub(crate) mod checklist;
 pub mod deidentify;
 
 use crate::installation::config::{Program, plain_name};
@@ -31,6 +32,21 @@ fn patient_data() -> &'static str {
 /// The `captures` commands.
 #[derive(Subcommand)]
 pub enum Command {
+    /// Shows the checklist for a machine configured to record only.
+    #[command(about = tr("cli-help-captures-command-checklist"))]
+    Checklist {
+        /// The configured machine's name.
+        #[arg(help = tr("cli-help-captures-command-export-machine"), value_parser = Identifier::new)]
+        machine: Identifier,
+    },
+    /// Accesses recordings, with an audit entry for each command.
+    #[command(flatten)]
+    Recordings(RecordingCommand),
+}
+
+/// The `captures` commands that access patient data and require an actor.
+#[derive(Subcommand)]
+pub enum RecordingCommand {
     /// Lists each machine's recordings: file, size and last change. They contain patient data.
     #[command(about = tr("cli-help-captures-command-list"))]
     List {
@@ -86,9 +102,15 @@ pub enum Command {
     },
 }
 
-/// Why a recording cannot be listed or exported.
+/// Why recording guidance or a stored recording could not be accessed.
 #[derive(Debug, thiserror::Error)]
 pub enum CaptureError {
+    /// The named machine has no loaded connection settings.
+    #[error("{}", tr_args("cli-captures-checklist-unknown-machine", [("machine", (.0.as_str()).into())]))]
+    UnknownMachine(Identifier),
+    /// The named machine has a normal connection.
+    #[error("{}", tr_args("cli-captures-checklist-normal-connection", [("machine", (.0.as_str()).into())]))]
+    NormalConnection(Identifier),
     /// The machine name could not name a capture folder.
     #[error("{}", analyte_i18n::message("cli-captures-machine-name", [("name", (.0).to_string().into())]))]
     MachineName(String),
@@ -392,12 +414,37 @@ fn show(program: &Program, machine: Option<String>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Runs one `captures` command; the audit is written before anything is shown or copied.
+/// Prints the localized checklist for a configured record-only machine.
+/// # Errors
+/// Refuses a machine outside Record only mode and reports output failures.
+pub fn print_checklist(program: &Program, machine: Identifier) -> Result<(), Error> {
+    let configured = program
+        .machines()
+        .iter()
+        .find(|configured| configured.id() == &machine)
+        .ok_or_else(|| CaptureError::UnknownMachine(machine.clone()))?;
+    let extra = configured
+        .snapshot()
+        .effective()
+        .recording_checklist()
+        .ok_or(CaptureError::NormalConnection(machine))?;
+    super::display::line(checklist::title())?;
+    for item in checklist::items(extra) {
+        super::display::line(&format!("- {item}"))?;
+    }
+    Ok(())
+}
+
+/// Runs a command that accesses recordings, auditing before anything is shown or copied.
 /// # Errors
 /// Refuses bad names and reports audit, storage, file and output failures.
-pub async fn run(program: &Program, actor: Identifier, command: Command) -> Result<(), Error> {
+pub async fn run(
+    program: &Program,
+    actor: Identifier,
+    command: RecordingCommand,
+) -> Result<(), Error> {
     let (action, targets, reason) = match &command {
-        Command::List { machine } => (
+        RecordingCommand::List { machine } => (
             "captures-list",
             machine
                 .iter()
@@ -405,7 +452,7 @@ pub async fn run(program: &Program, actor: Identifier, command: Command) -> Resu
                 .collect::<Result<Vec<_>, _>>()?,
             "operator listed recorded conversations".to_owned(),
         ),
-        Command::Export {
+        RecordingCommand::Export {
             machine,
             file,
             reason,
@@ -415,7 +462,7 @@ pub async fn run(program: &Program, actor: Identifier, command: Command) -> Resu
             vec![Identifier::new(machine)?, Identifier::new(file)?],
             reason.clone(),
         ),
-        Command::DeIdentify {
+        RecordingCommand::DeIdentify {
             machine,
             file,
             reason,
@@ -441,8 +488,8 @@ pub async fn run(program: &Program, actor: Identifier, command: Command) -> Resu
     audited?;
     super::display::line(patient_data())?;
     match command {
-        Command::List { machine } => show(program, machine)?,
-        Command::Export {
+        RecordingCommand::List { machine } => show(program, machine)?,
+        RecordingCommand::Export {
             machine, file, to, ..
         } => {
             let target = export(program, &machine, &file, &to)?;
@@ -451,7 +498,7 @@ pub async fn run(program: &Program, actor: Identifier, command: Command) -> Resu
                 [("target", (target.display()).to_string().into())],
             ))?;
         }
-        Command::DeIdentify {
+        RecordingCommand::DeIdentify {
             machine,
             file,
             to,
