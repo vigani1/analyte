@@ -174,6 +174,11 @@ proptest! {
             prop_assert!(matches!(Subject::parse(&sample, Kind::Result, SampleLimit::Twelve, None, ControlLabels::PcSlots), Err(Error::Field(tag)) if tag == "ci"));
             return Ok(());
         }
+        // VIDAS PC Manual F pp. 8-3, 8-14: linearity labels are held, not read.
+        if matches!(sample.as_bytes(), [b'L', b'1'..=b'8']) {
+            prop_assert!(matches!(Subject::parse(&sample, Kind::Result, SampleLimit::Twelve, None, ControlLabels::PcSlots), Err(Error::LinearityLabel)));
+            return Ok(());
+        }
         let fields = [("mt","rsl"),("pi",""),("si",""),("ci",sample.as_str()),
             ("rt","TEST"),("tt","20260101"),("td","120000"),("ql",""),("qn",value.as_str())];
         let message = Message::new(&fields, SampleLimit::Twelve).unwrap();
