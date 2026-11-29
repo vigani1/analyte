@@ -1,8 +1,10 @@
 # Site answers for replaying each recording through machine.toml.
+["barcode-query.rec.jsonl"]
+interpretation = { receipts = 1, results = 0, deliveries = 0, held = true, raw_response_event = 0 }
 ["barcode-query.rec.jsonl".choices]
 communication_type = "one-way"
 encoding = "ascii"
-software_version = "other"
+software_version = "v1-01-10-01-10"
 
 # ADR 0010: a held upload gets AA and keeps its interpretation with no delivery.
 ["malformed.rec.jsonl"]
@@ -21,6 +23,10 @@ deliveries = 0
 held = true
 ["qualitative.rec.jsonl".interpretation.fields]
 "$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
+["qualitative.rec.jsonl".interpretation.part]
+assay = "Q520"
+value = "+-"
+value_is_text = true
 ["qualitative.rec.jsonl".choices]
 communication_type = "one-way"
 encoding = "ascii"
@@ -40,6 +46,9 @@ deliveries = 0
 held = true
 ["quantitative.rec.jsonl".interpretation.fields]
 "$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
+["quantitative.rec.jsonl".interpretation.part]
+assay = "C731"
+value = "8.125"
 ["quantitative.rec.jsonl".choices]
 communication_type = "one-way"
 encoding = "ascii"
@@ -47,6 +56,8 @@ software_version = "v1-01-10-01-10"
 
 # Service §6.4.3.1: the installed QRF-1 and page correlation are unconfirmed,
 # so the shipped two-way selection refuses queries.
+["query-unavailable.rec.jsonl"]
+interpretation = { receipts = 1, results = 0, deliveries = 0, held = true, raw_response_event = 0 }
 ["query-unavailable.rec.jsonl".choices]
 communication_type = "two-way"
 encoding = "ascii"
@@ -62,3 +73,18 @@ order_cache = "unavailable"
 # LIS V1.1 §2.3.7: the query model must match the configured record profile.
 ["orders-mismatched-location.rec.jsonl"]
 order_cache = "mismatched_location"
+
+# LIS V1.1 §§2.3.4.1, 2.3.5; HL7 2.3.1 chapter 7; ADR 0035.
+# A final upload is delivered once; a second receipt has no documented run evidence.
+["final-and-repeat.rec.jsonl".interpretation]
+receipts = 2
+results = 2
+deliveries = 1
+review_reason = "result reconciliation: Conflict"
+raw_response_event = 2
+["final-and-repeat.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Unresolved" = "repeated measurement held for review: this machine always asks about repeated results"
+["final-and-repeat.rec.jsonl".choices]
+communication_type = "two-way"
+encoding = "ascii"
+software_version = "v1-01-10-01-10"

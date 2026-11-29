@@ -555,9 +555,10 @@ Each rule has a named synthetic test in the
 
 The scoped `hl7_categorized_result_ack` rule also requires the MSH-16
 departure. For a categorized result, ACK^R01 echoes the numeric control ID
-in MSH-10 and MSA-2, echoes the category in MSH-16 and includes MSA-6
-(YHLO LIS V1.1 §§2.3.2 and 2.4.1). ADR 0010 still governs when AA may be
-sent. An unrecognized MSH-12 gets the standard AR with ERR code 203.
+in MSH-10 and MSA-2 and echoes the category in MSH-16. AA includes the
+documented MSA-3 description, MSA-6 and trailing fields (YHLO LIS V1.1
+§§2.3.2 and 2.4.1). ADR 0010 governs when AA may be sent. An unrecognized
+MSH-12 gets the standard AR with ERR code 203.
 
 ## Positional record query replies
 
@@ -565,16 +566,18 @@ The `hl7_record_display_query` departure uses the HL7 2.3.1 Q02/Q03
 exchange with the YHLO LIS V1.1 sections 2.3.6 to 2.3.11 and 2.4.2 field
 agreement. QRD-2 R, bare RD and empty QRD-10 are accepted only with that
 profile. The configured QRF-1 and documented barcode qualifiers must match.
-Absent barcode, range and time filters yield AE because the app cache lacks
+Absent barcode, range and time filters yield AR because the app cache lacks
 authoritative sample-number and collection-time lookup fields.
 
-QCK and DSR use QAK tag SR and include the outcome in MSA-6. DSR clears QRD-8, places the barcode in DSP-21,
+QCK echoes the query ID. QCK and DSR use QAK tag SR and include the outcome
+in MSA-6 and ERR-1. DSR clears QRD-8, places the barcode in DSP-21,
 leaves DSP-22 empty and writes assay components from DSP-29 onward. DSC is
 empty on the last page. Each page has its own MSH-10 and only a matching
 durable ACK advances the exchange. Section 2.4.2 examples reuse IDs, while
 section 2.3.1 defines MSH-10 as unique. Confirm the installed PC's behavior.
-ACK establishes Sent. The shipped iFlash 1200 definition holds order replies
-pending confirmation of QRF-1, page correlation and DSP-22. Its synthetic
+ACK establishes Sent. For the checked build, the shipped iFlash 1200
+definition refuses readable record queries with QCK and AR/200. DSR awaits
+confirmation of QRF-1, page correlation and DSP-22. Its synthetic
 query profile uses a 15-second host policy. The service manual's 15-second
 default in §6.4.2.1 covers connecting to the LIS.
 

@@ -23,6 +23,7 @@ pub struct Config {
     wait: Duration,
     queued: usize,
     categorized_result_ack: bool,
+    record_query_refusal: bool,
 }
 impl Config {
     /// Creates bounded configuration; zero queue capacity explicitly refuses pipelining.
@@ -38,6 +39,7 @@ impl Config {
             wait,
             queued,
             categorized_result_ack: false,
+            record_query_refusal: false,
         })
     }
 
@@ -45,6 +47,13 @@ impl Config {
     #[must_use]
     pub fn with_categorized_result_ack(mut self) -> Self {
         self.categorized_result_ack = true;
+        self
+    }
+
+    /// Enables the evidenced QCK refusal for record queries without order service.
+    #[must_use]
+    pub fn with_record_query_refusal(mut self) -> Self {
+        self.record_query_refusal = true;
         self
     }
 }
@@ -547,8 +556,24 @@ impl Dialog {
         }
         let code = pending.codes.front().copied().ok_or(Error::Stale)?;
         let error = pending.error.as_ref().map(OwnedError::view);
-        let reply = match pending.header {
-            Header::Declared if self.config.categorized_result_ack => {
+        let refused_query = (self.config.record_query_refusal
+            && code == AckCode::Ae
+            && pending.responsibility == Responsibility::Stored)
+            .then(|| {
+                analyte_hl7::query::Request::with_profile(
+                    &pending.message,
+                    analyte_hl7::query::Profile::RecordDisplay,
+                )
+                .ok()
+            })
+            .flatten();
+        let reply = match (&pending.header, refused_query) {
+            (Header::Declared, Some(query)) => Some(analyte_hl7::query::record_refusal(
+                query,
+                response,
+                self.config.options,
+            )?),
+            (Header::Declared, None) if self.config.categorized_result_ack => {
                 analyte_hl7::categorized_result_acknowledgment(
                     &pending.message,
                     response,
@@ -558,7 +583,7 @@ impl Dialog {
                     self.config.options,
                 )?
             }
-            Header::Declared => analyte_hl7::acknowledgment(
+            (Header::Declared, None) => analyte_hl7::acknowledgment(
                 &pending.message,
                 response,
                 code,
@@ -566,7 +591,7 @@ impl Dialog {
                 error,
                 self.config.options,
             )?,
-            Header::UnsupportedVersion(_) => analyte_hl7::rejection(
+            (Header::UnsupportedVersion(_), _) => analyte_hl7::rejection(
                 pending.header()?,
                 response,
                 code,

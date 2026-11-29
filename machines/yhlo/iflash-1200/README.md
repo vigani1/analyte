@@ -39,10 +39,11 @@ same screen the Protocol field must read HL7: the screen also offers ASTM
 
 The service manual's **Respond timeout limit** defaults to 15 s and describes
 the timeout for connecting to the LIS (service §6.4.2.1, p. 97). Analyte uses
-a 10 s operation limit and 30 s receive and 15 s send limits as host
-policy. Measure installed transaction times before qualifying those limits. Auto reconnection
-uses an interval of 30 to 60 s. Connect to LIS after startup is a separate
-checkbox. Both are analyzer settings that Analyte does not need to know.
+a 10 s transport-operation limit for reads and writes and a 30 s HL7
+receive limit. The shared configuration requires a dialog send timeout,
+which this HL7 receiver does not use. Measure installed transaction times
+before qualifying those limits. Auto reconnection uses an interval of 30 to
+60 s. Connect to LIS after startup is a separate checkbox.
 
 ## Settings on the machine
 
@@ -53,7 +54,7 @@ Setup asks exactly these. Staff read each answer on the iFlash PC.
 | Choice | Values | Where staff find it | Suggested |
 | --- | --- | --- | --- |
 | `communication_type` | `one-way` (results only), `two-way` (results, with order replies pending site verification) | iFlash PC → Utility → System settings → LIS settings, Communication type | None: the manuals give no factory default |
-| `encoding` | ASCII mode with ASCII characters only | iFlash PC LIS encoding setting and the site's character repertoire | Confirm explicitly. No suggested answer |
+| `encoding` | Confirm TCP/IP, HL7 and ASCII-only text, and review both real-time transmit options against the lab workflow | iFlash PC → Utility → System settings → LIS settings (service §§6.4.1–6.4.2.1) | None |
 | `software_version` | V1.01.10.01.10, Other version (not checked) | iFlash PC installer completion screen | None |
 | Repeated results | Always ask me | LIS V1.1 §2.3.4.1 gives no stable run field | Required |
 
@@ -62,9 +63,9 @@ version (not checked) for any other or unconfirmed build. Overview warns
 about that choice. Its standard HL7 profile has no iFlash departures. Use
 record-only mode to capture the installed dialect.
 
-Both communication choices refuse queries with AE. The service manual
-documents the two-way setting, while the QRF-1 token and page correlation
-still need evidence from the installed PC.
+On the checked build, either communication choice refuses a readable record query
+with QCK^Q02 and AR. Two-way order delivery still requires evidence from the
+installed PC.
 
 ### Other settings to check on the iFlash PC
 
@@ -97,11 +98,11 @@ query and reply fields the installed version uses.
 | Wire behavior | Handling | Source |
 | --- | --- | --- |
 | Patient result upload | ORU^R01 with MSH-16 `0`, then PID, OBR and one or more OBX. The sample ID is OBR-2, the tube barcode, kept as written with case and leading zeros. OBR-10 gives rack and position. OBR-9 keeps the manual dilution factor, with its application unknown. OBR-6 is the collection time. OBR-15 is retained as specimen text. The source of the barcode entry is unknown. | LIS V1.1 §§2.2.1, 2.3.4.1 |
-| Observation | OBX-3 is the Channel No., kept as sent. OBX-5 is the value as written. OBX-6 keeps the unit, with no conversion. OBX-7 is the reference range and OBX-8 the flag (L, H, N). OBX-9 is the qualitative call with OBX-10 as its reference. BOTH keeps the number and the call. ST can carry only a call. Composite OBX-5 or OBX-13 values are held because the site-specific SI channel is unconfirmed. OBX-13 is the raw result and OBX-14 the observation time. | LIS V1.1 §2.3.5 |
+| Observation | OBX-3 is the Channel No., kept as sent. OBX-5 is the value as written. OBX-6 keeps the unit, with no conversion. OBX-7 is the reference range and OBX-8 the flag (L, H, N). OBX-9 is the qualitative call with OBX-10 as its reference. BOTH requires both the OBX-5 number and the OBX-9 call and keeps each source value. An incomplete BOTH upload is held. The `\.br\` escape decodes as an in-field line break while the original spelling is retained. ST can carry only a call. Composite OBX-5 or OBX-13 values are held because the site-specific SI channel is unconfirmed. OBX-13 is the raw result and OBX-14 the observation time. | LIS V1.1 §2.3.5 |
 | QC upload | ORU^R01 with MSH-16 `2`: OBR only. OBR-11 counts the controls. OBR-12 to OBR-15 and OBR-17 to OBR-20 list each control's number, name, lot, expiry, level, mean, SD and value. A row maps only when the count and every list agree. OBR-7 supplies the measurement time. OBR-14 is kept as lot text. Without a documented measurement identity, controls stay held. | LIS V1.1 §§2.2.1.4, 2.3.4.2, 2.4.1.2 |
 | Calibration upload | MSH-16 `1` is kept raw and held. | LIS V1.1 §2.3.1 |
-| Result acknowledgment | AA after durable storage of the raw upload and its accepted or held outcome. For categorized uploads the ACK echoes the numeric upload ID in MSH-10 and MSA-2, echoes the category in MSH-16, and writes MSA-6 `0` for AA. An unsupported MSH-12 gets AR with ERR code 203 after storage. The manual says AE or AR can trigger up to two resends. | ADR 0010, LIS V1.1 §§2.3.2 and 2.4.1, pp. 12–14, 30–32 |
-| Barcode query | The manual documents QRY^Q02, QCK^Q02, DSR^Q03 and page ACK^Q03. The shipped profile refuses order queries with AE pending model-specific evidence. The synthetic test profile exercises barcode QRD filters and DSP pages only. | LIS V1.1 §§2.2.2, 2.3.6–2.3.11, 2.4.2 |
+| Result acknowledgment | AA after durable storage of the raw upload and its accepted or held outcome. For categorized uploads the ACK echoes the numeric upload ID in MSH-10 and MSA-2, echoes the category in MSH-16, and writes the documented MSA-3 description and MSA-6 `0` for AA, including the illustrated trailing fields. An unsupported MSH-12 gets AR with ERR code 203 after storage. The manual says AE or AR can trigger up to two resends. | ADR 0010, LIS V1.1 §§2.3.2 and 2.4.1, pp. 12–14, 30–32 |
+| Barcode query | The manual documents QRY^Q02, QCK^Q02, DSR^Q03 and page ACK^Q03. The checked build sends QCK^Q02 with MSA AR/200, ERR 200 and QAK AR for a readable record query. DSR is disabled in the shipped profile. | LIS V1.1 §§2.2.2, 2.3.6–2.3.11, 2.4.2 |
 | Repeats | The exact barcode (OBR-2) and channel code form the key. An eligible first result can go to the lab app. Later results for the same key and results without a barcode wait in Needs review. | LIS V1.1 §2.3.4.1, p. 17, ADR 0035 |
 
 LIS V1.1 §2.3.4.1 describes OBR-3 as the sample serial number and OBR-8
@@ -116,7 +117,7 @@ needed to establish final report status and any run identifier.
 ## Departures
 
 The rules below are ADR 0015 declarations for model `yhlo/iflash-1200`,
-build V1.01.10.01.10, HL7 2.3.1 and inbound ORU^R01, at level documented.
+build V1.01.10.01.10 and HL7 2.3.1, at level documented.
 Each communication type selects its declarations through
 `[[choice_departures]]`. This coverage comes from the shared installer and
 the 3000-series LIS manual. The unchecked version choice enables none of
@@ -126,71 +127,75 @@ these rules.
 | --- | --- | --- | --- |
 | `hl7_msh16_message_category` | one-way, two-way | MSH-16 of an ORU^R01 carries the upload category: 0 patient, 1 calibration, 2 QC | LIS V1.1 §§2.2.1, 2.3.1, 2.4.1 |
 | `hl7_categorized_oru_results` | one-way, two-way | The documented patient scalar and OBR-only QC layouts | LIS V1.1 §§2.3.4.1, 2.3.4.2, 2.3.5, 2.4.1 |
-| `hl7_categorized_result_ack` | one-way, two-way | Correlated ACK^R01 with category echo and MSA-6 | LIS V1.1 §§2.3.2, 2.4.1 |
+| `hl7_categorized_result_ack` | one-way, two-way | Correlated ACK^R01 with category echo, MSA text and outcome | LIS V1.1 §§2.3.2, 2.4.1 |
+| `hl7_record_display_query` | one-way, two-way | Correlated QCK^Q02 refusal for a readable record query | LIS V1.1 §§2.2.2, 2.3.2, 2.3.8–2.3.9, 2.4.2.1 |
 
 No rule reads a blank OBR-25 as a final report. The manual lists OBR-25 but
 never says what a blank one means, and only F is documented for OBX-11.
 Patient results with a blank OBR-25 therefore stay held for an operator. No
 `hl7_absent_obr25_means_final` rule is declared.
 
+### Upload limits
+
+LIS V1.1 §§2.2.1.3 and 2.3.5 give OBX-5 a length of 65,536 and describe
+grouping uploads when a sample has more than 50 items. Analyte maps up to
+16,384 bytes per OBX-5 text value in this ASCII profile. A larger value
+inside a readable frame is held with the original receipt. The tests
+exercise 16 KiB, a 64 KiB value held at mapping, and synthetic groups of
+50 and one observation.
+
+The frame and parser each allow up to 1 MiB per message. The parser also
+allows up to 4,096 segments, 256 fields per segment and 256 repetitions per
+field. Its record-byte and component settings do not impose independent HL7
+limits. Fifty 64 KiB values alone total 3,276,800 bytes, before headers and
+other fields. An over-limit frame is refused, with the bounded bytes received
+through the stop and a reason retained for review. Analyte cannot recover
+bytes the PC has yet to send. No accepted value is truncated.
+
 ### Gaps
 
-| Gap | Status |
+| Gap | What closes it |
 | --- | --- |
-| Normal operation was blocked | **Closed:** the definition ships at documented level |
-| MSH-16 category, categorized results and ACK | **Documented:** enabled for the named build. Confirm on an installed PC |
-| Barcode query, paging and per-page ACK | **Open:** synthetic replay only. The shipped two-way profile responds with AE |
-| Lab choice of one-way or two-way | **Closed:** `communication_type` |
-| Run evidence | **Open:** confirm how the serial number and observation end time behave across resends and reruns on a 1200. These fields are outside the repeat key. |
-| Report completion when OBR-25 is blank | **Open:** such results stay held |
-| Uncompleted-test uploads | **Open:** no dedicated wire marker documented |
-| Corrections and reruns | **Open:** no correction or rerun code documented; changed content is held |
-| QC measurement identity and calibration uploads | **Open:** held raw |
-| Serial link (LIS V1.1 §1.2) | **Open:** cable settings unconfirmed, not offered |
-| UTF-8 option and local code pages | **Open:** MSH-18 label for UTF-8 undocumented; only strict ASCII offered |
-| SI readings | **Open:** the manual defines the component meanings for SI. Site channel assignments are configurable and composite readings remain held with the raw message |
-| QCK and DSR reply IDs | **Open:** the examples reuse the query ID while §2.3.1 describes increasing MSH-10 values. Confirm page correlation, including retries |
-| DSP-22 | **Open:** the prose lists only barcode and assay as required. The table and examples indicate a sample number. Synthetic replies leave it blank pending an authoritative analyzer sample number |
-| QRF-1 on a 1200 | **Open:** the manual shows `iFlash3000` for the 3000 series. Confirm the installed token before enabling the query profile |
-| Other order workflows | **Open:** sample-number queries, time-range queries and unsolicited DSR are disabled |
-| Text line breaks | **Open:** LIS V1.1 §2.1.5 defines `\.br\`. Analyte retains the original escape and can hold the mapping when the field requires interpretation |
-| Ingress limits | **Host policy:** 1 MiB per frame/message, up to 4096 segments and up to 256 fields and repetitions. The general config's record-byte and component fields do not apply as independent HL7 parser limits. Confirm larger uploads within the effective bounds |
-| ASTM protocol (LIS V1.1 §3) | **Open:** not covered |
-| Software-version choice | **Closed:** the documented installer build and Other version (not checked) |
+| PC build, communication mode, encoding, listener and peer IP | Setup collects these. Read the installer build and LIS screen, verify the actual byte repertoire and use the installed TCP addresses. |
+| Protocol, transmission and automatic upload settings | Setup asks staff to confirm TCP/IP, HL7 and the two real-time transmit options. Record the PC's connect timeout, reconnect interval, startup connection and auto-reconnection settings at the site (service §§6.4.1–6.4.2.1). |
+| SI and assay channels and specimen vocabulary | Read each assay's Channel No. on the PC (service §6.4.2.2) and confirm the lab app's specimen codes. Hold composite readings until the SI channel and layout are established. |
+| Serial | If the lab uses RS-232, record port, baud, data bits, stop bits and parity from LIS settings and confirm cable and flow control. Determine capacity and deadlines from the installed baud, bit format and upload grouping. This definition supports TCP. |
+| 1200 build and ACK acceptance | Record patient and QC uploads on V1.01.10.01.10 in both modes, including accepted, held, rejected and record-only replies, retries and timings. |
+| Barcode entry, reports, QC, dilution and identity | Capture scanned, typed and unlabeled samples, completed and uncompleted reports, resends, reruns and edits. Confirm OBR-2/3/8/9/25, OBX-4/11, QC channels and columns, and any wire counterpart of the service alarm marks. A blank OBR-25 and unsupported QC identities stay held. |
+| Byte repertoire and transaction limits | Capture non-ASCII text and its MSH-18 in each installed encoding. Record maximum upload sizes and timing at which the PC retries or abandons the exchange. |
+| Barcode query and paging | Capture QRF-1, QCK and DSR routing and IDs, and the page ACK trigger and correlation on retries for found, empty and failure cases. LIS V1.1 §2.4.2.1 uses an `iFlash3000` token, reuses IDs and shows ACK^Q03. Service §6.4.3.1 Figure 6-51 labels it ACK^R03. Confirm whether blank DSP-22 is allowed and which priority and specimen rows the PC accepts. |
+| Other order workflows and ASTM | Confirm whether the installed build offers sample-number or time-range queries, unsolicited DSR, or ASTM. Capture each workflow before enabling it. |
+| Calibration and ambiguous wire rules | Obtain the 1200-A HL7 interface manual for build V1.01.10.01.10 referenced in service §6.4.1, including calibration layout and any build-specific status or serial-link tables. Calibration stays held with its original receipt. |
 
 ## Evidence
 
 Level: documented
 
-The definition comes from the manuals only. The
-[synthetic recordings](recordings/) use invented identifiers and values and
-replay through the definition. The four uploads require the documented
-ACK fields and allow only the host timestamp to vary. Each upload stays
-held because it lacks report or run evidence, a test code or QC measurement
-identity. Barcode queries receive AE in both shipped communication modes.
-The separate [synthetic order profile](replay-orders.toml) tests two DSR
-pages with a durable ACK per page, and an AE for an unavailable cache or a
-mismatched QRF-1.
-Synthetic data confers no installed-analyzer evidence.
+The [synthetic recordings](recordings/) use invented identifiers and values.
+Result ACKs compare every byte except MSH-7, which the host supplies. Held
+uploads cover incomplete reports, a missing assay code and QC without
+measurement identity. A two-way replay delivers a final patient report once
+and checks that a later upload for the same sample and channel stays in Needs
+review (ADR 0035). Both communication modes exercise the checked build's QCK
+refusal.
+
+The [synthetic order profile](replay-orders.toml) uses the manual's iFlash
+3000 example scope. It exercises two display pages with a durable ACK per
+page, and AR for an unavailable cache or mismatched QRF-1. QCK echoes the
+query ID. Synthetic DSR pages use distinct IDs so a delayed page ACK cannot
+settle the next page. Installed ID behavior remains open. Synthetic data
+confers no installed-analyzer evidence.
 
 ## Open questions
 
-- Ask the lab for the PC software build and the LIS settings screen values:
-  protocol, transmission mode, communication type, encoding, timeouts and
-  the real-time upload checkboxes.
-- Ask the lab app team for the Channel No. assignments and the specimen and
-  unit spellings they expect.
-- From the protected LIS log under `D:\iFlash3000\SystemLog` or a
-  de-identified TCP capture, confirm these:
-  - whether OBR-3 and OBR-8 are filled and how they behave across resends
-    and reruns;
-  - what OBR-25 holds;
-  - how repeats, corrections and uncompleted tests look;
-  - the QRF-1 model token;
-  - acceptance of ACK^R01 fields and the byte repertoire and MSH-18 label for each encoding;
-  - QCK, DSR and page ACK correlation across pages and retries, whether the
-    PC accepts blank DSP-22, and its transaction timings;
-  - which OBX-3 channel identifies SI and how it uses OBX-5 and OBX-13.
+- What are the full PC build, LIS screen settings, connection timings and
+  maximum upload size at the site?
+- Which Channel No. values identify each assay and SI, and which specimen
+  codes does the lab app use?
+- What do the protected LIS log under `D:\iFlash3000\SystemLog` and
+  de-identified TCP captures show for report completion, QC, barcode entry,
+  ACK acceptance, encoding and the query exchanges in the gap table?
+- Can YHLO supply the build-specific interface manual and calibration layout?
 
 ## Sources
 

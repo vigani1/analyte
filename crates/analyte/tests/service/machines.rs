@@ -1180,7 +1180,7 @@ async fn replay_ready(
 fn iflash_departures_apply_only_to_the_documented_software_band() -> Result<(), Error> {
     let definition = include_str!("../../../../machines/yhlo/iflash-1200/machine.toml");
     for mode in ["one-way", "two-way"] {
-        for (version, departures) in [("v1-01-10-01-10", 3), ("other", 0)] {
+        for (version, departures) in [("v1-01-10-01-10", 4), ("other", 0)] {
             let settings = format!(
                 "[choices]\ncommunication_type = '{mode}'\nencoding = 'ascii'\nsoftware_version = '{version}'"
             );
@@ -1193,6 +1193,7 @@ fn iflash_departures_apply_only_to_the_documented_software_band() -> Result<(), 
                 return Err("expected an HL7 stream stack".into());
             };
             assert!(stack.orders().is_none());
+            assert_eq!(stack.refuses_record_queries(), departures == 4);
         }
     }
     Ok(())

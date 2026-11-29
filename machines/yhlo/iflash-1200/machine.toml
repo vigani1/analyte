@@ -108,21 +108,23 @@ label = "Communication type on iFlash PC > Utility > System settings > LIS setti
 [[choices.values]]
 value = "one-way"
 label = "One-way (send results only)"
-departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_categorized_result_ack"]
+departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_categorized_result_ack", "hl7_record_display_query"]
 [[choices.values]]
 value = "two-way"
 label = "Two-way (results supported, order replies pending site verification)"
-departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_categorized_result_ack"]
+departures = ["hl7_msh16_message_category", "hl7_categorized_oru_results", "hl7_categorized_result_ack", "hl7_record_display_query"]
 
 # LIS V1.1 §1.3: the PC offers a Windows code page and UTF-8.
 # Only the ASCII byte repertoire with MSH-18 ASCII has a supported profile.
+# Service §§6.4.1–6.4.2.1, Figures 6-48 to 6-50: confirm protocol,
+# transmission mode and both real-time transmit settings on the same screen.
 [[choices]]
 name = "encoding"
 kind = "mode"
-label = "LIS encoding and character repertoire confirmed on the iFlash PC"
+label = "Confirm settings on iFlash PC > Utility > System settings > LIS settings"
 [[choices.values]]
 value = "ascii"
-label = "ASCII mode with ASCII characters only"
+label = "TCP/IP, HL7 and ASCII-only text confirmed. Both real-time transmit options reviewed against the lab workflow"
 encoding = "ascii"
 
 # Service §6.3.2.1, p. 93, Figures 6-39 and 6-40: the iFlash 1200
@@ -233,6 +235,38 @@ title = "YHLO LIS Protocol Manual"
 revision = "V1.1 (2018-01-17)"
 section = "2.3.2, pp. 12-14; 2.4.1, pp. 30-32"
 guarantee = "categorized_result_ack"
+covers_unknown_firmware = false
+contradicts = false
+
+# LIS V1.1 documents QCK for a readable QRY. With no [orders], this
+# selects the refusal envelope only, even if a query arrives in one-way mode.
+[[choice_departures]]
+rule = "hl7_record_display_query"
+[choice_departures.declaration]
+level = "documented"
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="one-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
+[[choice_departures.declaration.evidence]]
+kind = "manual"
+reference = "YHLO-LIS-V1.1"
+title = "YHLO LIS Protocol Manual"
+revision = "V1.1 (2018-01-17)"
+section = "2.2.2, 2.3.2, 2.3.8–2.3.9, 2.4.2.1"
+guarantee = "record_display_query"
+covers_unknown_firmware = false
+contradicts = false
+
+[[choice_departures]]
+rule = "hl7_record_display_query"
+[choice_departures.declaration]
+level = "documented"
+scope = {model="yhlo/iflash-1200",firmware="v1-01-10-01-10",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
+[[choice_departures.declaration.evidence]]
+kind = "manual"
+reference = "YHLO-LIS-V1.1"
+title = "YHLO LIS Protocol Manual"
+revision = "V1.1 (2018-01-17)"
+section = "2.2.2, 2.3.2, 2.3.8–2.3.9, 2.4.2.1"
+guarantee = "record_display_query"
 covers_unknown_firmware = false
 contradicts = false
 
