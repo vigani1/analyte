@@ -111,8 +111,17 @@ impl Profile {
         }
     }
 
-    /// Refuses a zero deadline or bound, or a profile beyond the transport cap.
+    /// Refuses a zero deadline or bound, or a deadline above its cap.
     fn check(&self, path: &str) -> Result<(), Error> {
+        if let Self::Vidas(profile) = self
+            && !(1..=300_000).contains(&profile.session_ms)
+        {
+            return Err(invalid(
+                path,
+                "session_ms",
+                "VIDAS session deadline must be 1 to 300000 milliseconds",
+            ));
+        }
         let (deadlines, bounds): (Vec<u32>, Vec<usize>) = match self {
             Self::Astm(p) => (
                 vec![
@@ -134,7 +143,6 @@ impl Profile {
                     p.operation_timeout_ms,
                     p.acknowledgment_ms,
                     p.interbyte_ms,
-                    p.session_ms,
                     p.commit_ms,
                 ],
                 vec![p.chunk, p.frame_limit],

@@ -24,5 +24,6 @@ accept_either_case = true
 # Analyte's deadlines (AGENTS rule 7); the guide gives no numbers.
 acknowledgment_ms = 5000
 interbyte_ms = 5000
-session_ms = 60000
+# Same suffix-off wire budget as machines/biomerieux/vidas/machine.toml.
+session_ms = 180000
 commit_ms = 5000

@@ -51,7 +51,7 @@ each `MachineChoice` has a `ChoiceName`, a `ChoiceKind` (`mode` or
 value and 2 to 16 `ChoiceValue`s, or one explicitly confirmed encoding. A value selects building blocks from the
 closed `ChoiceBlock` list only: the whole `mappings` table, `orders = "on" |
 "off"` (`OrdersSwitch`, keeping or removing the definition's `[orders]`) and
-`VidasChoice` (`alternate`, `sample_limit`). Before the schema reads a
+`VidasChoice` (`alternate`, `sample_limit`, `upload_layout`). Before the schema reads a
 definition, `choices::prepare` refuses `evidence`, `deviations` or
 `departure_scope` inside a choice and a block written both in a choice and in
 the definition, and fills each `[vidas]` key a choice owns from that choice's
