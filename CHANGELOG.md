@@ -15,6 +15,11 @@
   interface, uses the standard ASTM host receive timeout, retains Elecsys
   release status as sent and covers both cobas QC label settings in replay.
 
+- Autolyser Setup records the installed software and report release workflow
+  and asks staff to confirm the internal serial protocol and NC transmission.
+  Polls allow 20 seconds for long reports, and out-of-range control levels are
+  held with a reason. Mapped reports remain in Analyte for review.
+
 - Headless installations can use `settings` for the active inventory and
   `machines show` for live machine detail and software confirmations.
   Order and delivery lists share the admin filters and counts, and deliveries
