@@ -18,21 +18,25 @@ fn astm_mappings(
 }
 
 pub(super) fn has_measurement_recipe(stack: &Stack) -> bool {
-    if stack.requires_repeat_review() {
-        return true;
-    }
     match stack {
         Stack::Astm(transport) => {
             let mappings = astm_mappings(transport);
             // An evidenced layout with no run selector may still declare a
             // status override. It deliberately leaves measurement identity unresolved.
-            mappings.astm_results.is_none() || !mappings.identity.run.is_empty()
+            mappings.identity.no_run_evidence
+                || mappings.astm_results.is_none()
+                || !mappings.identity.run.is_empty()
         }
         Stack::Hl7(_) => stack.hl7_record_settings().is_some_and(|(_, mappings)| {
-            mappings.identity.evidence.is_some() && !mappings.identity.run.is_empty()
+            mappings.identity.no_run_evidence
+                || (mappings.identity.evidence.is_some() && !mappings.identity.run.is_empty())
         }),
-        Stack::Vidas(settings) => settings.settings().codes().vidas_identity.is_some(),
-        Stack::Law(_) | Stack::Poct(_) | Stack::Autolyser(_) | Stack::Record(_) => false,
+        Stack::Vidas(settings) => {
+            settings.policy().upload_layout == analyte_config::VidasUploadLayout::SampleId
+                && settings.settings().codes().vidas_identity.is_some()
+        }
+        Stack::Autolyser(_) => stack.requires_repeat_review(),
+        Stack::Law(_) | Stack::Poct(_) | Stack::Record(_) => false,
     }
 }
 

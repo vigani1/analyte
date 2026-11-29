@@ -479,7 +479,7 @@ The loader checks the following rules.
 | `kind` is `mode` or `software_version`, at most one `software_version` | A version band is read on the About screen, not set |
 | `suggested` is one of the choice's values, or absent when only the lab can know | Without a suggestion the lab must choose; nothing is assumed |
 | 2 to 16 values, at most 16 choices and 64 combinations | Every combination is validated as a whole stack when the definition loads |
-| A value selects only these blocks: `mappings` (a whole table: a host dialect's field positions), `orders = "on"` or `"off"` (keep or turn off the definition's `[orders]`), `vidas.alternate`, `vidas.sample_limit`, `encoding`, `departures`, and the three Autolyser mode settings | A choice selects behaviour the protocol code already has; no field path or expression |
+| A value selects only these blocks: `mappings` (a whole table: a host dialect's field positions), `orders = "on"` or `"off"` (keep or turn off the definition's `[orders]`), `vidas.alternate`, `vidas.sample_limit`, `vidas.upload_layout`, `encoding`, `departures`, and the three Autolyser mode settings | A choice selects behaviour the protocol code already has; no field path or expression |
 | A choice that selects blocks lists the same ones in every value, and a block belongs to one choice | Each value states its whole effect |
 | A block a choice selects is written only in the choice; leave the selected table or key out of its usual section | One place decides it |
 | A choice cannot write `evidence`, `deviations` or `departure_scope` | Departures stay the evidenced list below (ADR 0015) |

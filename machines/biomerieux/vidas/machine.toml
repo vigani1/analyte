@@ -26,14 +26,13 @@ stop_bits = 1
 limit = 1920
 
 [dialog]
-# Analyte bounds, the same as the shipped capture profile. Rev C pp. 3-1 to
-# 3-4 describe the exchange but give no numeric serial deadlines.
-receive_timeout_ms = 60000
-send_timeout_ms = 60000
+# Analyte bounds. Rev C pp. 3-1 to 3-4 give no numeric serial deadlines.
+receive_timeout_ms = 180000
+send_timeout_ms = 180000
 
 [syntax]
 # Rev C ch. 4: printable ASCII, ordered two-character tags ended by a pipe.
-# The PC sends one result per session (p. 3-3), so the bounds cover one packet.
+# Analyte parser limits for the supported one-result upload (p. 3-3).
 encoding = "ascii"
 bytes = 1920
 records = 1
@@ -53,13 +52,16 @@ include_suffix = false
 include_stx = false
 uppercase = false
 accept_either_case = true
-# Rev C appendix B and Manual F p. 10-8: only the PC's reserved Cx and QCx
-# identifiers mark a control; flags alone never make a sample a control.
+# Rev C pp. 4-5, B-7 and Manual F pp. 8-3, 8-14: Cx and QCx classify
+# as controls. L1-L8 upload classification is unconfirmed and holds.
 result_control_labels = "pc_slots"
-# Analyte deadlines, as in the capture profile; the guide gives no numbers.
+# Analyte deadlines; the guide gives no numbers.
 acknowledgment_ms = 5000
 interbyte_ms = 5000
-session_ms = 60000
+# At 300 baud (the slowest Setup offers), 1920 data bytes plus up to 1920 RS,
+# five packet bytes and ENQ/EOT take at most 154 s at 12 bits per byte
+# (start, 8 data, parity, 2 stop). Allow 180 s including handshakes and commit.
+session_ms = 180000
 commit_ms = 5000
 # Work-list downloads stay off: the installed PC's enabled request fields,
 # dilution assays and acceptance check are not confirmed (README, gap report).
@@ -110,12 +112,12 @@ label = "VIDAS PC software version on its About screen"
 # Manual F introduction and pp. 4-14, 8-54: software 4.0.0, 12-character
 # sample ID.
 value = "manual-f"
-label = "4.0.0 (Manual F profile; answer 12 for the sample ID length)"
+label = "4.0.0 (VIDAS PC User Manual F)"
 
 [[choices.values]]
 # Rev C pp. 4-1 and 4-5: VU_06, sample ID up to 17 characters on the wire.
 value = "vu-06"
-label = "VU_06 (BCI guide C profile; answer 17 for the sample ID length)"
+label = "VU_06 (VIDAS PC profile in the BCI Link guide)"
 
 [[choices.values]]
 # Any build neither source describes. Setup shows a persistent warning
@@ -134,28 +136,53 @@ label = "Longest sample ID the VIDAS PC accepts: 12 or 17 characters"
 
 [[choices.values]]
 value = "12"
-label = "12 characters (software 4.0.0)"
+label = "12 characters"
 vidas = { sample_limit = 12 }
 
 [[choices.values]]
 value = "17"
-label = "17 characters (VU_06)"
+label = "17 characters"
 vidas = { sample_limit = 17 }
+
+[[choices]]
+# Manual F pp. 10-7, 10-8, 10-25 and guide C pp. 3-6, 4-5: confirm the
+# installed wire format and where the sample identifier is sent.
+name = "upload_layout"
+kind = "mode"
+label = "Result upload layout: confirm printable ASCII, case as entered, variable-width pipe fields and CR/LF off. Check what ci carries (see VIDAS setup guide)"
+
+[[choices.values]]
+value = "sample-id"
+label = "Confirmed layout: ci carries the sample ID"
+vidas = { upload_layout = "sample_id" }
+
+[[choices.values]]
+value = "name-in-ci"
+label = "Special Patient ID layout: ci carries a name (hold uploads for review)"
+vidas = { upload_layout = "name_in_ci" }
+
+[[choices.values]]
+value = "unconfirmed"
+label = "Upload layout or ci is unconfirmed (hold uploads for review)"
+vidas = { upload_layout = "unconfirmed" }
 
 [evidence]
 level = "documented"
 
 [[evidence.capabilities]]
-# Manual F describes this band; no recording carries its version.
+# Synthetic Manual F uploads replayed over TCP loopback.
 model = "biomerieux/vidas"
 firmware = "4.0.0"
 driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
-dialogs = []
-failure_cases = []
+dialogs = ["alternate-upload", "literal-upload"]
+failure_cases = ["unrecognized-completion", "name-in-ci"]
 platform = "untested"
-evidence_files = []
+evidence_files = [
+    "recordings/manual-f-alternate.rec.jsonl",
+    "recordings/special-patient-id.rec.jsonl",
+]
 
 [[evidence.capabilities]]
 # Synthetic uploads written from guide C; replayed over TCP loopback.
@@ -165,15 +192,20 @@ driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
 dialogs = ["literal-upload", "alternate-upload"]
-failure_cases = ["invalid-result", "bad-checksum"]
+failure_cases = ["invalid-result", "bad-checksum", "linearity-label"]
 platform = "untested"
 evidence_files = [
     "recordings/alternate-bad-checksum.rec.jsonl",
     "recordings/alternate-invalid.rec.jsonl",
     "recordings/alternate-qualitative.rec.jsonl",
     "recordings/alternate-quantitative.rec.jsonl",
+    "recordings/hiv5-ab.rec.jsonl",
+    "recordings/hiv5-ag.rec.jsonl",
+    "recordings/hiv5-global.rec.jsonl",
+    "recordings/linearity-label.rec.jsonl",
     "recordings/literal-bad-checksum.rec.jsonl",
     "recordings/literal-invalid.rec.jsonl",
     "recordings/literal-qualitative.rec.jsonl",
     "recordings/literal-quantitative.rec.jsonl",
+    "recordings/quality-control.rec.jsonl",
 ]

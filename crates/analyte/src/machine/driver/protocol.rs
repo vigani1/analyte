@@ -140,6 +140,15 @@ pub(in crate::machine) trait Protocol: Sized {
         s: &mut Session<'_, '_, Self>,
         action: Self::Action,
     ) -> Result<Flow, Self::Error>;
+    /// A negative reply may still be possible after the input journal failed.
+    /// These bytes must never enter the ordinary input path.
+    async fn journal_refused(
+        &mut self,
+        _s: &mut Session<'_, '_, Self>,
+        _bytes: &[u8],
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
     /// Retains every owned effect even when another cleanup operation already failed.
     async fn close(
         &mut self,
@@ -195,9 +204,11 @@ async fn receive<P: Protocol>(host: &mut P, s: &mut Session<'_, '_, P>) -> Resul
             }
             Input::Bytes { bytes } => {
                 let id = analyte_model::ReceiptId::new();
-                intake::receive(s.store, s.machine, id, bytes.clone())
-                    .await
-                    .map_err(link::error::Error::from)?;
+                if let Err(cause) = intake::receive(s.store, s.machine, id, bytes.clone()).await {
+                    let mut result = Err(link::error::Error::from(cause).into());
+                    custody::retain_cleanup(&mut result, host.journal_refused(s, &bytes).await);
+                    return result;
+                }
                 feed(host, s, bytes).await?
             }
         };

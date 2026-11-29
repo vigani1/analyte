@@ -194,6 +194,10 @@ impl Protocol for Host<'_> {
                 let budget = ms(s.settings.policy().acknowledgment_ms);
                 custody::write(s.conn, &bytes, custody::WriteDeadline::Within(budget)).await?;
             }
+            Action::CheckReadiness { packet_bytes } => {
+                let budget = ms(s.settings.policy().acknowledgment_ms);
+                check_readiness(&mut self.dialog, s, packet_bytes, budget).await?;
+            }
             Action::Store(packet) => self.store_packet(s, &packet.raw).await?,
             Action::RejectChecksum(raw) => {
                 let reason = framing_reason(&analyte_framing::vidas::Error::Checksum);
@@ -222,6 +226,14 @@ impl Protocol for Host<'_> {
         }
         Ok(Flow::Continue)
     }
+    async fn journal_refused(
+        &mut self,
+        s: &mut Session<'_, '_, Self>,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        let budget = ms(s.settings.policy().acknowledgment_ms);
+        refuse_unjournaled_enq(&self.dialog, s, bytes, budget).await
+    }
     async fn close(
         &mut self,
         s: &mut Session<'_, '_, Self>,
@@ -232,6 +244,47 @@ impl Protocol for Host<'_> {
             .await
             .map_err(Into::into)
     }
+}
+
+async fn check_readiness<P: Protocol<Action = Action, Error = Error>>(
+    dialog: &mut Dialog,
+    s: &mut Session<'_, '_, P>,
+    packet_bytes: usize,
+    budget: Duration,
+) -> Result<(), Error> {
+    // Admission is a snapshot. Every later custody write checks again.
+    let result = async {
+        let expected = packet_bytes
+            .checked_add(s.machine.machine().snapshot.canonical().len())
+            .ok_or(Error::AdmissionSizeOverflow)?;
+        let deadline = crate::storage_deadline(Instant::now(), budget)?;
+        s.store
+            .read(deadline, move |store| store.admission(expected))
+            .await?;
+        Ok::<(), Error>(())
+    }
+    .await;
+    let event = match result {
+        Ok(()) => Event::Ready,
+        Err(error) => {
+            s.failures.keep(error);
+            Event::NotReady
+        }
+    };
+    s.actions.extend(dialog.step(s.elapsed(), event)?);
+    Ok(())
+}
+
+async fn refuse_unjournaled_enq<P: Protocol<Error = Error>>(
+    dialog: &Dialog,
+    s: &mut Session<'_, '_, P>,
+    bytes: &[u8],
+    budget: Duration,
+) -> Result<(), Error> {
+    if let Some(reply) = dialog.unjournaled_enq_refusal(bytes) {
+        custody::write(s.conn, &reply, custody::WriteDeadline::Within(budget)).await?;
+    }
+    Ok(())
 }
 
 async fn store_upload(

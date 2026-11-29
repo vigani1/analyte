@@ -85,15 +85,18 @@ pub fn map(
         .as_ref()
         .is_some_and(|recipe| recipe.no_run_evidence)
     {
+        let position = Position {
+            record: 1,
+            field: 0,
+        };
         // BCI Link rev C, pp. 4-5 to 4-7: the result has no processing-mode field.
-        crate::finding(
-            &mut output,
-            Position {
-                record: 1,
-                field: 0,
-            },
-            crate::Problem::UnknownProcessing,
-        )?;
+        crate::finding(&mut output, position, crate::Problem::UnknownProcessing)?;
+        // Keep an unrecognized reported time visible after removing it from the key.
+        if completion.time.precision == TimePrecision::Unknown
+            && !completion.time.original.as_str().trim().is_empty()
+        {
+            crate::finding(&mut output, position, crate::Problem::InvalidTime)?;
+        }
     }
     source.times = EvidenceList::new(vec![completion])?;
     push_result(&mut output, map_result(receipt, sample, source, identity)?)?;

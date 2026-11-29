@@ -127,6 +127,25 @@ impl ResultControlLabels {
     }
 }
 
+/// Installed VIDAS PC result layout.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UploadLayout {
+    /// The tagged ASCII upload carries the sample ID in ci.
+    #[default]
+    SampleId,
+    /// The PC is configured to send a name in ci (Manual F p. 10-25).
+    NameInCi,
+    /// The source field layout has not been established.
+    Unconfirmed,
+}
+
+impl UploadLayout {
+    fn is_sample_id(&self) -> bool {
+        *self == Self::SampleId
+    }
+}
+
 /// Explicit installed VIDAS Literal settings.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -153,6 +172,9 @@ pub struct Settings {
     /// Source evidence accepted for result control labels.
     #[serde(default, skip_serializing_if = "ResultControlLabels::is_pc_slots")]
     pub result_control_labels: ResultControlLabels,
+    /// Whether the installed upload layout supplies a trusted sample field.
+    #[serde(default, skip_serializing_if = "UploadLayout::is_sample_id")]
+    pub upload_layout: UploadLayout,
     /// Peer ACK deadline.
     pub acknowledgment_ms: u32,
     /// Interbyte deadline.

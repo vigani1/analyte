@@ -39,6 +39,11 @@ pub enum Timer {
 pub enum Action {
     /// Send exact protocol bytes.
     Write(Vec<u8>),
+    /// Check storage admission before acknowledging ENQ.
+    CheckReadiness {
+        /// Maximum wire packet size, including framing.
+        packet_bytes: usize,
+    },
     /// Durably save packet with driver/config identity before reporting Stored.
     Store(Packet),
     /// Durably retain the rejected packet before reporting Stored.
@@ -49,7 +54,7 @@ pub enum Action {
     TimerCancelled(Timer),
     /// Keep receipt/order unresolved for operator reconciliation.
     Park,
-    /// Transport session completed; this does not mean clinical acceptance.
+    /// End the connection after a refusal or transport completion.
     Close,
 }
 
@@ -64,6 +69,10 @@ pub enum Event {
     Packet(Packet),
     /// Decoder reached the configured reply point with a bad checksum.
     BadChecksum(Vec<u8>),
+    /// Storage can currently accept another upload.
+    Ready,
+    /// Storage cannot currently accept another upload.
+    NotReady,
     /// Matching accepted or rejected packet has been durably retained.
     Stored,
     /// Storage unavailable or disk nearly full.
@@ -81,6 +90,7 @@ pub enum Event {
 #[derive(Debug, Clone, Copy)]
 enum State {
     UploadReady,
+    UploadAdmission,
     UploadPacket,
     Commit(CommitKind),
     UploadEtx,
@@ -132,11 +142,19 @@ pub struct Dialog {
 }
 
 impl Dialog {
-    /// Prepares an upload receiver; ENQ readiness requires reserved store capacity.
+    /// Prepares an upload receiver that checks storage readiness at ENQ.
     /// # Errors
-    /// Rejects zero deadlines. Caller must reserve storage before creation.
+    /// Rejects zero deadlines.
     pub fn upload(config: FrameConfig, policy: Config) -> Result<Self, Error> {
         Self::new(config, policy, State::UploadReady, VecDeque::new())
+    }
+
+    /// Builds a negative reply to a complete ENQ whose input journal failed.
+    /// The host must end the connection after sending this reply.
+    #[must_use]
+    pub fn unjournaled_enq_refusal(&self, bytes: &[u8]) -> Option<Vec<u8>> {
+        (matches!(self.state, State::UploadReady) && bytes.starts_with(&self.config.control(ENQ)))
+            .then(|| self.config.control(NAK))
     }
 
     /// Prepares one work-list request, with no automatic resend path.
@@ -288,6 +306,7 @@ impl Dialog {
                 }
                 Action::TimerCancelled(timer) => *self.timers.get_mut(*timer) = None,
                 Action::Write(_)
+                | Action::CheckReadiness { .. }
                 | Action::Store(_)
                 | Action::RejectChecksum(_)
                 | Action::Park
@@ -313,8 +332,19 @@ impl Dialog {
         ];
         match (self.state, event) {
             (State::UploadReady, Event::Control(ENQ)) => {
+                self.state = State::UploadAdmission;
+                actions.push(Action::CheckReadiness {
+                    packet_bytes: self.config.max_packet_bytes(),
+                });
+            }
+            (State::UploadAdmission, Event::Ready) => {
                 self.state = State::UploadPacket;
                 actions.push(Action::Write(self.config.control(ACK)));
+            }
+            (State::UploadAdmission, Event::NotReady | Event::Expired(_)) => {
+                self.state = State::Finished;
+                actions.push(Action::Write(self.config.control(NAK)));
+                actions.push(Action::Close);
             }
             (State::UploadPacket, Event::BadChecksum(raw)) => {
                 self.state = State::Commit(CommitKind::Rejected);
@@ -345,30 +375,21 @@ impl Dialog {
                 self.send_next(&mut actions);
             }
             (
-                State::Finished,
-                Event::Byte(_)
-                | Event::Control(_)
-                | Event::Packet(_)
-                | Event::BadChecksum(_)
-                | Event::Stored
-                | Event::StoreFailed
-                | Event::Expired(_)
-                | Event::Disconnected
-                | Event::Tick
-                | Event::Activity,
-            ) => return Vec::new(),
-            (
                 State::UploadReady
+                | State::UploadAdmission
                 | State::UploadPacket
                 | State::Commit(_)
                 | State::UploadEtx
                 | State::UploadEot
                 | State::DownloadReady
-                | State::DownloadAck,
+                | State::DownloadAck
+                | State::Finished,
                 Event::Byte(_)
                 | Event::Control(_)
                 | Event::Packet(_)
                 | Event::BadChecksum(_)
+                | Event::Ready
+                | Event::NotReady
                 | Event::Stored
                 | Event::StoreFailed
                 | Event::Expired(_)
@@ -376,6 +397,9 @@ impl Dialog {
                 | Event::Tick
                 | Event::Activity,
             ) => {
+                if matches!(self.state, State::Finished) {
+                    return Vec::new();
+                }
                 self.state = State::Finished;
                 actions.push(Action::Park);
             }

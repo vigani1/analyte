@@ -1,0 +1,8 @@
+{"version":1,"stack":["serial","vidas_literal","vidas_literal","vidas_literal"],"machine":"biomerieux/vidas","software":null,"evidence":"synthetic","de_identification":"All identifiers and measurements are invented.","source":"BCI Link 161150-486 C pp. 3-3, 4-7, 6-1; synthetic global or sub-assay in its own upload"}
+{"direction":"machine_to_host","time_ms":0,"bytes":"","link":"connect"}
+{"direction":"machine_to_host","time_ms":10,"bytes":"BQ=="}
+{"direction":"host_to_machine","time_ms":20,"bytes":"Bg=="}
+{"direction":"machine_to_host","time_ms":30,"bytes":"Ah5tdHJzbHxwaVAyMzF8c2l8Y2kwMFNZTjM1fHJ0QUJ8dHQxMjo0OXx0ZDIwMjYvMDIvMjN8cWxuZWdhdGl2ZXxxbjAuMjh8bmN2YWxpZHwdNDg="}
+{"direction":"host_to_machine","time_ms":40,"bytes":"Bg=="}
+{"direction":"machine_to_host","time_ms":50,"bytes":"Aw=="}
+{"direction":"machine_to_host","time_ms":60,"bytes":"BA=="}

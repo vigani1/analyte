@@ -18,7 +18,8 @@ default port and names no flow control. The lab selects the port on each end
 and the flow control in Setup (ADR 0031).
 
 With CR/LF disabled, the two modes share the same packet structure (guide
-C pp. 3-1–3-7). ENQ opens the session and the receiver answers ACK if ready.
+C pp. 3-1–3-7). At ENQ the receiver checks storage capacity before replying
+with ACK. If storage cannot admit the upload, it replies with NAK.
 STX starts a packet, each RS starts a chunk of up to 80 printable ASCII bytes,
 and GS introduces two ASCII hex checksum digits. The maximum data payload
 is 1920 bytes. Add the bytes from the first RS through GS inclusive and
@@ -28,10 +29,13 @@ session. Literal acknowledges immediately after the checksum, subject to
 durable storage. Alternate waits for ETX. The PC opens a new session for each
 uploaded result (guide C p. 3-3).
 
-Deadlines are Analyte's engineering bounds, the same as the capture profile:
-10 s per transport operation, 60 s per session and dialog wait, and 5 s for
-acknowledgment, byte gap and commit. Guide C pp. 3-1–3-4 describes responses
-and mentions retries but gives no numeric serial timeout or retry schedule.
+Analyte allows 10 s per transport operation, 180 s for the whole session and
+5 s each for acknowledgment, byte gaps and commit. At 300 baud, the slowest
+rate Setup offers, the maximum 1,920-byte payload with an RS before every
+byte and up to 12 bits per wire byte takes about 154 s with framing and
+session controls. The rest of the session budget covers handshakes and
+commit. These are host bounds. Guide C pp. 3-1–3-4 describes retries without
+a numeric schedule. A timed-out transfer is kept for review.
 
 ## Settings on the machine
 
@@ -48,16 +52,25 @@ installed build.
 | `software_version` | `manual-f`: software 4.0.0. `vu-06`: VU_06. `other`: Other version (not checked). | The VIDAS PC About screen (Manual F p. 8-54) | Manual F introduction, p. 4-14; guide C pp. 4-1, 4-5 |
 | Repeated results | Always ask me | The guide describes completion only to the minute | Guide C p. 4-6 |
 | `sample_id_length` | `12`: sample ID up to 12 characters. `17`: sample ID up to 17 characters on the wire. | The longest sample ID the VIDAS PC accepts | Manual F p. 4-14; guide C pp. 4-1, 4-5 |
+| `upload_layout` | `sample-id`: confirmed format with the sample ID in `ci`. `name-in-ci`: special layout sends a name, so uploads go to review. `unconfirmed`: hold uploads for review. | Inspect the BCI RS232 link settings and a de-identified upload. | Manual F pp. 10-7–10-8, 10-25; guide C pp. 3-6, 4-5 |
 
-The sample-ID ceiling (`vidas.sample_limit`) is its own question because a
-version outside the manuals must not imply one (ADR 0032). For the checked
-versions the answer follows from the sources: `manual-f` uses `12` and
-`vu-06` uses `17`, which keeps both bands exactly as before. With `other`,
-Setup shows a persistent unchecked-version warning (ADR 0036) and staff
-confirm the limit on the installed PC, for example by entering a sample ID
-longer than 12 characters; report the version so a later band can cover it.
-The VIDAS PC does not send its version on the wire, so Analyte cannot
-cross-check either answer.
+Read the VIDAS PC software version from its About screen. BCI Link has its
+own version (guide C pp. 1-1, 2-2). Confirm the sample ID limit separately
+on the installed PC. Manual F describes 12 characters and guide C describes
+a 17-character wire field. The manuals give no changeover version. Select
+Other version for an unlisted build. Setup keeps an unchecked-version
+warning visible (ADR 0036). VIDAS uploads carry no software version tag.
+Existing sites must answer the new upload layout question in Setup.
+
+Before choosing the confirmed layout, check that all per-control CR/LF
+switches are off and uploads use printable ASCII, variable-width fields,
+case as entered, lowercase two-character tags and pipe separators. Verify the required tags
+(`mt`, `pi`, `si`, `ci`, `rt`, `tt`, `td`, `ql`, `qn`) and
+that ordinary `ci` values match the sample IDs entered on the PC. Manual F
+p. 10-25 describes a special Patient ID configuration that puts a name in
+`ci`. That layout needs separate evidence of a trusted sample field before
+results can be interpreted. Use record-only to investigate a link whose
+format has yet to be established.
 
 Setup also asks the serial port and flow control, as for every serial
 definition.
@@ -71,18 +84,26 @@ text.
 
 | Fields | Meaning and current behavior |
 | --- | --- |
-| `pi`, `si`, `ci`, `rt` | Patient ID, empty specimen separator, exact sample ID and short assay code (up to four characters). Sample IDs keep leading zeros and case. Assay codes pass through in the `biomerieux-vidas` test system; the lab app owns their names and no test list ships (ADR 0029). The PC assigns tube positions. |
+| `pi`, `si`, `ci`, `rt` | Patient ID, empty specimen separator, confirmed sample ID and short assay code (up to four characters). Sample IDs keep leading zeros and case. Assay codes pass through in the `biomerieux-vidas` test system (ADR 0029). The PC assigns tube positions. |
 | `ql`, `qn`, `y3` | Qualitative call, written test value and separately sent unit. Qualitative uploads can carry a numeric test value as well as the call and omit `y3`. Quantitative uploads can leave `ql` empty and place the comparator, number and unit together in `qn`. Each stays as sent; no unit is converted. |
-| `qd` | PC dilution is an optional integer from 1 to 999. Analyte keeps the original and leaves the applied state unknown. |
+| `qd` | Analyte keeps dilution as written and leaves the applied state unknown. Guide C p. 4-6 describes integer dilution for requests. The Manual F p. 10-26 upload shows a ratio. |
 | `nc` | Source flag for expired lot or calibration, missing controls, incomplete calibration, control-rule failures or validated calibration (guide C p. B-7; Manual F p. 10-8). The mnemonic stays unchanged. |
-| `tt`, `td` | Completion time (`hh:mm`) and date (guide C p. 4-6). Analyte keeps both as source evidence. |
+| `tt`, `td` | Completion time and date (guide C p. 4-6). Analyte keeps a day-first date from the Manual F form as written, with unrecognized time precision. The upload goes to Needs review. |
 | `id`, `sn`, `m4` | Instrument ID, configured serial number and operator. These remain in the source message. |
 
-The upload has no result status tag and no free-text comment tag. Controls
-are marked only by the PC's reserved Cx and QCx identifiers
-(`result_control_labels = "pc_slots"`); a calibration flag neither classifies
-a QC sample nor grants clinical approval. An invalid interpretation is source
-text (guide C appendix B).
+The upload has no result status or free-text comment tag. The shipped
+`pc_slots` setting recognizes `C1`–`C3` and `QC1`–`QC6` as controls
+(Manual F pp. 8-3, 8-8, guide C pp. 4-5, B-7). Analyte holds `L1`–`L8`
+for review because Manual F pp. 8-3, 8-14 uses those sample-field labels for
+linearity and the guide does not establish how the PC uploads them.
+Calibration flags and invalid calls remain source evidence.
+
+The Rev A p. 4-7 `ql` row is internally inconsistent. The `qn` row, revs
+B and C p. 4-7 and the Manual F upload agree with reading `ql` as the call
+and `qn` as the value. The older Alternate form can send a decimal comma in
+`qn` and a ratio in `qd`. Both stay as source text. A global HIV5 result
+can carry an empty `qn`, with the AB and AG measurements in separate uploads
+(guide C pp. 4-7, 6-1).
 
 ### Repeats
 
@@ -106,6 +127,12 @@ protocol-level fixture: the replay test checks that the shipped definition
 speaks the same stack and then replays it through the order-enabled VIDAS
 test peer.
 
+Guide C pp. 3-2–3-4 allows one request per session or multiple request
+packets in a session. Analyte's work-list peer groups the assay packets for
+one order per session. That fixture verifies transfer ACKs. Application
+acceptance depends on the PC's configuration and behavior (guide C pp. 4-6,
+10-2–10-3). Manual F p. 10-21 documents upload with download disabled.
+
 ## Departures
 
 No protocol departure is declared. The implementation gaps are listed below
@@ -119,8 +146,9 @@ Closed by this definition:
 | --- | --- | --- |
 | Result mapping | Guide C pp. 4-5 to 4-9 and appendix B | The definition reads uploads: exact `qn`, `ql`, `nc`, separate `y3` and explicit `qd`, with invalid calls and completion, instrument ID, serial and technologist exposed. |
 | QC and identity | Guide C p. 4-6; ADR 0035 | Sample ID and assay give a repeat key for ordinary uploads. The source processing mode remains unknown. |
-| Config | ADR 0032 | Literal or Alternate and the software band are Setup choices; the band carries the sample-ID ceiling. |
-| Replay | ADRs 0009, 0032, 0034 | `record.toml` is gone. Every upload recording replays through the ready path with its choices in `replay.toml`. |
+| Config | Manual F pp. 10-7–10-8, 10-25; ADRs 0032, 0036 | Setup asks for the acknowledgment mode, version, sample-ID ceiling and upload layout independently. |
+| Dialog and custody | Guide C pp. 3-1–3-4 | With insufficient storage, Analyte refuses ENQ. The packet ACK still requires durable custody. Bad checksums are retained before NAK. |
+| Replay | ADRs 0009, 0032, 0034 | Each upload recording checks the wire replies and stored interpretation or review outcome. |
 
 Still open:
 
@@ -128,37 +156,39 @@ Still open:
 | --- | --- | --- |
 | Serial transport | Guide C pp. 2-2, 3-8, 4-1; appendix A | The PC menu can offer baud rates outside Analyte's standard list, four data bits, forced parity and 1.5 stop bits. Analyte cannot select those combinations. Confirm an overlapping setting, the actual connector and cable wiring. |
 | Framing | Guide C pp. 3-1, 3-6–3-7, C-4 | BCI can add CR/LF after selected control characters; Analyte requires one uniform suffix policy and ships none. Captures are needed to confirm the exact span with selective suffixes. |
-| Dialog and custody | Guide C pp. 3-1–3-4 | BCI expects negative responses when the receiver cannot accept a session or a checksum or parity check fails. The [bad-checksum replay](recordings/literal-bad-checksum.rec.jsonl) expects a NAK after the rejected packet is stored. Readiness refusal, parity reporting and retry behavior still need verification on the installed link. Analyte never retries or replays orders. |
-| Dialog and orders | Guide C pp. 3-2 to 3-4, 4-6, 10-2 to 10-3 | One ENQ/EOT session carries the assay packets for a single order. Each packet requires its own transport ACK. The PC can still refuse unknown assays or dilution settings, coalesce repeats, or prompt for demographic changes. Work lists stay off until this is confirmed. |
+| Dialog and custody | Guide C pp. 3-1–3-4 | The guide calls for NAK when parity errors are detected. The serial byte stream supplies no explicit parity-error event Analyte can use to send this reply. Confirm parity reporting and retry behavior with the installed adapters. |
+| Dialog and orders | Guide C pp. 3-2–3-4, 4-6, 10-2–10-3 | The PC can refuse unknown assays or dilution settings, coalesce repeats, or prompt for demographic changes after transport ACKs. Work lists stay off until acceptance can be confirmed. |
 | Config and orders | ADR 0032, Guide C pp. 4-4 to 4-6, Manual F pp. 10-7 to 10-9 | Which assays expect a dilution is an installed setting (`vidas.dilution_required_assays`) the shipped definition cannot know. A lab enabling work lists also needs its patient namespace and enabled fields confirmed. |
-| Syntax and encoding | Guide C pp. 4-1–4-8, B-1; Manual F pp. 10-7–10-8 | Analyte accepts the printable ASCII subset and fixed pipe/field conventions only. Guide C's ASCII instruction and its ISO-8859-1/UTF-8 codepage appendix need to be reconciled with actual captures. Manual F describes installed field selection, fixed width, case transformation, date format and separator settings. Required omissions or padded structural fields can fail parsing and park the receipt. Dates, times and dilution stay as text. |
+| Syntax and encoding | Guide C pp. 3-2–3-3, 4-1–4-8, B-1, C-1–C-2; Manual F pp. 10-7–10-8 | The framing limit covers up to 1,920 payload bytes per packet. Separately, the shipped parser settings budget one 1,920-byte tagged result, 128 fields and scalar tags. Other block layouts and non-ASCII ISO-8859-1/UTF-8 need captures. Unsupported bytes, missing required tags or padded structural fields can lead to a retained framing or parsing failure. |
 | Result identity | Guide C p. 4-6; ADR 0035 | Minute precision cannot distinguish runs. Retransmission, rerun and correction behavior still needs captures. |
-| QC | Guide C pp. 4-5, 4-8 to 4-9, B-7; Manual F ch. 10 | Reserved Cx labels split into name and strip lot and reserved QCx IDs classify as controls. `result_control_labels = "appendix_b"` stays off until evidence confirms that controls with other identifiers carry the exact Appendix B flags. |
+| QC | Guide C pp. 4-5, 4-8–4-9, B-7; Manual F pp. 8-3, 8-14 | Confirm the wire classification of linearity uploads and whether controls with other identifiers carry the exact Appendix B flags. |
 | Transport and syntax | Guide C pp. 2-6 and chapters 6–9 | BCI Link also describes ASTM-derived XML over FTP for the VIDAS PC. Its file exchange and XML message schema are outside this serial stack. |
 
 ## Evidence
 
 Level: documented
 
-Eight synthetic recordings in `recordings/` cover quantitative, qualitative,
-invalid and bad-checksum uploads in both modes. See the
+Synthetic recordings cover quantitative, qualitative, invalid and
+bad-checksum uploads in both modes. See the
 [Literal quantitative](recordings/literal-quantitative.rec.jsonl) and
 [Alternate bad-checksum](recordings/alternate-bad-checksum.rec.jsonl) cases.
-A ninth covers a two-assay work-list download. Each file uses invented IDs,
-assay codes and assay data. The deliberately damaged frames expect the
-vendor's NAK. These are manual-derived cases with no hardware or official
-simulator evidence. A de-identified recording from a real VIDAS PC raises the
-model to proven.
+Additional uploads cover the older [Manual F form](recordings/manual-f-alternate.rec.jsonl),
+ambiguous sample layouts, controls and the HIV5 global and sub-assay forms.
+The upload recordings run over TCP loopback and exercise the VIDAS
+framing, dialog and reading code. To reach proven, replay de-identified
+real-machine recordings for the workflows claimed.
 
 ## Open questions
 
 - Read the installed VIDAS PC and BCI Link versions. Confirm the sample-ID
   ceiling, patient-ID limit and any identifier character restrictions.
 - Confirm Literal or Alternate, active CR/LF switches, serial parameters
-  including flow control, both connector genders and cable pinout. Check the
-  configured codepage, case, date format, enabled fields and result-release mode.
-- Capture a de-identified result of each type, a Cx and QCx control, an
-  identical retransmission, a rerun and a correction. Check whether two runs
+  including flow control and parity reporting, both connector genders and
+  cable pinout. Check the configured codepage, case, date format, enabled
+  fields and result-release mode. Check whether `ci` carries a name and
+  whether the upload then provides a separate trusted sample field.
+- Capture a de-identified result of each type, a Cx and QCx control, a
+  linearity upload, a retransmission, a rerun and a correction. Check whether two runs
   can finish in the same minute and whether resends keep `tt` and `td`.
 - If the lab uses work lists, confirm its patient namespace, enabled assay
   codes, dilution requirements and the operator's way to verify acceptance.
