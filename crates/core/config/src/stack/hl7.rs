@@ -64,6 +64,7 @@ pub struct Hl7Stack {
     pub(super) settings: super::StackSettings<TcpTransport, Hl7Syntax, Mappings>,
     /// Explicit outbound capability; omission disables it.
     pub(super) orders: Option<Hl7Orders>,
+    refuse_record_queries: bool,
 }
 
 pub(super) fn hl7_syntax(machine: &ParsedMachine<'_>, path: &str) -> Result<Hl7Syntax, Error> {
@@ -255,10 +256,21 @@ pub(super) fn build(
             .as_ref()
             .map(|o| hl7_orders(o, machine, path))
             .transpose()?,
+        refuse_record_queries: machine.orders.is_none()
+            && machine
+                .deviations
+                .iter()
+                .any(|rule| matches!(rule, crate::MachineDeparture::Hl7RecordDisplayQuery(_))),
     })
 }
 
 impl Hl7Stack {
+    /// Whether an upload-only link uses the evidenced QCK shape for a refused record query.
+    #[must_use]
+    pub fn refuses_record_queries(&self) -> bool {
+        self.refuse_record_queries
+    }
+
     /// Borrows the shared validated settings without changing protocol-specific types.
     #[must_use]
     pub fn settings(&self) -> &super::StackSettings<TcpTransport, Hl7Syntax, Mappings> {
