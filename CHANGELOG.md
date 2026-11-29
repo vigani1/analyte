@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1 - 2026-11-29
+
 - VIDAS Setup confirms the wire date order and standard control identifiers
   before patient delivery. Its recording checklist includes every CR/LF
   switch. Autolyser reports from unchecked software versions stay in review.

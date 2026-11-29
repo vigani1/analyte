@@ -4,21 +4,21 @@ version = 4
 
 [[package]]
 name = "analyte-astm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "analyte-autolyser"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "analyte-contract"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "analyte-model",
  "base64",
@@ -35,7 +35,7 @@ dependencies = [
 
 [[package]]
 name = "analyte-dialog"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "analyte-autolyser",
  "analyte-framing",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "analyte-framing"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "quick-xml",
  "thiserror",
@@ -71,14 +71,14 @@ dependencies = [
 
 [[package]]
 name = "analyte-hl7"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "analyte-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "jiff",
  "serde",
@@ -88,7 +88,7 @@ dependencies = [
 
 [[package]]
 name = "analyte-poct"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "jiff",
  "quick-xml",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "analyte-transport"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "analyte-model",
  "base64",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "analyte-vidas"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "analyte-model",
  "thiserror",
