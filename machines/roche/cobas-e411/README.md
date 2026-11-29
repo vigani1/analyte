@@ -20,9 +20,10 @@ The stack uses LIS01 framing and link dialog and LIS02 records for the
 analyzer's E1381-91 and E1394-era interface. It accepts up to 240 text bytes
 per frame, uses uppercase checksum digits and yields to the analyzer on
 simultaneous ENQ. The host uses the standard 15-second send bound and
-30-second receive bound. The 15-second timers in HIM v2.3 §5, p. 20
-belong to the analyzer. The serial I/O operation also has a separate
-15-second host engineering bound (`transport.operation_timeout_ms`).
+30-second receive bound. In normal and record-only operation, the 15-second
+analyzer reply window covers storage and the ACK or NAK write together.
+Serial I/O also has a 15-second operation bound
+(`transport.operation_timeout_ms`).
 See HIM v2.3 §5, pp. 14–20, and LIS01-A2 §§6.5.2.3–4.
 
 The syntax parser's 1 MiB message, 4,096-record, 65,536-byte record and
@@ -114,6 +115,7 @@ Field positions count the record identifier as position 1. See HIM v2.3 §6.
 | Manual locator | What the definition handles |
 | --- | --- |
 | §5, pp. 14–20, §6, p. 25 and §7, pp. 49–50 | Both protocol types use the documented frame size and the standard host receive bound. Both cobas QC settings allow packed inbound uploads and inquiries. |
+| §5, pp. 18–20 | One host deadline covers storage and the ENQ or frame reply write. |
 | Tables 12–13 and §7 pp. 51–53 | A completed Elecsys upload has blank L.3, and a completed cobas upload has L.3 N. Analyte retains the terminator code and holds the entire upload for review when its application completion is unsupported or signals an error. |
 | Table 16, including note 2 | Sample ID is O.3.1. O.4.5 marks SAMPLE/CONTROL or cobas patient/control types. In cobas, the model keeps O.4.5 as instrument specimen type and O.16 as the specimen descriptor. For non-QC specimens, O.16 takes precedence on disagreement. O.4.5 and order action O.12 still identify controls. QC labels and generated IDs are held without making them patient IDs. |
 | Table 18 | Elecsys uses the application number in R.3.4, including any generation digits sent. cobas uses the first slash part of R.3.4, which can identify a calculated result. The respective code systems are `roche.cobas-e411.elecsys-application` and `roche.cobas-e411.host-test-code`. The lab app owns assay and specimen names. |

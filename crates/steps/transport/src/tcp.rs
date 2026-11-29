@@ -172,10 +172,28 @@ async fn transfer(
                 let Some(write) = side.next_write(write) else { continue; };
                 // Each successful write is recorded separately, so a later failure cannot hide a prefix.
                 let mut remaining = write.bytes.as_slice();
-                let deadline = tokio::time::Instant::now().checked_add(side.limits.deadline).ok_or(Error::InvalidLimits)?;
+                let now = tokio::time::Instant::now();
+                if write.deadline().is_some_and(|until| now >= until) {
+                    if let Some(reply) = write.reply {
+                        reply.finish(Err(crate::DeadlineKind::WriteAll));
+                    }
+                    continue;
+                }
+                let limit = now.checked_add(side.limits.deadline).ok_or(Error::InvalidLimits)?;
+                let deadline = write.deadline().map_or(limit, |until| until.min(limit));
+                let mut reply = write.reply;
                 while !remaining.is_empty() {
-                    let count = tokio::time::timeout_at(deadline,
-                        stream.write(remaining)).await.map_err(|_| Error::Deadline(crate::DeadlineKind::TcpWrite))?.map_err(|source| Error::Io { operation: "write",
+                    let written = tokio::select! {
+                        biased;
+                        () = tokio::time::sleep_until(deadline) => {
+                            if let Some(reply) = reply.take() {
+                                reply.finish(Err(crate::DeadlineKind::WriteAll));
+                            }
+                            return Err(Error::Deadline(crate::DeadlineKind::TcpWrite));
+                        }
+                        result = stream.write(remaining) => result,
+                    };
+                    let count = written.map_err(|source| Error::Io { operation: "write",
                         endpoint: endpoint.into(),
                         source })?;
                                             if count == 0 { return Err(Error::Io { operation: "write",
@@ -183,6 +201,10 @@ async fn transfer(
                         source: std::io::ErrorKind::WriteZero.into() });
                         }
                     let sent = remaining.get(..count).ok_or(Error::OversizedWrite)?;
+                    // Replies are one byte. Confirm the OS write before the optional tap.
+                    if let Some(reply) = reply.take() {
+                        reply.finish(Ok(Instant::now()));
+                    }
                     side.outgoing(sent).await?;
                     remaining = remaining.get(count..).ok_or(Error::OversizedWrite)?;
                 }
