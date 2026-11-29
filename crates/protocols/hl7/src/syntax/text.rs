@@ -136,7 +136,7 @@ pub fn encode_text(raw: &[u8], message: &Message, maximum: usize) -> Result<Vec<
     }
     Ok(output)
 }
-/// Decodes delimiter escapes only, retaining hex, local, formatting and repertoire escapes.
+/// Decodes delimiter escapes and profile-supported breaks, retaining other formatting and local escapes.
 /// # Errors
 /// Returns an encoding error rather than replacing an undecodable byte.
 pub fn decode_text(raw: &[u8], message: &Message) -> Result<String, Error> {
@@ -163,6 +163,7 @@ pub fn decode_text(raw: &[u8], message: &Message) -> Result<String, Error> {
             b"T" => Some(d.subcomponent),
             b"E" => Some(d.escape),
             b"P" => d.truncation,
+            b".br" if line_breaks(message) => Some(b'\r'),
             _ => None,
         };
         if let (Some(byte), Some(_)) = (replacement, tail) {
@@ -196,6 +197,24 @@ pub fn inspect_text_escapes(
     escape: u8,
     truncation_declared: bool,
 ) -> Option<TextEscape> {
+    inspect_escapes(raw, escape, truncation_declared, false)
+}
+
+impl Message {
+    /// Inspects text under this message's configured escape profile.
+    #[must_use]
+    pub fn inspect_text_escapes(&self, raw: &str) -> Option<TextEscape> {
+        let d = self.delimiters;
+        inspect_escapes(raw, d.escape, d.truncation.is_some(), line_breaks(self))
+    }
+}
+
+fn inspect_escapes(
+    raw: &str,
+    escape: u8,
+    truncation_declared: bool,
+    decode_break: bool,
+) -> Option<TextEscape> {
     let escape = char::from(escape);
     let mut parts = raw.split(escape);
     parts.next();
@@ -205,14 +224,20 @@ pub fn inspect_text_escapes(
             return Some(TextEscape::Unsupported);
         }
         match code {
+            "F" | "S" | "T" | "R" | "E" => {}
+            ".br" if decode_break => {}
             "H" | "N" => return Some(TextEscape::Formatting),
             _ if code.starts_with('.') => return Some(TextEscape::Formatting),
-            "F" | "S" | "T" | "R" | "E" => {}
             "P" if truncation_declared => {}
             _ => issue = Some(TextEscape::Unsupported),
         }
     }
     issue
+}
+
+// YHLO LIS V1.1 §2.1.5 explicitly defines a CR inside a field.
+fn line_breaks(message: &Message) -> bool {
+    message.control == super::ControlProfile::Msh16MessageCategory
 }
 
 // Declared encodings are checked before any decoding; never guess from bytes.

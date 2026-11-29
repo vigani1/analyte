@@ -1,6 +1,9 @@
 //! Parses and validates HL7 acknowledgment messages without custody decisions.
 use crate::{AckCode, AckMode, Error, Message, Msh, Options, Version};
 
+// YHLO LIS V1.1 §2.3.2, code 0.
+pub(super) const MESSAGE_ACCEPTED: &[u8] = b"Message accepted";
+
 /// Caller-reported processing state, with no implicit positive default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Responsibility {
@@ -191,8 +194,13 @@ pub(crate) fn acknowledgment_with_msh(
         } else {
             error.map_or(crate::APPLICATION_INTERNAL_ERROR, |error| error.code)
         };
-        raw.extend_from_slice(&[field; 4]);
+        raw.push(field);
+        if code == AckCode::Aa {
+            raw.extend_from_slice(MESSAGE_ACCEPTED);
+        }
+        raw.extend_from_slice(&[field; 3]);
         raw.extend_from_slice(outcome);
+        raw.push(field);
     }
     raw.push(b'\r');
     if let Some(error) = error {
@@ -269,6 +277,9 @@ fn encode_ack_header(
     ] {
         raw.push(field);
         raw.extend_from_slice(value);
+    }
+    if correlated {
+        raw.extend_from_slice(&[field; 3]);
     }
     raw
 }

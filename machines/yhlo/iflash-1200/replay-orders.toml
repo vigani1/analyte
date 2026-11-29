@@ -1,11 +1,11 @@
-# Synthetic normal-mode replay settings, never installed on a machine.
-departure_scope = {model="yhlo/iflash-1200",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
+# Synthetic iFlash 3000 manual profile, never installed on a machine.
+departure_scope = {model="yhlo/iflash-3000",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
 
 [[deviations]]
 rule = "hl7_record_display_query"
 [deviations.declaration]
 level = "documented"
-scope = {model="yhlo/iflash-1200",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
+scope = {model="yhlo/iflash-3000",firmware="unknown",mode="two-way",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="qry_q02"}
 [[deviations.declaration.evidence]]
 kind = "manual"
 reference = "YHLO-LIS-V1.1"

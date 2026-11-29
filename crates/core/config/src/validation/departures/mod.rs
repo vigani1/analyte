@@ -326,12 +326,13 @@ fn validate_rule(
         MachineDeparture::Hl7Msh16MessageCategory(_) => validate_category_edition(scope.edition)?,
         MachineDeparture::Hl7RecordDisplayQuery(_) => {
             validate_category_edition(scope.edition)?;
-            if !m
-                .orders
-                .as_ref()
-                .and_then(|orders| orders.hl7.as_ref())
-                .is_some_and(|layout| layout.record_location.is_some())
-            {
+            // Without order settings the declaration authorizes QCK refusal only.
+            if m.orders.as_ref().is_some_and(|orders| {
+                !orders
+                    .hl7
+                    .as_ref()
+                    .is_some_and(|layout| layout.record_location.is_some())
+            }) {
                 return Err(Refusal::InactiveSetting);
             }
         }

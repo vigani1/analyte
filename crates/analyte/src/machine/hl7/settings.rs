@@ -89,6 +89,11 @@ pub(crate) fn dialog(
     } else {
         config
     };
+    let config = if settings.refuses_record_queries() {
+        config.with_record_query_refusal()
+    } else {
+        config
+    };
     Ok((options, config))
 }
 
