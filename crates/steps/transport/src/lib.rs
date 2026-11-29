@@ -203,6 +203,24 @@ impl Cancellation {
 struct Write {
     session: u64,
     bytes: Vec<u8>,
+    reply: Option<Reply>,
+}
+
+struct Reply {
+    until: tokio::time::Instant,
+    confirmed: tokio::sync::oneshot::Sender<Result<Instant, DeadlineKind>>,
+}
+
+impl Reply {
+    fn finish(self, outcome: Result<Instant, DeadlineKind>) {
+        let _ = self.confirmed.send(outcome);
+    }
+}
+
+impl Write {
+    fn deadline(&self) -> Option<tokio::time::Instant> {
+        self.reply.as_ref().map(|reply| reply.until)
+    }
 }
 
 /// One item on a connection's ordered outgoing queue.
@@ -224,7 +242,17 @@ impl IoSide {
     /// write left this owner.
     fn next_write(&self, outgoing: Outgoing) -> Option<Write> {
         match outgoing {
-            Outgoing::Bytes(write) if write.session == self.generation => Some(write),
+            Outgoing::Bytes(mut write) if write.session == self.generation => {
+                if write
+                    .deadline()
+                    .is_some_and(|until| tokio::time::Instant::now() >= until)
+                    && let Some(reply) = write.reply.take()
+                {
+                    reply.finish(Err(DeadlineKind::WriteAll));
+                    return None;
+                }
+                Some(write)
+            }
             Outgoing::Bytes(_) => None,
             Outgoing::Flush { session, sent } => {
                 if session == self.generation {
@@ -338,11 +366,53 @@ impl Connection {
         let session = self.open_session()?;
         tokio::time::timeout(
             self.limits.deadline,
-            self.writes.send(Outgoing::Bytes(Write { session, bytes })),
+            self.writes.send(Outgoing::Bytes(Write {
+                session,
+                bytes,
+                reply: None,
+            })),
         )
         .await
         .map_err(|_| Error::Deadline(DeadlineKind::QueueWrite))?
         .map_err(|_| Error::ConsumerClosed)
+    }
+
+    /// Writes one protocol reply and waits for the I/O owner to hand it to the
+    /// operating system within the same absolute deadline. Expired replies
+    /// still in the queue are discarded. Returns the write-completion instant.
+    /// The peer's receipt remains unknown.
+    /// # Errors
+    /// Reports an expired deadline, queue failure or session loss.
+    pub async fn write_reply(
+        &self,
+        byte: u8,
+        until: tokio::time::Instant,
+    ) -> Result<Instant, Error> {
+        if tokio::time::Instant::now() >= until {
+            return Err(Error::Deadline(DeadlineKind::WriteAll));
+        }
+        let session = self.open_session()?;
+        let (sent, confirmed) = tokio::sync::oneshot::channel();
+        let write = Write {
+            session,
+            bytes: vec![byte],
+            reply: Some(Reply {
+                until,
+                confirmed: sent,
+            }),
+        };
+        tokio::time::timeout_at(until, async {
+            self.writes
+                .send(Outgoing::Bytes(write))
+                .await
+                .map_err(|_| Error::ConsumerClosed)?;
+            confirmed
+                .await
+                .map_err(|_| Error::Offline)?
+                .map_err(Error::Deadline)
+        })
+        .await
+        .map_err(|_| Error::Deadline(DeadlineKind::WriteAll))?
     }
 
     /// Waits, within the configured deadline, until the I/O owner has handed every
@@ -743,6 +813,31 @@ mod tests {
         };
         assert_eq!(Some(prefix.bytes.as_slice()), bytes.get(..CHUNK_LIMIT));
         assert!(side.writes.try_recv().is_err());
+        Ok(())
+    }
+
+    // LIS01-A2 §§6.5.2.1, 6.5.2.3 and 6.5.2.5: a timely queue entry alone is
+    // insufficient when the owner stalls.
+    #[tokio::test(start_paused = true)]
+    async fn reply_expires_before_a_stalled_owner_can_write_it() -> Result<(), Error> {
+        let (mut dialog, mut side) = connection(Limits::new(1, Duration::from_secs(30))?);
+        side.start("synthetic".into())?;
+        side.emit(Event::Opened {
+            session: side.generation,
+        })
+        .await?;
+        let _ = dialog.receive().await?;
+        let until = tokio::time::Instant::now() + Duration::from_secs(2);
+        assert!(matches!(
+            dialog.write_reply(6, until).await,
+            Err(Error::Deadline(DeadlineKind::WriteAll))
+        ));
+        assert!(tokio::time::Instant::now() - until < Duration::from_millis(2));
+        let queued = side.writes.try_recv().map_err(|_| Error::ConsumerClosed)?;
+        assert!(
+            side.next_write(queued).is_none(),
+            "the reply expired in the queue"
+        );
         Ok(())
     }
 

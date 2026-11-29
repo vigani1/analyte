@@ -537,7 +537,7 @@ impl Effects for Host<'_, '_> {
                 );
                 Vec::new()
             }
-            Input::Bytes { bytes } => bytes,
+            Input::Bytes { bytes, .. } => bytes,
             Input::Closed(_) => return Ok(Flow::Stop),
             Input::Failed(_) | Input::Tick => Vec::new(),
         };

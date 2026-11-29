@@ -19,9 +19,10 @@ The stack uses LIS01 framing and link dialog and LIS02 records for the
 analyzer's E1381-91 and E1394-era interface. It accepts up to 240 text bytes
 per frame, uses uppercase checksum digits and yields to the analyzer on
 simultaneous ENQ. The host uses the standard 15-second send bound and
-30-second receive bound. The 15-second timers in HIM v2.3 §5, p. 20
-belong to the analyzer. The serial I/O operation also has a separate
-15-second host engineering bound (`transport.operation_timeout_ms`).
+30-second receive bound. In normal and record-only operation, the 15-second
+analyzer reply window covers storage and the ACK or NAK write together.
+Serial I/O also has a 15-second operation bound
+(`transport.operation_timeout_ms`).
 See HIM v2.3 §5, pp. 14–20, and LIS01-A2 §§6.5.2.3–4.
 
 ## Settings on the machine
@@ -77,6 +78,7 @@ Field positions count the record identifier as position 1. See HIM v2.3 §6.
 | Manual locator | What the definition handles |
 | --- | --- |
 | §5, pp. 14–20, §6, p. 25 and §7, pp. 49–50 | Both protocol types use the documented frame size and the standard host receive bound. Both cobas QC settings allow packed inbound uploads and inquiries. |
+| §5, pp. 18–20 | One host deadline covers storage and the ENQ or frame reply write. |
 | Tables 16 and 18 | Sample ID is O.3.1. O.4.5 retains the source specimen code and marks SAMPLE/CONTROL or cobas patient/control types. Order action O.12 also marks QC. QC labels and generated IDs are held without making them patient IDs. |
 | Table 18 | Elecsys uses the application number in R.3.4, including any generation digits sent. cobas uses the first slash part of R.3.4, which can identify a calculated result. The respective code systems are `roche.cobas-e411.elecsys-application` and `roche.cobas-e411.host-test-code`. The lab app owns assay and specimen names. |
 | Tables 17–18 | Elecsys reads dilution and predilution in R.3.5–6. cobas reads the remaining slash parts of R.3.4. Whether the analyzer already applied dilution remains unknown. |
@@ -109,7 +111,7 @@ Analyte retains the exact R.9 code alongside the status summary below
 | Manual locator | What still needs evidence |
 | --- | --- |
 | §3, Table 3 and §6, Tables 16 and 18 | Confirm the lab's exact host code table and which assays report quantitative or qualitative data. An ambiguous cobas value with a second component is kept for review without a confirmed test kind. The manuals describe the lot-mode QC label inconsistently, so the full label is retained unsplit. |
-| §5, pp. 17–20 | Confirm installed behavior for retry delays, counts and automatic session recovery. The shared link bounds do not model every Roche timer. |
+| §5, pp. 17–20 | Capture installed reply timing, retry delays and counts, and automatic session recovery. The shared link bounds do not model every Roche timer. |
 | §6, Table 18 | cobas omits R.13. O.23 and the module ID cannot establish separate runs. The manual gives no cobas correction code. |
 | §6, Tables 16 and 19 and §7 | Confirm Elecsys O.7 versus O.8 request time, the version that changes cobas query specimen types to S0, and alarm text encoding. |
 | §4, Tables 4–5, §6, Tables 11–17, and §7 | Confirm analyzer acceptance of host replies, exact query deadlines, handling of LIS02 query errors, and Elecsys batch download. The documented structured real-time order layouts have synthetic replay coverage only. |

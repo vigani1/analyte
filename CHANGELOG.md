@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- ASTM receive replies share one deadline across storage and the write. An
+  acknowledged Biolyte ENQ retry starts a fresh first-frame window.
+
 - Signed-in operators can list a machine's recordings and download an
   audited de-identified copy from its admin page.
 

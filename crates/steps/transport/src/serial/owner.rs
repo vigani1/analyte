@@ -84,7 +84,7 @@ where
     side.start(format!("serial {}", Opened { settings, name }))?;
     let session = side.generation;
     emit(side, crate::Event::Opened { session })?;
-    let reason = transfer(side, port.as_mut(), name);
+    let reason = transfer(side, port.as_mut(), name, settings.timeout);
     side.stop();
     match reason {
         Ok(reason) => emit(side, crate::Event::Closed(reason)),
@@ -143,6 +143,7 @@ fn transfer(
     side: &mut crate::IoSide,
     port: &mut dyn Port,
     name: &str,
+    io_timeout: Duration,
 ) -> Result<crate::Reason, Error> {
     let mut buffer = [0_u8; crate::CHUNK_LIMIT];
     loop {
@@ -159,7 +160,18 @@ fn transfer(
                     continue;
                 };
                 let start = std::time::Instant::now();
+                // A blocking write must have room for the port's whole I/O timeout.
+                if write
+                    .deadline()
+                    .is_some_and(|until| until.saturating_duration_since(start.into()) < io_timeout)
+                {
+                    if let Some(reply) = write.reply {
+                        reply.finish(Err(crate::DeadlineKind::WriteAll));
+                    }
+                    continue;
+                }
                 let mut remaining = write.bytes.as_slice();
+                let mut reply = write.reply;
                 while !remaining.is_empty() {
                     if side.cancel.is_cancelled() {
                         return Ok(crate::Reason::Cancelled);
@@ -180,6 +192,9 @@ fn transfer(
                         });
                     }
                     let sent = remaining.get(..count).ok_or(Error::OversizedWrite)?;
+                    if let Some(reply) = reply.take() {
+                        reply.finish(Ok(std::time::Instant::now()));
+                    }
                     if let Some(event) =
                         side.record(crate::recording::Kind::Out, std::time::Instant::now(), sent)
                     {

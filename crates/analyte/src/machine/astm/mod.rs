@@ -3,9 +3,11 @@ use super::connection_input::{self, Input};
 use super::driver::{self, Context, Effects, Flow, Run};
 use crate::machine::hooks::Pause;
 mod error;
+mod reply;
 // Parking reasons are stored text; `receive::bytes` pins their spellings.
 pub(crate) const CONFLICT_REASON: &str = "same ASTM frame number carried conflicting bytes";
 pub(crate) const UNSOLICITED_REASON: &str = "unsolicited ASTM frame";
+const UNCONFIRMED_FRAME: &str = "ASTM frame custody could not be confirmed before refusal";
 /// The reason parked when a machine ends a transfer before its receipt is complete.
 pub(crate) const CUT_OFF_REASON: &str =
     "ASTM transfer ended before a complete receipt was retained";
@@ -15,12 +17,15 @@ pub(crate) const STOPPED_REASON: &str =
 pub(crate) mod orders;
 pub(in crate::machine) mod recording;
 pub(crate) mod settings;
+#[cfg(test)]
+mod tests;
 use crate::{deadline, intake};
 use analyte_dialog::astm::{Action, Config, Dialog, End, Epoch, Event};
 use analyte_model::{Identifier, ReceiptId};
 use analyte_store::Handle;
 pub(crate) use error::Error;
 use orders::{Pending, Queries, Request};
+use reply::Reply;
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -59,8 +64,11 @@ pub(super) struct Host<'a, 'm> {
     config: Config,
     dialog: Dialog,
     start: Instant,
+    reply: Option<Reply>,
+    reply_budget: Duration,
     transfer: Option<Identifier>,
     raw: Vec<u8>,
+    unconfirmed_frame_start: Option<usize>,
     payload: Vec<u8>,
     input_evidence: connection_input::Custody,
     query: Query<'a>,
@@ -90,8 +98,11 @@ impl<'a, 'm> Host<'a, 'm> {
             config,
             dialog,
             start: Instant::now(),
+            reply: None,
+            reply_budget: settings::reply_budget(settings),
             transfer: None,
             raw: Vec::new(),
+            unconfirmed_frame_start: None,
             payload: Vec::new(),
             input_evidence: connection_input::Custody::default(),
             query: Query::Idle,
@@ -106,9 +117,11 @@ impl<'a, 'm> Host<'a, 'm> {
     async fn receive_bytes(
         &mut self,
         bytes: Vec<u8>,
+        at: Option<Instant>,
         conn: &mut analyte_transport::Connection,
         stop: &mut watch::Receiver<bool>,
     ) -> Result<Flow, Error> {
+        self.reply = at.map(|at| Reply::new(at, self.reply_budget)).transpose()?;
         self.input_evidence.begin(&bytes);
         let events = self.outgoing_events(bytes).await?;
         for event in events {
@@ -194,16 +207,11 @@ impl<'a, 'm> Host<'a, 'm> {
                 .frame_limit()
                 .checked_add(self.machine.machine().snapshot.canonical().len())
                 .ok_or_else(|| Error::AdmissionSizeOverflow)?;
-            let capacity = self
-                .store
-                .request(deadline()?, move |s| s.admission(expected))
-                .await;
-            if let Err(error) = &capacity {
-                tracing::error!(machine = self.machine.machine().id.as_str(), error_kind = %error, "storage admission refused");
-            }
+            let capacity =
+                reply::admit(self.store, self.machine.machine(), expected, self.reply).await?;
             actions.extend(
                 self.dialog
-                    .step(self.start.elapsed(), Event::Capacity(capacity.is_ok()))?,
+                    .step(self.start.elapsed(), Event::Capacity(capacity))?,
             );
         }
         actions.extend(self.dialog.step(self.start.elapsed(), event)?);
@@ -221,8 +229,10 @@ impl driver::Drain for Host<'_, '_> {
         let settings = self.settings;
         match action {
             Action::Write(bytes) => {
-                let deadline = crate::machine::receive::custody::WriteDeadline::Transport;
-                crate::machine::receive::custody::write(run.conn, &bytes, deadline).await?;
+                if let Some(at) = reply::write(run.conn, &bytes, self.reply).await? {
+                    self.dialog
+                        .receive_ack_written(at.saturating_duration_since(self.start))?;
+                }
             }
             Action::Store(id, number, bytes) => {
                 self.commit_frame(id, number, bytes, run).await?;
@@ -313,6 +323,7 @@ impl Host<'_, '_> {
         {
             return Err(Error::TransferWireByteBoundExceeded);
         }
+        self.unconfirmed_frame_start = Some(self.raw.len());
         self.raw.extend_from_slice(&bytes);
         let provenance = analyte_store::FrameProvenance {
             machine: self.machine.machine().id.clone(),
@@ -329,24 +340,33 @@ impl Host<'_, '_> {
             number.value(),
             analyte_framing::astm::FrameNumber::MAX.value(),
         )?;
+        let deadline =
+            crate::machine::receive::custody::astm_frame_deadline(self.machine.machine())?;
         let committed = crate::machine::receive::custody::store_before_ack(
             self.machine.machine(),
-            self.store.request(
-                crate::machine::receive::custody::astm_frame_deadline(self.machine.machine())?,
-                move |s| s.journal_frame(&transfer_id, sequence, &bytes, &provenance),
-            ),
+            self.store
+                .request(reply::storage_deadline(self.reply, deadline), move |s| {
+                    s.journal_frame(&transfer_id, sequence, &bytes, &provenance)
+                }),
         )
         .await;
 
-        if committed.is_ok() && self.machine.machine().hooks.enabled(Pause::AstmCommitted) {
-            self.machine
-                .machine()
-                .hooks
-                .pause(Pause::AstmCommitted, run.stop)
-                .await
-                .map_err(Error::from)?;
+        if committed.is_ok() {
+            self.unconfirmed_frame_start = None;
+            if self.machine.machine().hooks.enabled(Pause::AstmCommitted) {
+                self.machine
+                    .machine()
+                    .hooks
+                    .pause(Pause::AstmCommitted, run.stop)
+                    .await
+                    .map_err(Error::from)?;
+            }
         }
         let event = match committed {
+            Ok(_) if self.reply.is_some_and(Reply::storage_expired) => {
+                run.failures.keep(Error::CommitDeadline);
+                Event::StoreFailed(id)
+            }
             Ok(_) => Event::Stored(id),
             Err(error) => {
                 run.failures.keep(Error::CommitRefused(error));
@@ -492,7 +512,7 @@ impl Effects for Host<'_, '_> {
         Ok(())
     }
     async fn input(&mut self, host: &mut Context<'_>, input: Input) -> Result<Flow, Error> {
-        let bytes = match input {
+        let (at, bytes) = match input {
             Input::Opened { session } => {
                 tracing::info!(
                     machine = self.machine.machine().id.as_str(),
@@ -501,13 +521,14 @@ impl Effects for Host<'_, '_> {
                 );
                 self.dialog =
                     Dialog::new(self.config.clone(), Epoch(uuid::Uuid::now_v7().as_u128()));
-                Vec::new()
+                (None, Vec::new())
             }
-            Input::Bytes { bytes } => bytes,
+            Input::Bytes { at, bytes } => (Some(at), bytes),
             Input::Closed(_) => return Ok(Flow::Stop),
-            Input::Failed(_) | Input::Tick => Vec::new(),
+            Input::Failed(_) | Input::Tick => (None, Vec::new()),
         };
-        self.receive_bytes(bytes, host.conn, &mut host.stop).await
+        self.receive_bytes(bytes, at, host.conn, &mut host.stop)
+            .await
     }
     async fn close(
         &mut self,
@@ -534,6 +555,16 @@ impl Effects for Host<'_, '_> {
             Err(error) => {
                 crate::machine::receive::custody::retain_cleanup(result, Err(error.into()));
             }
+        }
+        // A frame can span several reads. The input tail journal only knows the
+        // last read, so keep the assembled frame if its journal was uncertain.
+        if let Some(start) = self.unconfirmed_frame_start.take()
+            && let Some(bytes) = self.raw.get(start..)
+        {
+            let cleanup =
+                intake::park_bytes(self.store, self.machine, bytes.to_vec(), UNCONFIRMED_FRAME)
+                    .await;
+            crate::machine::receive::custody::retain_cleanup(result, cleanup.map_err(Into::into));
         }
         let cleanup = self.input_evidence.retain(self.store, self.machine).await;
         crate::machine::receive::custody::retain_cleanup(result, cleanup.map_err(Into::into));
