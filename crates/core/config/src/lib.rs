@@ -46,9 +46,10 @@ pub use schema::{
     LawQueryForm, LawWork, MAX_CHOICE_COMBINATIONS, MAX_CHOICE_VALUES, MAX_CHOICES, MachineChoice,
     MachineDeparture, Mappings, NoSubId, OrderNamespace, OrdersSwitch, Overrides, Parity,
     PeerSupport, Poct, PoctIdentity, Priority, QcRule, Responsibility, SampleSelection,
-    SampleSource, Serial, SerialSetting, SerialValues, Site, SubId, Syntax, Terminator, Transport,
-    TransportKind, UnitMapping, ValueExpectation, ValueKind, VersionEvidence, Vidas, VidasChoice,
-    VidasIdentity, VidasResultControlLabels, VidasSampleLimit, VidasUploadLayout,
+    SampleSource, Serial, SerialFormat, SerialOptions, SerialSetting, SerialValues, Site, SubId,
+    Syntax, Terminator, Transport, TransportKind, UnitMapping, ValueExpectation, ValueKind,
+    VersionEvidence, Vidas, VidasChoice, VidasIdentity, VidasResultControlLabels, VidasSampleLimit,
+    VidasUploadLayout,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -815,7 +816,17 @@ fn apply_overrides(
     if let Some(v) = o.law {
         machine.law = Some(v);
     }
-    if let Some(v) = o.transport {
+    if let Some(mut v) = o.transport {
+        if v.serial_options.is_some() {
+            return Err(invalid(
+                path,
+                "transport.serial_options",
+                "declare allowed serial options in the machine definition only",
+            ));
+        }
+        if v.kind == TransportKind::Serial {
+            v.serial_options = machine.transport.serial_options.take();
+        }
         machine.transport = v;
     }
     if let Some(v) = o.framing {

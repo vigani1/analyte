@@ -1,6 +1,6 @@
 //! Tests the Machines list, a machine's page and how a message was read, through the real handlers.
 use super::overview::{empty_store, stop};
-use super::pages::login;
+use super::pages::{csrf, encode, login};
 use super::*;
 use crate::machine::link::status::{Link, Reporter};
 use analyte_model::{
@@ -219,6 +219,190 @@ fn assert_new_look(page: &str) {
     assert!(page.contains("<a href=\"/machines\" aria-current=\"page\">"));
     assert!(!page.contains("style="));
     assert!(!other_script(page));
+}
+
+const RECORDINGS: &str = "/machines/net-1/recordings";
+const RECORDING_FILE: &str = "synthetic.rec.jsonl";
+const PATIENT_FIELDS: &[&str] = &["PATX7781", "ZORBALIUS", "QUENTINA", "19710315"];
+
+fn synthetic_recording(root: &std::path::Path) -> Result<std::path::PathBuf, Error> {
+    use analyte_transport::recording::{self, Direction, Event, Evidence, Header, Limits};
+    let directory = root.join("captures/net-1");
+    std::fs::create_dir_all(&directory)?;
+    let path = directory.join(RECORDING_FILE);
+    let mut file = std::fs::File::create(&path)?;
+    let limits = Limits::default();
+    recording::write_header(
+        &mut file,
+        &Header {
+            version: 1,
+            stack: ["tcp_server", "mllp", "hl7_receiver", "hl7_v2"].map(str::to_owned),
+            machine: Some("net-1".into()),
+            software: None,
+            evidence: Evidence::Synthetic,
+            de_identification: "Synthetic fixture with invented names".into(),
+            source: "Admin download fixture".into(),
+            exceptions: Vec::new(),
+        },
+        limits,
+    )?;
+    recording::write_event(
+        &mut file,
+        &Event {
+            direction: Direction::MachineToHost,
+            time_ms: 0,
+            bytes: b"\x0bMSH|^~\\&|ANALYZER|LAB|LIS|LAB|20261123120000||ORU^R01^ORU_R01|synthetic|P|2.5.1\rPID|1||PATX7781||ZORBALIUS^QUENTINA||19710315|F\rOBX|1|TX|SYN||Comment kept as written||||||F\r\x1c\r".to_vec(),
+            link: None,
+        },
+        limits,
+    )?;
+    Ok(path)
+}
+
+// ADR 0037 and AGENTS.md safety rule 3: a signed-in browser gets the audited
+// de-identified recording and never alters the captured bytes.
+#[tokio::test(flavor = "multi_thread")]
+async fn recordings_download_replaces_patient_fields_and_audits() -> Result<(), Error> {
+    use analyte_transport::recording::{self, Limits};
+    let directory = crate::admin::private_tempdir()?;
+    let (store, (state, stopper, owner, host), auth) = started(directory.path(), scene()?).await?;
+    let path = synthetic_recording(directory.path())?;
+    let original = std::fs::read(&path)?;
+    let machine = request(&host, "/machines/net-1", &auth, None).await?;
+    assert!(machine.contains(&format!("href=\"{RECORDINGS}\"")));
+    let list = request(&host, RECORDINGS, &auth, None).await?;
+    assert!(list.starts_with("HTTP/1.1 200"), "{list}");
+    for fact in [
+        RECORDING_FILE,
+        &format!(">{}<", original.len()),
+        "<time datetime=",
+        "Comments inside results are kept as written.",
+        "Review the copy before sharing it.",
+        "analyte --actor \"&lt;name&gt;\" captures export &lt;machine&gt; &lt;file&gt; --to &lt;folder&gt;",
+    ] {
+        assert!(list.contains(fact), "missing {fact}");
+    }
+    let token = state
+        .sessions
+        .lookup(auth.trim().strip_prefix("Cookie: analyte_session="))?;
+    let actor = token
+        .as_ref()
+        .and_then(|session| session.actor())
+        .ok_or("audit actor")?
+        .clone();
+    let reason = format!("Share a synthetic recording {}", "é".repeat(498));
+    let body = format!(
+        "csrf={}&file={RECORDING_FILE}&reason={}",
+        encode(&csrf(&list)?),
+        encode(&reason)
+    );
+    let form_headers = format!("{auth}Content-Type: application/x-www-form-urlencoded\r\n");
+    let response = request(&host, RECORDINGS, &form_headers, Some(&body)).await?;
+    let (headers, body) = response.split_once("\r\n\r\n").ok_or("HTTP body missing")?;
+    assert!(headers.starts_with("HTTP/1.1 200"), "{response}");
+    assert!(headers.contains(
+        "content-disposition: attachment; filename*=UTF-8''synthetic.deidentified.rec.jsonl"
+    ));
+    assert!(headers.contains("cache-control: no-store"));
+    let (header, copy) = recording::read(body.as_bytes(), Limits::default())?;
+    let (_, source) = recording::read(&original[..], Limits::default())?;
+    assert!(
+        header
+            .de_identification
+            .contains("Review the copy before sharing it.")
+    );
+    let [source] = source.as_slice() else {
+        return Err("expected one original event".into());
+    };
+    let [copy] = copy.as_slice() else {
+        return Err("expected one copied event".into());
+    };
+    let source = std::str::from_utf8(&source.bytes)?;
+    let copy = std::str::from_utf8(&copy.bytes)?;
+    for field in PATIENT_FIELDS {
+        assert!(source.contains(field));
+        assert!(!copy.contains(field));
+        assert!(!list.contains(field));
+    }
+    assert_eq!(
+        source.split_once("\rOBX|").map(|(_, value)| value),
+        copy.split_once("\rOBX|").map(|(_, value)| value)
+    );
+    assert_eq!(std::fs::read(path)?, original);
+    let audits = store
+        .read::<_, FixtureError>(fixture_deadline()?, |store| Ok(store.audits(0)?))
+        .await?;
+    let audit_for = |action: &str| {
+        audits
+            .iter()
+            .find(|(_, audit)| audit.action.as_str() == action)
+            .map(|(_, audit)| audit)
+    };
+    let listing = audit_for("captures-list").ok_or("no listing audit")?;
+    let download = audit_for("captures-de-identify").ok_or("no download audit")?;
+    assert_eq!(listing.actor, actor);
+    assert_eq!(download.actor, actor);
+    assert_eq!(download.reason.as_str(), reason);
+    assert_eq!(
+        download.targets,
+        [Identifier::new("net-1")?, Identifier::new(RECORDING_FILE)?]
+    );
+    assert!(listing.time <= download.time);
+    stop(state, stopper, owner, store).await
+}
+
+// ADR 0037 amendment: only a signed-in form with the session's CSRF token and
+// an explicit reason can download anything, and originals have no HTTP route.
+#[tokio::test(flavor = "multi_thread")]
+async fn recordings_refuse_missing_authorization_and_original_export() -> Result<(), Error> {
+    let directory = crate::admin::private_tempdir()?;
+    let (store, (state, stopper, owner, host), auth) = started(directory.path(), scene()?).await?;
+    synthetic_recording(directory.path())?;
+    let list = request(&host, RECORDINGS, &auth, None).await?;
+    let token = encode(&csrf(&list)?);
+    let form_headers = "Content-Type: application/x-www-form-urlencoded\r\n";
+    let signed_in = format!("{auth}{form_headers}");
+    let form = format!("csrf={token}&file={RECORDING_FILE}");
+    for (headers, body, status) in [
+        (form_headers, format!("{form}&reason=Share"), "401"),
+        (
+            signed_in.as_str(),
+            format!("file={RECORDING_FILE}&reason=Share"),
+            "403",
+        ),
+        (signed_in.as_str(), form.clone(), "409"),
+        (signed_in.as_str(), format!("{form}&reason=+++"), "409"),
+        (
+            signed_in.as_str(),
+            format!("{form}&reason={}", "x".repeat(1025)),
+            "409",
+        ),
+    ] {
+        let refused = request(&host, RECORDINGS, headers, Some(&body)).await?;
+        assert!(
+            refused.starts_with(&format!("HTTP/1.1 {status}")),
+            "{refused}"
+        );
+        assert!(!refused.contains("content-disposition:"));
+    }
+    let refused = request(
+        &host,
+        &format!("{RECORDINGS}/{RECORDING_FILE}"),
+        &auth,
+        None,
+    )
+    .await?;
+    assert!(refused.starts_with("HTTP/1.1 404"), "{refused}");
+    assert!(!refused.contains("content-disposition:"));
+    let audits = store
+        .read::<_, FixtureError>(fixture_deadline()?, |store| Ok(store.audits(0)?))
+        .await?;
+    assert!(
+        audits
+            .iter()
+            .all(|(_, audit)| audit.action.as_str() != "captures-de-identify")
+    );
+    stop(state, stopper, owner, store).await
 }
 
 /// The row of `name` on the list.

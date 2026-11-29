@@ -1,6 +1,6 @@
-{"version":1,"stack":["serial","astm_lis01","astm_link","astm_lis02"],"machine":"roche/cobas-e411","software":null,"evidence":"synthetic","de_identification":"Invented data throughout","source":"Synthetic HIM v2.3 section 3 Table 3 and section 6 Table 16, lot-number setting with a composite label"}
+{"version":1,"stack":["serial","astm_lis01","astm_link","astm_lis02"],"machine":"roche/cobas-e411","software":null,"evidence":"synthetic","de_identification":"Invented data throughout","source":"Synthetic HIM v2.3 section 6 Table 16 and section 7, QC specimen layout"}
 {"direction":"machine_to_host","time_ms":0,"bytes":"BQ=="}
 {"direction":"host_to_machine","time_ms":0,"bytes":"Bg=="}
-{"direction":"machine_to_host","time_ms":0,"bytes":"AjFIfFxeJnx8fGNvYmFzLWU0MTFeMXx8fHx8aG9zdHxSU1VQTF5SRUFMfFB8MQ1QfDENT3wxfFNZTi1DT05UUk9MXkxPVC0wNDJ8ODE5XjcxXjReXlFDXlNDfF5eXjg3NF58fHx8fHx8UXx8fHx8fHx8fHx8MjAyNjA3MTUxMTMzMjl8fHxGDVJ8MXxeXl44NzQvL25vdHw4LjY0XnxuZy9tTHx8Tnx8Rnx8TEFCWHx8fEUxDUx8MXxODQM0OA0K"}
+{"direction":"machine_to_host","time_ms":0,"bytes":"AjFIfFxeJnx8fGNvYmFzLWU0MTFeMXx8fHx8aG9zdHxSU1VQTF5SRUFMfFB8MQ1QfDENT3wxfFNZTi1DT05UUk9MXkxPVC0wNDJ8ODE5XjcxXjReXlFDXlNDfF5eXjg3NF58fHx8fHx8UXx8fHwxfHx8fHx8fDIwMjYwNzE1MTEzMzI5fHx8Rg1SfDF8Xl5eODc0Ly9ub3R8OC42NF58bmcvbUx8fE58fEZ8fExBQlh8fHxFMQ1MfDF8Tg0DNzkNCg=="}
 {"direction":"host_to_machine","time_ms":0,"bytes":"Bg=="}
 {"direction":"machine_to_host","time_ms":0,"bytes":"BA=="}

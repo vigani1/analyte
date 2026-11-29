@@ -43,7 +43,7 @@ pub(crate) fn recording_only() -> &'static str {
 /// kept and how many exchanges failed; every byte of both is in the store.
 pub(crate) fn recording_counts(tally: crate::machine::link::status::Tally) -> String {
     tr_args(
-        "admin-kept-since-the-start-export-the-recordings-with-analyte",
+        "admin-recording-counts",
         [
             (
                 "messages",

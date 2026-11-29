@@ -1231,6 +1231,7 @@ async fn start_bounded(
         assets: crate::admin::view::assets::Root::of_this_build(),
         installed,
         write_budget: WRITE_BUDGET,
+        recording_copy: Arc::new(Semaphore::new(1)),
         live: bounds,
         closing: closed,
         _released: released,

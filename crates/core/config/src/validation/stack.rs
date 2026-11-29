@@ -1,6 +1,6 @@
 //! Checks protocol stack settings and supported combinations.
 use super::{Encoding, Error, TransportKind, invalid, validate_mapping_family};
-use crate::{ParsedMachine, StackChoice};
+use crate::{ParsedMachine, SerialValues, StackChoice, Transport};
 
 pub(super) fn validate_transport(m: &ParsedMachine<'_>, path: &str) -> Result<(), Error> {
     let t = &m.transport;
@@ -11,7 +11,12 @@ pub(super) fn validate_transport(m: &ParsedMachine<'_>, path: &str) -> Result<()
             "use 1 through 300000 milliseconds",
         ));
     }
-    if t.kind != TransportKind::Serial && t.serial.is_some() {
+    check_serial_transport(t, path)
+}
+
+/// Checks serial suggestions or merged settings against the machine's options.
+pub(crate) fn check_serial_transport(t: &Transport, path: &str) -> Result<(), Error> {
+    if t.kind != TransportKind::Serial && (t.serial.is_some() || t.serial_options.is_some()) {
         return Err(invalid(
             path,
             "transport.serial",
@@ -21,17 +26,67 @@ pub(super) fn validate_transport(m: &ParsedMachine<'_>, path: &str) -> Result<()
     if let Some(s) = &t.serial {
         check_serial(s, path, "transport.serial")?;
     }
+    let Some(options) = &t.serial_options else {
+        return Ok(());
+    };
+    let rates = analyte_transport::serial::BAUD_RATES;
+    if options.baud.is_empty()
+        || options.baud.len() > rates.len()
+        || options.baud.iter().any(|rate| !rates.contains(rate))
+    {
+        return Err(invalid(
+            path,
+            "transport.serial_options.baud",
+            "declare a nonempty list of standard baud rates",
+        ));
+    }
+    // Four data-bit widths, three parity settings and two stop-bit counts.
+    if options.formats.is_empty() || options.formats.len() > 24 {
+        return Err(invalid(
+            path,
+            "transport.serial_options.formats",
+            "declare one through 24 character formats",
+        ));
+    }
+    for format in &options.formats {
+        check_serial(
+            &SerialValues {
+                data_bits: Some(format.data_bits),
+                stop_bits: Some(format.stop_bits),
+                ..SerialValues::default()
+            },
+            path,
+            "transport.serial_options.formats",
+        )?;
+    }
+    let Some(s) = &t.serial else {
+        return Ok(());
+    };
+    if s.baud.is_some_and(|baud| !options.baud.contains(&baud)) {
+        return Err(invalid(
+            path,
+            "transport.serial.baud",
+            "choose a machine-supported baud rate from the analyzer's serial settings",
+        ));
+    }
+    if !options.formats.iter().any(|format| {
+        s.data_bits.is_none_or(|bits| bits == format.data_bits)
+            && s.parity.is_none_or(|parity| parity == format.parity)
+            && s.stop_bits.is_none_or(|bits| bits == format.stop_bits)
+    }) {
+        return Err(invalid(
+            path,
+            "transport.serial",
+            "match the machine's supported combination of data bits, parity and stop bits",
+        ));
+    }
     Ok(())
 }
 
 /// Refuses a serial value outside the standard list; `table` names where the
 /// values were written (`transport.serial` or the site's `serial`). An absent
 /// value is checked when the layers are complete, never assumed.
-pub(crate) fn check_serial(
-    values: &crate::SerialValues,
-    path: &str,
-    table: &str,
-) -> Result<(), Error> {
+pub(crate) fn check_serial(values: &SerialValues, path: &str, table: &str) -> Result<(), Error> {
     if let Some(baud) = values.baud
         && !analyte_transport::serial::BAUD_RATES.contains(&baud)
     {

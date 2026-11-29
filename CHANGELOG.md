@@ -6,12 +6,19 @@
   bridge checks report deadlines against serial settings and reconciles
   explicit work-list replies with the requested cup.
 
+- Roche cobas e 411 Setup validates the documented serial options. Uploads
+  with error or unknown terminators go to Needs review, and both source
+  specimen codes are retained with the documented cobas precedence.
+
 - ASTM receive replies share one deadline across storage and the write. An
   acknowledged Biolyte ENQ retry starts a fresh first-frame window.
 
 - iFlash 1200 keeps both values in complete BOTH observations, retains incomplete
   ones for review, and uses the documented result ACK and query refusal formats.
   Setup confirms the TCP/HL7 profile and the analyzer's real-time upload options.
+
+- Signed-in operators can list a machine's recordings and download an
+  audited de-identified copy from its admin page.
 
 - The five documented machine definitions use sample-and-test keys for
   repeats. The first eligible result can be delivered, and later receipts

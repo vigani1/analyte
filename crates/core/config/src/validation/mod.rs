@@ -13,7 +13,7 @@ mod stack;
 pub(crate) use departures::validate_recording;
 use departures::{restrict_departures, validate_departures};
 use mappings::{validate_mapping_family, validate_mappings};
-pub(crate) use stack::{check_serial, validate_dialog_and_framing};
+pub(crate) use stack::{check_serial, check_serial_transport, validate_dialog_and_framing};
 use stack::{validate_protocol, validate_stack, validate_syntax, validate_transport};
 
 impl crate::Destination {

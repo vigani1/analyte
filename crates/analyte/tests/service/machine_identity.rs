@@ -181,7 +181,13 @@ fn astm_identity_upload(
         upload.push_str(&synthetic_record(record, records.get(record), "\\", 2)?);
         upload.push('\r');
     }
-    upload.push_str("L|1|N\r");
+    // HIM v2.3 §6 Tables 12–13 and §7 pp. 51–53: successful Elecsys uploads omit L.3.
+    let terminator = if layout == Some(AstmResultLayout::CaretDilutionAndAlarm) {
+        "L|1|\r"
+    } else {
+        "L|1|N\r"
+    };
+    upload.push_str(terminator);
     Ok(upload)
 }
 

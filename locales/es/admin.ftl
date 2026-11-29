@@ -1533,7 +1533,22 @@ admin-serial = serie { $serial }
 
 admin-port = puerto { $port }
 
-admin-kept-since-the-start-export-the-recordings-with-analyte = { $messages } conservados, { $exchanges } desde el inicio; exporte las grabaciones con analyte captures export
+admin-recording-counts = { $messages } conservados, { $exchanges } intercambios desde el inicio
+admin-recordings = Grabaciones
+admin-recording-copy-review = La copia sustituye los nombres, identificadores y fechas de nacimiento de los pacientes. Los comentarios dentro de los resultados se conservan tal como se escribieron. Revise la copia antes de compartirla.
+admin-recording-original-cli = Las grabaciones originales contienen datos de pacientes. Exporte un original solo desde la línea de comandos.
+admin-recording-none = No hay grabaciones guardadas para este equipo.
+admin-recording-reason-hint = Indique un motivo para el registro de auditoría. Evite incluir datos de pacientes en el motivo.
+admin-recording-file = Archivo
+admin-recording-size = Tamaño en bytes
+admin-recording-last-change = Última modificación
+admin-recording-action = Acción
+admin-recording-download = Descargar una copia desidentificada
+admin-recording-copy-preparing = Preparando la copia…
+admin-recording-copy-ready = La copia está lista para guardarse.
+admin-recording-download-failed = No se pudo descargar la copia.
+admin-recording-reason-required = Indique un motivo para descargar la copia.
+admin-recording-download-busy = Se está preparando otra copia. Vuelva a intentarlo cuando termine.
 
 admin-refused-connections-from-the-last-at = Se rechazaron { $count } conexiones de { $peer }, la última a las { $at }
 

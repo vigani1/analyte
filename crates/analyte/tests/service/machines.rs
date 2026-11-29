@@ -1285,6 +1285,67 @@ fn transport_kind(table: &toml::Table) -> Result<&str, Error> {
 const SERIAL_SETTINGS: &str =
     "baud=9600\ndata_bits=8\nparity='none'\nstop_bits=1\nflow_control='none'";
 
+// Roche e 411 HIM v2.3 §3 Tables 1–3 and v2.2 §B.
+#[test]
+fn cobas_serial_settings_match_condition_choices() -> Result<(), Error> {
+    for baud in [4800, 9600, 19200] {
+        for (bits, parity, stops) in [
+            (7, "even", 2),
+            (7, "odd", 2),
+            (7, "even", 1),
+            (7, "odd", 1),
+            (8, "none", 2),
+            (8, "none", 1),
+            (8, "even", 1),
+            (8, "odd", 1),
+        ] {
+            for result in cobas_serial_config(baud, bits, parity, stops)? {
+                result?;
+            }
+        }
+    }
+    for (baud, bits, parity, stops, reason) in [
+        (38400, 8, "none", 1, "machine-supported baud rate"),
+        (9600, 7, "none", 2, "supported combination"),
+        (9600, 8, "even", 2, "supported combination"),
+        (9600, 6, "odd", 1, "supported combination"),
+    ] {
+        for result in cobas_serial_config(baud, bits, parity, stops)? {
+            let error = result.expect_err("unsupported serial setting must be refused");
+            assert!(error.to_string().contains(reason), "{error}");
+        }
+    }
+    Ok(())
+}
+
+fn cobas_serial_config(
+    baud: u32,
+    bits: u8,
+    parity: &str,
+    stops: u8,
+) -> Result<[Result<analyte_config::Validated, analyte_config::Error>; 2], Error> {
+    let definition = include_str!("../../../../machines/roche/cobas-e411/machine.toml");
+    let machine = ("cobas-e411/machine.toml", definition);
+    let choices = "[choices]\nprotocol_type='cobas'\nsoftware_version='him_v22_v23'";
+    let answers = toml::from_str(choices)?;
+    let serial = format!(
+        "[serial]\nbaud={baud}\ndata_bits={bits}\nparity='{parity}'\nstop_bits={stops}\nflow_control='hardware'"
+    );
+    let normal = format!("{}\n{serial}\n", site("COM3", &answers, false)?);
+    let capture = format!(
+        "schema_version=1\nretention='keep'\nendpoint='COM3'\n{serial}\n[recording]\nanalyzer_mode='cobas'"
+    );
+    Ok([
+        Draft::load(
+            machine,
+            ("site", &normal),
+            ("overrides", "schema_version=1"),
+        )
+        .and_then(Draft::validate),
+        analyte_config::recording::load(machine, ("site", &capture)),
+    ])
+}
+
 fn recording_site(endpoint: &str, answers: &ReplaySettings, serial: bool) -> Result<String, Error> {
     let mut site: toml::Table = toml::from_str("schema_version=1\nretention='keep'")?;
     site.insert("endpoint".into(), endpoint.into());

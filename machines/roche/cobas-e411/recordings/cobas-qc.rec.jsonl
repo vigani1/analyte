@@ -1,6 +1,6 @@
-{"version":1,"stack":["serial","astm_lis01","astm_link","astm_lis02"],"machine":"roche/cobas-e411","software":null,"evidence":"synthetic","de_identification":"Invented data throughout","source":"Synthetic HIM v2.3 section 6, Table 16, control-name setting"}
+{"version":1,"stack":["serial","astm_lis01","astm_link","astm_lis02"],"machine":"roche/cobas-e411","software":null,"evidence":"synthetic","de_identification":"Invented data throughout","source":"Synthetic HIM v2.3 section 6 Table 16 and section 7, QC specimen layout"}
 {"direction":"machine_to_host","time_ms":0,"bytes":"BQ=="}
 {"direction":"host_to_machine","time_ms":0,"bytes":"Bg=="}
-{"direction":"machine_to_host","time_ms":0,"bytes":"AjFIfFxeJnx8fGNvYmFzLWU0MTFeMXx8fHx8aG9zdHxSU1VQTF5SRUFMfFB8MQ1QfDENT3wxfFNZTi1DT05UUk9MfDgxOV43MV40Xl5RQ15TQ3xeXl44NzRefHx8fHx8fFF8fHx8fHx8fHx8fDIwMjYwNzE1MTEzMzI5fHx8Rg1SfDF8Xl5eODc0Ly9ub3R8OC42NF58bmcvbUx8fE58fEZ8fExBQlh8fHxFMQ1MfDF8Tg0DMzgNCg=="}
+{"direction":"machine_to_host","time_ms":0,"bytes":"AjFIfFxeJnx8fGNvYmFzLWU0MTFeMXx8fHx8aG9zdHxSU1VQTF5SRUFMfFB8MQ1QfDENT3wxfFNZTi1DT05UUk9MfDgxOV43MV40Xl5RQ15TQ3xeXl44NzRefHx8fHx8fFF8fHx8MXx8fHx8fHwyMDI2MDcxNTExMzMyOXx8fEYNUnwxfF5eXjg3NC8vbm90fDguNjRefG5nL21MfHxOfHxGfHxMQUJYfHx8RTENTHwxfE4NAzY5DQo="}
 {"direction":"host_to_machine","time_ms":0,"bytes":"Bg=="}
 {"direction":"machine_to_host","time_ms":0,"bytes":"BA=="}

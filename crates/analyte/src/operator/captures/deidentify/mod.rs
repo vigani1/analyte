@@ -274,7 +274,7 @@ pub fn de_identify(
     clock.check()?;
     let mut marked = header.clone();
     marked.de_identification = format!(
-        "{MARK} (ADR 0037): patient fields replaced with synthetic values of the same shape, checksums recomputed. Review before sharing."
+        "{MARK} (ADR 0037): patient names, IDs and birth dates replaced where the protocol records them. Comments inside results are kept as written. Checksums recomputed. Review the copy before sharing it."
     );
     marked.source = format!("{}; de-identified copy", header.source);
     Ok(Copy {
