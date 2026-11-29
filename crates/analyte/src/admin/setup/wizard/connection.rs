@@ -488,7 +488,7 @@ fn choice_fields(
                 .map(|value| CableOption {
                     selected: current.as_deref() == Some(value.value.as_str()),
                     value: value.value.as_str().to_owned(),
-                    label: choices::value_words(&value.label, value.version_evidence),
+                    label: choices::option_words(value),
                 })
                 .collect();
             let hint = match choice
@@ -511,10 +511,16 @@ fn choice_fields(
             Setting {
                 name: format!("{}{name}", choices::FIELD),
                 id: format!("s2-choice-{name}"),
-                label: choice.label.as_str().to_owned(),
+                label: choices::question(choice).to_owned(),
                 chosen: options.iter().any(|option| option.selected),
-                differs: current.is_some() && current != suggested,
-                hint,
+                differs: choice.kind != analyte_config::ChoiceKind::PatientWork
+                    && current.is_some()
+                    && current != suggested,
+                hint: if choice.kind == analyte_config::ChoiceKind::PatientWork {
+                    choices::patient_work_warning().to_owned()
+                } else {
+                    hint
+                },
                 options,
             }
         })

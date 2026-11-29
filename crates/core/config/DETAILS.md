@@ -46,8 +46,8 @@ returns the definition's own values for display.
 
 A definition may declare `[[choices]]`
 ([ADR 0032](../../../docs/adr/0032-machine-definitions-declare-lab-choices.md)):
-each `MachineChoice` has a `ChoiceName`, a `ChoiceKind` (`mode` or
-`software_version`, at most one), a `ChoiceLabel`, an optional `suggested`
+each `MachineChoice` has a `ChoiceName`, a `ChoiceKind` (`mode`,
+`software_version` or `patient_work`), a `ChoiceLabel`, an optional `suggested`
 value and 2 to 16 `ChoiceValue`s, or one explicitly confirmed encoding. A value selects building blocks from the
 closed `ChoiceBlock` list only: the whole `mappings` table, `orders = "on" |
 "off"` (`OrdersSwitch`, keeping or removing the definition's `[orders]`) and
@@ -59,11 +59,12 @@ first value so the table still reads; every combination replaces it before any
 check. `choices::check` refuses duplicate names, a suggestion that is not a
 value, values selecting different blocks, a block owned by two choices
 (`Error::ChoiceOverlap`), `orders = "on"` without `[orders]`, a vidas block
-without `[vidas]`, and more than 16 choices or 64 combinations. Validation then
+without `[vidas]`, and more than 16 choices or 72 combinations. Validation then
 resolves the site's `[choices]` (`ChoiceSelections`): an undeclared name is
 `Error::UnknownChoice`, a value not offered `Error::ChoiceValue`, and a choice
 with neither a selection nor a suggestion `Error::MissingChoice`; none is
-assumed. Every combination is validated as a whole stack, the lab's own
+assumed. A `patient_work` choice is allowed only for VIDAS and Autolyser and
+requires both answers without a suggestion (ADR 0040). Every combination is validated as a whole stack, the lab's own
 first; a refusal is `Error::ChoiceCombination` naming the combination, with the
 site path for the lab's own and the definition path for any other. An
 overrides section replacing a block a choice owns is `Error::ChoiceOverridden`.

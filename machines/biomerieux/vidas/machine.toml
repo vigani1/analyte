@@ -209,3 +209,20 @@ evidence_files = [
     "recordings/literal-quantitative.rec.jsonl",
     "recordings/quality-control.rec.jsonl",
 ]
+
+# BCI Link 161150-486 rev C, pp. 4-5 to 4-7 describes an upload with no processing-mode field.
+
+[[choices]]
+name = "patient_work"
+kind = "patient_work"
+label = "Is this connection used only for patient work? (No test, training or demonstration runs are sent over it.)"
+
+[[choices.values]]
+value = "yes"
+label = "yes, patient work only"
+patient_work = "yes"
+
+[[choices.values]]
+value = "no-or-not-sure"
+label = "no or not sure"
+patient_work = "no_or_not_sure"

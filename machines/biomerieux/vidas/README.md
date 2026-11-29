@@ -50,6 +50,7 @@ installed build.
 | --- | --- | --- | --- |
 | `acknowledgment` | `literal`: acknowledge after the checksum. `alternate`: acknowledge after ETX. | The protocol of the RS232 link in the BCI Link settings | Guide C pp. 3-2–3-4 |
 | `software_version` | `manual-f`: software 4.0.0. `vu-06`: VU_06. `other`: Other version (not checked). | The VIDAS PC About screen (Manual F p. 8-54) | Manual F introduction, p. 4-14; guide C pp. 4-1, 4-5 |
+| `patient_work` | `yes`: yes, patient work only. `no-or-not-sure`: no or not sure. | Confirm with the lab that test, training and demonstration runs never use this connection. | Guide C pp. 4-5–4-7; [ADR 0040](../../../docs/adr/0040-lab-confirmed-patient-work-connections.md) |
 | Repeated results | Always ask me | The guide describes completion only to the minute | Guide C p. 4-6 |
 | `sample_id_length` | `12`: sample ID up to 12 characters. `17`: sample ID up to 17 characters on the wire. | The longest sample ID the VIDAS PC accepts | Manual F p. 4-14; guide C pp. 4-1, 4-5 |
 | `upload_layout` | `sample-id`: confirmed format with the sample ID in `ci`. `name-in-ci`: special layout sends a name, so uploads go to review. `unconfirmed`: hold uploads for review. | Inspect the BCI RS232 link settings and a de-identified upload. | Manual F pp. 10-7–10-8, 10-25; guide C pp. 3-6, 4-5 |
@@ -60,7 +61,7 @@ on the installed PC. Manual F describes 12 characters and guide C describes
 a 17-character wire field. The manuals give no changeover version. Select
 Other version for an unlisted build. Setup keeps an unchecked-version
 warning visible (ADR 0036). VIDAS uploads carry no software version tag.
-Existing sites must answer the new upload layout question in Setup.
+Existing sites must answer the upload layout and patient-work questions in Setup.
 
 Before choosing the confirmed layout, check that all per-control CR/LF
 switches are off and uploads use printable ASCII, variable-width fields,
@@ -108,8 +109,9 @@ can carry an empty `qn`, with the AB and AG measurements in separate uploads
 ### Repeats
 
 Analyte compares the exact sample ID and assay code. The first result keeps
-that key. The upload supplies no production processing mode, so the first
-result still waits for review. Later receipts for the same key also wait for
+that key. The upload has no processing mode. If the lab confirms patient-only
+use, an eligible first result can reach the lab app. Otherwise it waits for
+review. Later receipts for the same key always wait for
 a repeat decision. Guide C p. 4-6 describes completion only to the minute.
 PC-side edits and retransmissions (Manual F chapter 10 and Guide C
 pp. 10-2–10-3) carry no revision marker. VIDAS CMVA doses stay unresolved
@@ -145,7 +147,7 @@ Closed by this definition:
 | Layer | Source | How it closed |
 | --- | --- | --- |
 | Result mapping | Guide C pp. 4-5 to 4-9 and appendix B | The definition reads uploads: exact `qn`, `ql`, `nc`, separate `y3` and explicit `qd`, with invalid calls and completion, instrument ID, serial and technologist exposed. |
-| QC and identity | Guide C p. 4-6; ADR 0035 | Sample ID and assay give a repeat key for ordinary uploads. The source processing mode remains unknown. |
+| QC and identity | Guide C p. 4-6; ADR 0035 | Sample ID and assay give a repeat key for ordinary uploads. The wire has no processing mode. The interpretation attributes production mode to the lab's confirmation when it applies. |
 | Config | Manual F pp. 10-7–10-8, 10-25; ADRs 0032, 0036 | Setup asks for the acknowledgment mode, version, sample-ID ceiling and upload layout independently. |
 | Dialog and custody | Guide C pp. 3-1–3-4 | With insufficient storage, Analyte refuses ENQ. The packet ACK still requires durable custody. Bad checksums are retained before NAK. |
 | Replay | ADRs 0009, 0032, 0034 | Each upload recording checks the wire replies and stored interpretation or review outcome. |
@@ -180,6 +182,9 @@ real-machine recordings for the workflows claimed.
 
 ## Open questions
 
+- Confirm with the lab whether this connection carries only patient work. Test,
+  training or demonstration results sent over a confirmed connection can reach
+  the lab app as patient results.
 - Read the installed VIDAS PC and BCI Link versions. Confirm the sample-ID
   ceiling, patient-ID limit and any identifier character restrictions.
 - Confirm Literal or Alternate, active CR/LF switches, serial parameters
