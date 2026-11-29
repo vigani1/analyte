@@ -307,7 +307,7 @@ Browser controls and internal endpoints are marked by purpose.
 | POST | `/setup/add` | `analyte machines add` | |
 | GET | `/setup/{id}` | `analyte machines models`, `analyte machines set --help` | |
 | POST | `/setup/{id}` | `analyte machines set` | |
-| GET | `/setup/{id}/connection` | `analyte machines ports`, `analyte machines set --help` | |
+| GET | `/setup/{id}/connection` | `analyte machines ports`, `analyte machines set --help`, `analyte machines models` | VIDAS and Autolyser require `--choice patient_work=yes` or `--choice patient_work=no-or-not-sure`. The interactive menu shows the same warning as Setup. |
 | GET | `/setup/{id}/test` | `analyte machines test --help` | |
 | GET | `/setup/{id}/save` | `analyte machines set --dry-run` | |
 | POST | `/setup/{id}/listen` | `analyte machines test` | |

@@ -24,6 +24,7 @@ pub struct VidasStack {
     pub(super) settings: super::StackSettings<StreamTransport, SyntaxLimits, CodeTables>,
     /// Required installed protocol policy.
     pub(super) policy: Vidas,
+    patient_work: crate::PatientWork,
     /// Explicit outbound capability; omission disables it.
     pub(super) orders: Option<VidasOrders>,
 }
@@ -47,6 +48,12 @@ impl VidasOrders {
 }
 
 impl VidasStack {
+    /// The lab's explicit confirmation of exclusive patient use, if supplied.
+    #[must_use]
+    pub fn patient_work(&self) -> crate::PatientWork {
+        self.patient_work
+    }
+
     /// Protocol behavior selected by configuration and checked at load time.
     #[must_use]
     pub fn policy(&self) -> &Vidas {
@@ -65,6 +72,7 @@ pub(super) fn build(
     path: &str,
 ) -> Result<VidasStack, Error> {
     Ok(VidasStack {
+        patient_work: machine.patient_work,
         settings: super::StackSettings {
             transport: stream(&machine.transport, path)?,
             frame_limit: machine.framing.limit,

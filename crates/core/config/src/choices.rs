@@ -190,7 +190,7 @@ pub(crate) fn check(document: &MachineDocument, path: &str) -> Result<(), Error>
                 invalid(
                     path,
                     "choices",
-                    "the choices offer more than 64 combinations; each is checked when the definition loads",
+                    "the choices exceed the combination limit; each is checked when the definition loads",
                 )
             })?;
         for block in check_choice(document, choice, path)? {
@@ -303,6 +303,7 @@ fn check_choice(
         return Err(invalid(path, &key, "offer 2 to 16 values"));
     };
     let blocks = first.blocks();
+    check_patient_work(document, choice, &blocks, path, &key)?;
     let has_unchecked = check_unchecked(choice, path, &key)?;
     if blocks.is_empty() && !has_unchecked {
         return Err(invalid(
@@ -360,6 +361,42 @@ fn check_choice(
         ));
     }
     Ok(blocks)
+}
+
+/// A patient-work answer must come from the lab and can only affect uploads with no wire mode.
+fn check_patient_work(
+    document: &MachineDocument,
+    choice: &MachineChoice,
+    blocks: &[ChoiceBlock],
+    path: &str,
+    key: &str,
+) -> Result<(), Error> {
+    use crate::PatientWork;
+
+    if choice.kind != ChoiceKind::PatientWork && !blocks.contains(&ChoiceBlock::PatientWork) {
+        return Ok(());
+    }
+    if choice.kind == ChoiceKind::PatientWork
+        && choice.name.as_str() == "patient_work"
+        && matches!(document.protocol.as_str(), "vidas" | "autolyser")
+        && blocks == [ChoiceBlock::PatientWork]
+        && choice.suggested.is_none()
+        && choice.values.len() == 2
+        && choice.values.iter().all(|value| {
+            matches!(
+                (value.value.as_str(), value.patient_work),
+                ("yes", Some(PatientWork::Yes))
+                    | ("no-or-not-sure", Some(PatientWork::NoOrNotSure))
+            )
+        })
+    {
+        return Ok(());
+    }
+    Err(invalid(
+        path,
+        key,
+        "patient_work requires a VIDAS or Autolyser definition and explicit yes and no-or-not-sure answers without a suggestion",
+    ))
 }
 
 /// An unchecked version cannot supply a setting that was inferred from a manual.
@@ -554,6 +591,9 @@ fn apply(document: &mut MachineDocument, value: &ChoiceValue) {
                 .cloned(),
         );
     }
+    if let Some(patient_work) = value.patient_work {
+        document.patient_work = patient_work;
+    }
     if let Some(encoding) = value.encoding {
         document.syntax.encoding = encoding;
     }
@@ -637,7 +677,8 @@ pub(crate) fn refuse_overrides(
                     overrides.deviations.is_some() || overrides.departure_scope.is_some()
                 }
                 ChoiceBlock::Encoding => overrides.syntax.is_some(),
-                ChoiceBlock::AutolyserControls
+                ChoiceBlock::PatientWork
+                | ChoiceBlock::AutolyserControls
                 | ChoiceBlock::AutolyserRecovery
                 | ChoiceBlock::AutolyserDownload
                 | ChoiceBlock::VidasAlternate

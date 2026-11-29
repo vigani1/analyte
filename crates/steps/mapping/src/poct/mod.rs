@@ -58,8 +58,7 @@ pub fn map(
         };
         part.test = test;
         map_units(machine.settings().codes(), &mut part)?;
-        let mut content = map_result(receipt, observation.sample, part, identity)?;
-        content.processing = processing;
+        let content = map_result(receipt, observation.sample, part, identity, processing)?;
         output.results.push(MappedResult {
             content,
             corrections: EvidenceList::new(vec![correction])?,
