@@ -1,0 +1,39 @@
+{#- Lists recording metadata and asks for a reason before downloading a de-identified copy. -#}
+{% extends "layout/base.html" %}
+{%- import "components/display.html" as display %}
+{%- import "components/layout.html" as layout %}
+{%- block main %}
+{% call layout::detail_head(head) %}{% endcall %}
+<section class="section" data-recordings>
+<p>{{ analyte_i18n::text("admin-recording-copy-review") }}</p>
+<p>{{ analyte_i18n::text("admin-recording-original-cli") }}<br>
+<code>analyte --actor "&lt;name&gt;" captures export &lt;machine&gt; &lt;file&gt; --to &lt;folder&gt; --reason "..."</code></p>
+{%- if recordings.is_empty() %}
+<p>{{ analyte_i18n::text("admin-recording-none") }}</p>
+{%- else %}
+<p id="recording-reason-hint">{{ analyte_i18n::text("admin-recording-reason-hint") }}</p>
+{% call display::table(crate::admin::machines::recordings::columns()) %}
+{%- for recording in recordings %}
+<tr>
+<th scope="row">{{ recording.file }}{% if recording.failed %}<div class="cell-sub">{{ analyte_i18n::text("cli-captures-stopped-early") }}</div>{% endif %}</th>
+<td class="num">{{ recording.bytes }}</td>
+<td>{% if let Some(modified) = recording.modified %}<time datetime="{{ modified }}">{{ modified }}</time>{% else %}{{ analyte_i18n::text("cli-captures-modified-unknown") }}{% endif %}</td>
+<td>
+<details class="details">
+<summary>{{ analyte_i18n::text("admin-recording-download") }}</summary>
+<form class="stack" method="post" action="{{ action }}" data-recording-copy>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="file" value="{{ recording.file }}">
+<label class="field">{{ analyte_i18n::text("admin-reason") }}
+<input class="input" type="text" name="reason" required maxlength="1024" autocomplete="off" aria-describedby="recording-reason-hint"></label>
+<button class="btn btn--primary btn--sm" type="submit">{{ analyte_i18n::text("admin-recording-download") }}</button>
+<p role="status" data-copy-status data-preparing="{{ analyte_i18n::text("admin-recording-copy-preparing") }}" data-ready="{{ analyte_i18n::text("admin-recording-copy-ready") }} {{ analyte_i18n::text("admin-recording-copy-review") }}" data-failed="{{ analyte_i18n::text("admin-recording-download-failed") }}"></p>
+</form>
+</details>
+</td>
+</tr>
+{%- endfor %}
+{% endcall %}
+{%- endif %}
+</section>
+{%- endblock %}

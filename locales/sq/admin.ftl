@@ -1527,7 +1527,22 @@ admin-serial = seriali { $serial }
 
 admin-port = porta { $port }
 
-admin-kept-since-the-start-export-the-recordings-with-analyte = { $messages } i mbajtur, { $exchanges } që nga fillimi; eksportoni regjistrimet me analyte captures export
+admin-recording-counts = { $messages } të ruajtura, { $exchanges } shkëmbime që nga fillimi
+admin-recordings = Regjistrimet
+admin-recording-copy-review = Kopja zëvendëson emrat, identifikuesit dhe datat e lindjes së pacientëve. Komentet brenda rezultateve ruhen siç janë shkruar. Rishikojeni kopjen para se ta ndani.
+admin-recording-original-cli = Regjistrimet origjinale përmbajnë të dhëna të pacientëve. Eksportojeni origjinalin vetëm nga rreshti i komandës.
+admin-recording-none = Nuk ka regjistrime të ruajtura për këtë pajisje.
+admin-recording-reason-hint = Jepni një arsye për auditin. Mos përfshini të dhëna të pacientëve në arsye.
+admin-recording-file = Skedari
+admin-recording-size = Madhësia në bajte
+admin-recording-last-change = Ndryshimi i fundit
+admin-recording-action = Veprimi
+admin-recording-download = Shkarko një kopje të çidentifikuar
+admin-recording-copy-preparing = Kopja po përgatitet…
+admin-recording-copy-ready = Kopja është gati për t’u ruajtur.
+admin-recording-download-failed = Kopja nuk mund të shkarkohej.
+admin-recording-reason-required = Jepni një arsye për të shkarkuar kopjen.
+admin-recording-download-busy = Po përgatitet një kopje tjetër. Provoni përsëri kur të përfundojë.
 
 admin-refused-connections-from-the-last-at = Refuzoi lidhjet { $count } nga { $peer }, e fundit në { $at }
 

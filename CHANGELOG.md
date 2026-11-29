@@ -13,6 +13,9 @@
   ones for review, and uses the documented result ACK and query refusal formats.
   Setup confirms the TCP/HL7 profile and the analyzer's real-time upload options.
 
+- Signed-in operators can list a machine's recordings and download an
+  audited de-identified copy from its admin page.
+
 - The five documented machine definitions use sample-and-test keys for
   repeats. The first eligible result can be delivered, and later receipts
   for the same key wait in Needs review. Setup requires Always ask me.
