@@ -359,7 +359,7 @@ async fn autolyser_record_only_asks_only_for_the_next_report() -> Result<(), Err
 // Autolyser Operator's Manual Rev18 §§23.2–23.3; ADR 0034.
 #[tokio::test]
 async fn autolyser_record_only_keeps_the_full_controls_envelope() -> Result<(), Error> {
-    let mut run = Recorder::start("autolyser", "poll_seconds = 1\ncontrols = true\n").await?;
+    let mut run = Recorder::start("autolyser", "poll_seconds = 300\ncontrols = true\n").await?;
     autolyser_poll(&mut run).await?;
     let mut body = b"00012aBC       TSNK001                    999".to_vec();
     body.extend(b"TEST<0.1   ".repeat(999));
@@ -368,8 +368,13 @@ async fn autolyser_record_only_keeps_the_full_controls_envelope() -> Result<(), 
     for chunk in report.chunks(512) {
         run.send(chunk).await?;
     }
-    autolyser_poll(&mut run).await?;
-    run.send(&[NAK]).await?;
+    tokio::time::timeout(analyte_fixtures::HANG_GUARD, async {
+        while run.count("SELECT count(*) FROM poll_intents WHERE state='confirmed'")? != 1 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Ok::<_, Error>(())
+    })
+    .await??;
     run.finish(["tcp_server", "autolyser", "autolyser", "autolyser"], 0)
         .await?;
     Ok(())
