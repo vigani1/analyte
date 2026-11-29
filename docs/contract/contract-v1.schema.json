@@ -1103,6 +1103,17 @@
           ],
           "description": "Instrument serial number, including any embedded spaces."
         },
+        "instrument_specimen_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Exact sample-type code from the analyzer's instrument specimen ID, when reported separately."
+        },
         "message_code": {
           "anyOf": [
             {

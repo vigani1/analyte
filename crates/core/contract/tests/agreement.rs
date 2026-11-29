@@ -149,12 +149,13 @@ proptest! {
             "specimen_descriptor", "message_code", "predilution", "specimen_label",
             "control_name", "report_list", "control_knowledge", "control_level", "control_lot",
             "strip_lot", "instrument_id", "instrument_serial", "technologist", "termination",
+            "instrument_specimen_type",
         ].into_iter().enumerate() {
             if present & (1 << index) != 0 {
                 evidence.insert(field.into(), json!(source(field)));
             }
         }
-        evidence.insert("alarms".into(), if present & (1 << 14) == 0 {
+        evidence.insert("alarms".into(), if present & (1 << 19) == 0 {
             json!([])
         } else {
             json!([

@@ -93,6 +93,9 @@ pub struct ResultDetails {
     pub qualitative_call: Option<SourceText>,
     /// Exact source specimen descriptor.
     pub specimen_descriptor: Option<SourceText>,
+    /// Exact sample-type code from the analyzer's instrument specimen ID, when reported separately.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instrument_specimen_type: Option<SourceText>,
     /// Separate report-level status, with its original code in the source path.
     pub report_status: Option<ResultStatus>,
     /// Source-reported test cutoff, including an explicitly absent value.

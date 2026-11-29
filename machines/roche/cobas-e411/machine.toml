@@ -24,6 +24,20 @@ data_bits = 8
 parity = "none"
 stop_bits = 1
 
+[transport.serial_options]
+# HIM v2.3 §3 Tables 1–3 and v2.2 §B: choices on the analyzer's Condition screen.
+baud = [4800, 9600, 19200]
+formats = [
+  { data_bits = 7, parity = "even", stop_bits = 2 },
+  { data_bits = 7, parity = "odd", stop_bits = 2 },
+  { data_bits = 7, parity = "even", stop_bits = 1 },
+  { data_bits = 7, parity = "odd", stop_bits = 1 },
+  { data_bits = 8, parity = "none", stop_bits = 2 },
+  { data_bits = 8, parity = "none", stop_bits = 1 },
+  { data_bits = 8, parity = "even", stop_bits = 1 },
+  { data_bits = 8, parity = "odd", stop_bits = 1 },
+]
+
 [framing]
 # HIM v2.3 §5, Table 6: 240 text bytes plus 7 bytes of envelope.
 limit = 247
@@ -32,8 +46,9 @@ checksum_hex = "strict"
 [dialog]
 # LIS01-A2 §6.5.2.4: the host receiver uses the standard 30-second bound.
 receive_timeout_ms = 30000
-# HIM v2.3 §5, pp. 18–20: analyzer contention priority and send deadline.
+# LIS01-A2 §6.5.2.3: the host sender uses the standard 15-second bound.
 send_timeout_ms = 15000
+# HIM v2.3 §5, pp. 18–20: the analyzer has contention priority.
 contention_priority = "instrument"
 
 [syntax]
@@ -67,7 +82,7 @@ checked = false
 [[choices]]
 name = "protocol_type"
 kind = "mode"
-label = "Protocol type and (for cobas) QC additional information in Utility > System > Host Communication Setting"
+label = "Protocol type and (for cobas) QC additional information in Utility > System > Host Communication Setting > Condition"
 # HIM v2.3 §3 Table 1 recommends Elecsys without stating a factory default.
 
 [[choices.values]]
@@ -84,7 +99,7 @@ qc = []
 
 [choices.values.mappings.astm_results]
 layout = "caret_dilution_and_alarm"
-evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§3 Table 3 and §6 Tables 16–19" }
+evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§3 Table 3, §6 Tables 12–13 and 16–19, and §7 result uploads" }
 
 [choices.values.mappings.sample]
 field = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
@@ -114,7 +129,7 @@ qc = []
 
 [choices.values.mappings.astm_results]
 layout = "slash_dilution_and_alarm_code"
-evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§3 Table 3 and §6 Tables 16–19" }
+evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§3 Table 3, §6 Tables 12–13 and 16–19, and §7 result uploads" }
 
 [choices.values.mappings.sample]
 field = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
@@ -145,7 +160,7 @@ qc = []
 
 [choices.values.mappings.astm_results]
 layout = "slash_dilution_and_alarm_code_with_qc_lot"
-evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§3 Table 3 and §6 Tables 16–19" }
+evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§3 Table 3, §6 Tables 12–13 and 16–19, and §7 result uploads" }
 
 [choices.values.mappings.sample]
 field = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
@@ -293,7 +308,7 @@ firmware = "unknown"
 driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
-dialogs = ["cobas-packed-result-upload", "cobas-qc-upload", "cobas-qc-lot-upload", "cobas-rerun", "cobas-query-with-orders-disabled", "cobas-synthetic-query-reply"]
+dialogs = ["cobas-packed-result-upload", "cobas-specimen-disagreement", "cobas-qc-upload", "cobas-qc-lot-upload", "cobas-rerun", "cobas-query-with-orders-disabled", "cobas-synthetic-query-reply"]
 failure_cases = ["bad-checksum-retry", "unresolved-measurement-identity", "query-with-orders-disabled", "query-error-and-cancellation"]
 platform = "untested"
 evidence_files = [
@@ -303,6 +318,7 @@ evidence_files = [
     "recordings/cobas-query-refusal.rec.jsonl",
     "recordings/cobas-query-reply.rec.jsonl",
     "recordings/cobas-rerun.rec.jsonl",
+    "recordings/cobas-specimen-disagreement.rec.jsonl",
     "recordings/cobas-upload.rec.jsonl",
 ]
 
@@ -313,9 +329,11 @@ driver = "0.1.0"
 config_digest = "untested"
 transport = "serial"
 dialogs = ["elecsys-result-upload", "elecsys-synthetic-query-reply"]
-failure_cases = ["query-error-and-cancellation"]
+failure_cases = ["application-error-completion", "unknown-completion", "query-error-and-cancellation"]
 platform = "untested"
 evidence_files = [
+    "recordings/elecsys-completion-error.rec.jsonl",
+    "recordings/elecsys-completion-unknown.rec.jsonl",
     "recordings/elecsys-query-reply.rec.jsonl",
     "recordings/elecsys-upload.rec.jsonl",
 ]
