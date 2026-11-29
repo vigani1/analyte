@@ -92,10 +92,10 @@ fn declared_choices_load_with_the_suggestion_or_the_selection() -> TestResult {
     Ok(())
 }
 
-// ADR 0032 (2026-11-26): the unchecked value belongs to software and is
-// offered once, without a suggestion.
+// ADR 0032: only software choices can be unchecked. A checked band can
+// have one unchecked fallback, and unchecked values require selection.
 #[test]
-fn unchecked_version_is_unique_and_requires_an_explicit_software_choice() -> TestResult {
+fn unchecked_versions_require_an_explicit_software_choice() -> TestResult {
     for (from, to, words) in [
         (
             "kind = \"software_version\"",
@@ -104,7 +104,7 @@ fn unchecked_version_is_unique_and_requires_an_explicit_software_choice() -> Tes
         ),
         (
             "label = \"Version 1\"",
-            "label = \"Version 1\"\nchecked = false",
+            "label = \"Version 1\"\n[[choices.values]]\nvalue = \"v2\"\nlabel = \"Version 2\"\nchecked = false",
             "on at most one value",
         ),
         (

@@ -6,6 +6,10 @@
   result acknowledgments and keeps QC lot identifiers as text. Setup confirms
   ASCII, and barcode order replies remain off pending site evidence.
 
+- Biolyte 2000 retains preliminary uploads with an unknown processing mode
+  for review. Both Setup selections keep the software warning, and the documented
+  ENQ retry works with either selection.
+
 - VIDAS Setup confirms the sample ID limit and upload layout separately from
   software. Uploads with ambiguous sample labels go to Needs review. The
   bridge checks storage before accepting uploads and allows a full packet at

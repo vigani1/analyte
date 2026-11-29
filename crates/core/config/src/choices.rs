@@ -364,22 +364,26 @@ fn check_choice(
 
 /// An unchecked version cannot supply a setting that was inferred from a manual.
 fn check_unchecked(choice: &MachineChoice, path: &str, key: &str) -> Result<bool, Error> {
-    let mut unchecked = choice
+    let unchecked = choice
         .values
         .iter()
         .filter(|value| value.version_evidence == VersionEvidence::Unchecked);
-    let Some(value) = unchecked.next() else {
+    let Some(first) = unchecked.clone().next() else {
         return Ok(false);
     };
-    let value_key = format!("{key}.values.{}.checked", value.value);
-    if choice.kind != ChoiceKind::SoftwareVersion || unchecked.next().is_some() {
+    let value_key = format!("{key}.values.{}.checked", first.value);
+    let count = unchecked.clone().count();
+    if choice.kind != ChoiceKind::SoftwareVersion || (count > 1 && count != choice.values.len()) {
         return Err(invalid(
             path,
             &value_key,
-            "only a software_version choice may offer checked = false, on at most one value",
+            "only a software_version choice may offer checked = false, on at most one value when some values are checked",
         ));
     }
-    if choice.suggested.as_ref() == Some(&value.value) {
+    if unchecked
+        .into_iter()
+        .any(|value| choice.suggested.as_ref() == Some(&value.value))
+    {
         return Err(invalid(
             path,
             &format!("{key}.suggested"),

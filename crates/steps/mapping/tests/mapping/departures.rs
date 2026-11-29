@@ -147,7 +147,7 @@ fn two_omissions_need_two_guarantees() -> TestResult {
     Ok(())
 }
 
-// LIS02-A2 section 6.12; Biolyte Service Manual 4.2A Appendix VI section 7.1.12.
+// LIS02-A2 section 6.12 and ADR 0015. The production guarantee is synthetic.
 #[test]
 fn only_empty_astm_processing_id_uses_the_scoped_departure() -> TestResult {
     let body = "R|1|^^^SYN|0.10|||||F\r";
@@ -160,10 +160,10 @@ level = "documented"
 scope = { model = "synthetic", firmware = "unknown", mode = "upload", edition = { protocol = "astm" }, direction = "machine_to_host", message = "astm_results" }
 [[deviations.declaration.evidence]]
 kind = "manual"
-reference = "biolyte-service"
-title = "Biolyte 2000 Service Manual"
-revision = "4.2A"
-section = "Appendix VI 7.1.12"
+reference = "synthetic-astm-guide"
+title = "Synthetic ASTM Upload Guide"
+revision = "1"
+section = "Processing ID"
 guarantee = "absent_processing_id_production"
 covers_unknown_firmware = true
 contradicts = false

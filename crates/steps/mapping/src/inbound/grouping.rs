@@ -17,8 +17,9 @@ pub(crate) fn processing(
     source: &Source<'_>,
     output: &mut Output,
     absent_astm_processing: bool,
+    astm_layout: Option<AstmResultLayout>,
 ) -> Result<ProcessingMode, Error> {
-    let (field, mode) = match source.syntax {
+    let (field, mode, retain_unknown) = match source.syntax {
         // LIS02 section 6.12: H-12 is one whole code, so a composite or
         // repeated label never counts as its first component.
         FieldSyntax::AstmLis02 => {
@@ -34,7 +35,12 @@ pub(crate) fn processing(
                 }
                 ProcessingId::Other(_) => None,
             };
-            (12, mode)
+            // The measurement-marker layout documents unused H.12 (BioCARE
+            // Service Manual V4.2A, Appendix VI §7.1.12). Keep the readings
+            // under review without deriving a mode from the empty field.
+            let retain_unknown =
+                raw.is_empty() && astm_layout == Some(AstmResultLayout::MeasurementMarker);
+            (12, mode, retain_unknown)
         }
         FieldSyntax::Hl7V2 => {
             let mode = match source.component(0, 11, 1, 1)?.as_deref() {
@@ -43,7 +49,7 @@ pub(crate) fn processing(
                 Some("D") => Some(ProcessingMode::Debug),
                 _ => None,
             };
-            (11, mode)
+            (11, mode, false)
         }
     };
     if let Some(mode) = mode {
@@ -54,7 +60,10 @@ pub(crate) fn processing(
         source.position(0, field),
         Problem::UnknownProcessing,
     )?;
-    // These record standards require an explicit mode; Unknown is not a fallback.
+    if retain_unknown {
+        return Ok(ProcessingMode::Unknown);
+    }
+    // The base record standards require an explicit mode.
     Err(Error::Structure {
         position: source.position(0, field),
         reason: "unknown processing mode",
@@ -82,7 +91,16 @@ pub(crate) fn message(
             .map(|observation| (observation.segment_index(), observation))
             .collect::<std::collections::BTreeMap<_, _>>()
     });
-    let mode = processing(source, &mut output, config.absent_astm_processing)?;
+    let mode = processing(
+        source,
+        &mut output,
+        config.absent_astm_processing,
+        config
+            .mappings
+            .astm_results
+            .as_ref()
+            .map(|profile| profile.layout),
+    )?;
     map_comments(source, &mut output)?;
     // Group only resolved identities, within the same source order occurrence.
     let mut groups: Vec<(usize, Option<ObservationIdentity>)> = Vec::new();
