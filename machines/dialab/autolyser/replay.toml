@@ -1,33 +1,118 @@
 # Site answers for replaying each recording through machine.toml.
 ["controls-report.rec.jsonl"]
+all_software_versions = true
 autolyser_poll_seconds = 1
 ["controls-report.rec.jsonl".choices]
-controls = "on"
+serial_reports = "controls-automatic"
 recovery = "stop"
+
+# Rev18 §§22.3–22.4, 23.2: keep the explicit QC fields and the exact NC token.
+["controls-report.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+raw_response_event = 3
+null_fields = ["$.outcome.Results[0].sample", "$.outcome.Results[0].parts[0].dilution"]
+["controls-report.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].parts[0].test.value" = "C4Q9"
+"$.outcome.Results[0].parts[0].values[0].original" = "<NC>   "
+"$.outcome.Results[0].parts[0].qc_class" = "Control"
+"$.outcome.Results[0].parts[0].details.control_knowledge" = "K"
+"$.outcome.Results[0].parts[0].details.control_level" = "003"
+"$.outcome.Results[0].parts[0].details.control_lot" = "LOT-D8              "
 
 ["corrupt-and-last.rec.jsonl"]
+all_software_versions = true
 autolyser_poll_seconds = 1
 ["corrupt-and-last.rec.jsonl".choices]
-controls = "off"
+serial_reports = "patient-manual"
 recovery = "ask-last"
 
+# Rev18 §§23.2–23.3: retain the bad reply and read the valid retransmission.
+["corrupt-and-last.rec.jsonl".interpretation]
+receipts = 2
+results = 2
+deliveries = 0
+held = true
+raw_response_event = 3
+
 ["empty-poll.rec.jsonl"]
+all_software_versions = true
 autolyser_poll_seconds = 1
 ["empty-poll.rec.jsonl".choices]
-controls = "off"
+serial_reports = "patient-manual"
 recovery = "stop"
 
+["invalid-control-level.rec.jsonl"]
+all_software_versions = true
+autolyser_poll_seconds = 1
+["invalid-control-level.rec.jsonl".choices]
+serial_reports = "controls-automatic"
+recovery = "stop"
+
+# Rev18 §§22.3–22.4 and 23.2: an out-of-range level is a visible refusal.
+["invalid-control-level.rec.jsonl".interpretation]
+receipts = 1
+results = 0
+deliveries = 0
+held = true
+raw_response_event = 3
+failure_reason = "Autolyser: invalid field: control level"
+
 ["next-report.rec.jsonl"]
+all_software_versions = true
 autolyser_poll_seconds = 1
 ["next-report.rec.jsonl".choices]
-controls = "off"
+serial_reports = "patient-manual"
 recovery = "stop"
+
+# Rev18 §23.2 and ADR 0035: preserve the report as written and hold it locally.
+["next-report.rec.jsonl".interpretation]
+receipts = 1
+results = 2
+deliveries = 0
+held = true
+null_fields = ["$.outcome.Results[0].parts[0].dilution"]
+["next-report.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "0007xQ29       "
+"$.outcome.Results[0].identity.Unresolved" = "Autolyser Rev18 has no immutable run identity; patient code is not trusted specimen identity"
+"$.outcome.Results[0].parts[0].test.value" = "Z9Q "
+"$.outcome.Results[0].parts[0].values[0].original" = " <0.125"
+"$.outcome.Results[1].parts[0].test.value" = "A0X7"
+"$.outcome.Results[1].parts[0].values[0].original" = " 12.345"
+
+["ordinary-controls-report.rec.jsonl"]
+all_software_versions = true
+autolyser_poll_seconds = 1
+["ordinary-controls-report.rec.jsonl".choices]
+serial_reports = "controls-automatic"
+recovery = "stop"
+
+# Rev18 §23.2: ordinary placeholders stay in the original response only.
+["ordinary-controls-report.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+raw_response_event = 3
+null_fields = [
+  "$.outcome.Results[0].parts[0].details.control_knowledge",
+  "$.outcome.Results[0].parts[0].details.control_level",
+  "$.outcome.Results[0].parts[0].details.control_lot",
+]
+["ordinary-controls-report.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].sample.id" = "009xJH32       "
+"$.outcome.Results[0].parts[0].values[0].original" = " 23.456"
+"$.outcome.Results[0].parts[0].details.report_list" = "T"
+"$.outcome.Results[0].parts[0].details.specimen_descriptor" = "U"
 
 # The shipped definition keeps work lists off, so this replays against the
 # order-enabled synthetic Autolyser example (Rev18 §23.1).
 ["worklist-download.rec.jsonl"]
+all_software_versions = true
 vendor_worklist = "autolyser"
 autolyser_poll_seconds = 1
 ["worklist-download.rec.jsonl".choices]
-controls = "off"
+serial_reports = "patient-manual"
 recovery = "stop"
