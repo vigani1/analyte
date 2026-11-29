@@ -543,14 +543,13 @@ async fn insertion_refusal_and_unreconciled_position_keep_the_reply() -> Result<
         insertion(&mut peer, &path, false).await?;
         peer.write_all(reply).await?;
         event(&path, &temp.path().join("receiver.db"), state, code).await?;
-        assert_eq!(
-            database(&path)?.query_row(
-                "SELECT count(*) FROM receipts WHERE raw=?1",
-                [reply.as_slice()],
-                |row| row.get::<_, i64>(0),
-            )?,
-            1
-        );
+        // The transport journal may also contain these bytes when the reply
+        // arrived in a single read. The check must be independent of TCP splits.
+        assert!(database(&path)?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM receipts WHERE raw=?1)",
+            [reply.as_slice()],
+            |row| row.get::<_, bool>(0),
+        )?);
         closed(&mut peer).await?;
         service.stop().await?;
         reference.close().await?;
