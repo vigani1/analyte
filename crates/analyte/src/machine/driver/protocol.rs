@@ -72,6 +72,7 @@ pub(in crate::machine) struct Session<'a, 'm, P: Protocol> {
     pub(in crate::machine) failures: Failures<P::Error>,
     stop_when_drained: bool,
     start: Instant,
+    chunk_at: Instant,
     trigger: Trigger,
 }
 
@@ -93,6 +94,7 @@ impl<'a, 'm, P: Protocol> Session<'a, 'm, P> {
             failures: Failures::new(),
             stop_when_drained: false,
             start: Instant::now(),
+            chunk_at: Instant::now(),
             trigger: Trigger::Exchange,
         }
     }
@@ -103,6 +105,10 @@ impl<'a, 'm, P: Protocol> Session<'a, 'm, P> {
     /// When the connection clock started; dialog write deadlines count from it.
     pub(in crate::machine) const fn started(&self) -> Instant {
         self.start
+    }
+    /// When the transport read the chunk, before its journal or byte effects.
+    pub(in crate::machine) const fn chunk_at(&self) -> Instant {
+        self.chunk_at
     }
     /// Starts a fresh dialog on this link without moving the journaled input cursor.
     pub(in crate::machine) fn restart_clock(&mut self) {
@@ -202,14 +208,14 @@ async fn receive<P: Protocol>(host: &mut P, s: &mut Session<'_, '_, P>) -> Resul
                 step(host, s, Some(HostInput::Disconnected)).await?;
                 Flow::Stop
             }
-            Input::Bytes { bytes } => {
+            Input::Bytes { at, bytes } => {
                 let id = analyte_model::ReceiptId::new();
                 if let Err(cause) = intake::receive(s.store, s.machine, id, bytes.clone()).await {
                     let mut result = Err(link::error::Error::from(cause).into());
                     custody::retain_cleanup(&mut result, host.journal_refused(s, &bytes).await);
                     return result;
                 }
-                feed(host, s, bytes).await?
+                feed(host, s, at, bytes).await?
             }
         };
         if flow == Flow::Stop {
@@ -225,8 +231,10 @@ async fn receive<P: Protocol>(host: &mut P, s: &mut Session<'_, '_, P>) -> Resul
 pub(super) async fn feed<P: Protocol>(
     host: &mut P,
     s: &mut Session<'_, '_, P>,
+    at: Instant,
     bytes: Vec<u8>,
 ) -> Result<Flow, P::Error> {
+    s.chunk_at = at;
     let inputs = std::iter::once(HostInput::Chunk).chain(bytes.into_iter().map(HostInput::Byte));
     for input in inputs {
         if step(host, s, Some(input)).await? == Flow::Stop {

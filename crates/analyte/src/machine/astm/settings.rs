@@ -18,10 +18,8 @@ pub(crate) fn dialog(
     commit: Duration,
 ) -> Result<Config, super::Error> {
     let timers = Timers {
-        establish: Duration::from_millis(u64::from(
-            settings.settings().timeouts().send_timeout_ms(),
-        )),
-        frame: Duration::from_millis(u64::from(settings.settings().timeouts().send_timeout_ms())),
+        establish: reply_budget(settings),
+        frame: reply_budget(settings),
         receive: Duration::from_millis(u64::from(
             settings.settings().timeouts().receive_timeout_ms(),
         )),
@@ -43,6 +41,10 @@ pub(crate) fn dialog(
     .with_record_boundaries(record_boundaries(settings))
     .with_checksum_hex(checksum_policy(settings));
     Ok(config)
+}
+
+pub(super) fn reply_budget(settings: &analyte_config::AstmStack) -> Duration {
+    super::super::receive::custody::ms(settings.settings().timeouts().send_timeout_ms())
 }
 
 pub(crate) fn record_boundaries(

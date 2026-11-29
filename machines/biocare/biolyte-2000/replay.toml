@@ -18,6 +18,8 @@ receipts = 1
 results = 2
 deliveries = 0
 
+# Appendix VI §§2.1–2.2, p. 80: the first frame is sent 20 s after the
+# retried ENQ is acknowledged. The wire and interpretation outcomes stay the same.
 ["lost-establishment-ack-documented.rec.jsonl".choices]
 software_version = "v4-2a"
 

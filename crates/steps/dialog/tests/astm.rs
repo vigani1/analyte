@@ -591,8 +591,47 @@ fn lost_establishment_ack_can_be_recovered_once_with_the_departure() {
         let repeated = feed(&mut dialog, 15, &[ENQ]);
         assert_eq!(repeated.contains(&Action::Write(vec![ACK])), allowed);
         assert!(!feed(&mut dialog, 16, &[ENQ]).contains(&Action::Write(vec![ACK])));
-        assert!(step(&mut dialog, 30, Event::Tick).contains(&Action::Ended(End::Timeout)));
+        let until = if allowed { 45 } else { 30 };
+        assert!(!step(&mut dialog, until - 1, Event::Tick).contains(&Action::Ended(End::Timeout)));
+        assert!(step(&mut dialog, until, Event::Tick).contains(&Action::Ended(End::Timeout)));
     }
+}
+
+// Biolyte Service Manual V4.2A Appendix VI §§2.1–2.2, p. 80.
+#[test]
+fn first_frame_at_35_seconds_is_accepted_after_enq_retry() -> TestResult {
+    let mut dialog = Dialog::new(Config::default().with_repeat_enq(true), Epoch(1));
+    step(&mut dialog, 0, Event::Capacity(true));
+    assert!(feed(&mut dialog, 0, &[ENQ]).contains(&Action::Write(vec![ACK])));
+    assert!(feed(&mut dialog, 15, &[ENQ]).contains(&Action::Write(vec![ACK])));
+    let frames = wire(b"R|synthetic\r", FrameNumber::FIRST, Limit::default())?;
+    let received = feed(&mut dialog, 35, frames.first().ok_or("no frame")?);
+    let id = received
+        .iter()
+        .find_map(|action| {
+            if let Action::Store(id, _, _) = action {
+                Some(*id)
+            } else {
+                None
+            }
+        })
+        .ok_or("first frame must reach custody")?;
+    assert!(step(&mut dialog, 35, Event::Stored(id)).contains(&Action::Write(vec![ACK])));
+    Ok(())
+}
+
+// Biolyte Service Manual V4.2A Appendix VI §§2.1–2.2, p. 80.
+#[test]
+fn first_frame_window_starts_when_the_retry_ack_is_written() -> TestResult {
+    let mut dialog = Dialog::new(Config::default().with_repeat_enq(true), Epoch(1));
+    step(&mut dialog, 0, Event::Capacity(true));
+    feed(&mut dialog, 0, &[ENQ]);
+    feed(&mut dialog, 15, &[ENQ]);
+    dialog.receive_ack_written(Duration::from_secs(17))?;
+    assert!(!feed(&mut dialog, 29, &[ENQ]).contains(&Action::Write(vec![ACK])));
+    assert!(!step(&mut dialog, 46, Event::Tick).contains(&Action::Ended(End::Timeout)));
+    assert!(step(&mut dialog, 47, Event::Tick).contains(&Action::Ended(End::Timeout)));
+    Ok(())
 }
 
 // Biolyte Service Manual 4.2A Appendix VI sections 2.1 and 2.2; ADR 0003.

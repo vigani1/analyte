@@ -6,6 +6,9 @@
   deadlines at ENQ. It stores uploads for review with exact qualitative calls
   and holds ambiguous completion dates and linearity labels.
 
+- ASTM receive replies share one deadline across storage and the write. An
+  acknowledged Biolyte ENQ retry starts a fresh first-frame window.
+
 - The five documented machine definitions use sample-and-test keys for
   repeats. The first eligible result can be delivered, and later receipts
   for the same key wait in Needs review. Setup requires Always ask me.
