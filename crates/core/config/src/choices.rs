@@ -240,6 +240,41 @@ fn references(value: &ChoiceValue, tag: &str) -> bool {
 }
 
 /// Checks one declared choice and returns the building blocks it selects.
+/// Refuses a value's departure list unless it names this mode's declarations once each.
+fn check_value_departures(
+    document: &MachineDocument,
+    choice: &MachineChoice,
+    value: &ChoiceValue,
+    path: &str,
+    value_key: &str,
+) -> Result<(), Error> {
+    let Some(rules) = &value.departures else {
+        return Ok(());
+    };
+    if choice.kind != ChoiceKind::Mode || document.departure_scope.is_none() {
+        return Err(invalid(
+            path,
+            value_key,
+            "departures require a mode choice and an installed departure_scope",
+        ));
+    }
+    for (at, rule) in rules.iter().enumerate() {
+        if rules.iter().take(at).any(|earlier| earlier == rule)
+            || !document.choice_departures.iter().any(|d| {
+                d.tag() == rule.as_str()
+                    && d.declaration().scope.mode.as_str() == value.value.as_str()
+            })
+        {
+            return Err(invalid(
+                path,
+                value_key,
+                "select each departure once and only from declarations for this mode",
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn check_choice(
     document: &MachineDocument,
     choice: &MachineChoice,
@@ -293,29 +328,7 @@ fn check_choice(
                 "every value of a choice selects the same building blocks, so each value states its whole effect",
             ));
         }
-        if let Some(rules) = &value.departures {
-            if choice.kind != ChoiceKind::Mode || document.departure_scope.is_none() {
-                return Err(invalid(
-                    path,
-                    &value_key,
-                    "departures require a mode choice and an installed departure_scope",
-                ));
-            }
-            for (at, rule) in rules.iter().enumerate() {
-                if rules.iter().take(at).any(|earlier| earlier == rule)
-                    || !document.choice_departures.iter().any(|d| {
-                        d.tag() == rule.as_str()
-                            && d.declaration().scope.mode.as_str() == value.value.as_str()
-                    })
-                {
-                    return Err(invalid(
-                        path,
-                        &value_key,
-                        "select each departure once and only from declarations for this mode",
-                    ));
-                }
-            }
-        }
+        check_value_departures(document, choice, value, path, &value_key)?;
         if value.autolyser.is_some() && document.autolyser.is_none() {
             return Err(invalid(
                 path,
