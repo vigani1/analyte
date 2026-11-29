@@ -158,11 +158,11 @@ new crate rather than a change to a shared one.
   flattened into final/corrected/cancelled. Training and debug messages
   never reach production delivery.
 - **Identity evidence:** IDs keep their namespace (which system assigned
-  them). Each machine config declares how a retransmission, a correction and
-  a new run are told apart. When the machine does not send enough to tell,
-  the receipt is kept with its identity marked unresolved and shown to an
-  operator. A recipe can combine exact sample ID, test code and a documented
-  source completion time or run field. Changed content under a trusted key
+  them). A recipe can combine exact sample ID, test code and a documented
+  source time or run field. When run evidence is missing, a definition can
+  use the sample and test as a key for repeat review. The first eligible
+  result flows and every later receipt for that key goes to an operator.
+  A result without sample identity still holds. Changed content under a trusted key
   requires explicit correction or protocol lifecycle evidence; otherwise it
   parks. An operator can record a resend or confirm a new measurement from
   an eligible comparison. Matching receipts that supply a missing sample ID
@@ -261,7 +261,7 @@ meantime.
 | Boule Swelab Lumi      | HL7 over TCP                      | Results, sample lookup            | documented     | blocked        | Boule's LIS description: framing, encoding, HL7 version, sample ID field, lookup message |
 | BioCARE Biolyte 2000   | ASTM over serial                  | Results only                      | documented     | documented     | Flow control and sample ID use confirmed; real recordings |
 | bioMérieux VIDAS (PC)  | Vendor "Literal" over serial      | Results, work list download       | documented     | documented     | Installed version and sample ID limit confirmed; real recordings; work-list download off |
-| Dialab Autolyser       | Vendor format, host polls         | Results when asked, work list     | documented     | documented     | Installed settings confirmed; real recordings; results held without run identity |
+| Dialab Autolyser       | Vendor format, host polls         | Results when asked, work list     | documented     | documented     | Installed settings confirmed; real recordings; no production processing mode in reports |
 
 ## 10. Testing
 

@@ -606,8 +606,8 @@ pub struct Site {
     /// Present only for a record-only machine: the lab's answers to the
     /// capture profile's questions (ADR 0034).
     pub recording: Option<crate::ProfileAnswers>,
-    /// How a repeat of a retained measurement key is handled (ADR 0035,
-    /// 2026-11-26); `automatic` when the site file leaves it out.
+    /// How a repeat of a retained key is handled after the definition and site
+    /// settings have been combined (ADR 0035).
     pub repeated_results: crate::RepeatedResults,
 }
 
@@ -649,9 +649,9 @@ pub(crate) struct SiteFile {
     /// conversation; nothing goes to a lab app.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     recording: Option<crate::ProfileAnswers>,
-    /// Left out means automatic, so existing site files keep their bytes.
-    #[serde(default, skip_serializing_if = "crate::RepeatedResults::is_automatic")]
-    repeated_results: crate::RepeatedResults,
+    /// Omission uses the selected definition's default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    repeated_results: Option<crate::RepeatedResults>,
 }
 
 /// What the lab chose in its site file beside the site settings: the serial
@@ -662,6 +662,7 @@ pub(crate) struct LabChoices {
     pub(crate) choices: ChoiceSelections,
     pub(crate) autolyser_poll_seconds: Option<u32>,
     pub(crate) vidas_patient_namespace: Option<Identifier>,
+    pub(crate) explicit_repeat_choice: Option<crate::RepeatedResults>,
 }
 
 impl SiteFile {
@@ -699,7 +700,7 @@ impl SiteFile {
                 destination,
                 time_zone: self.time_zone,
                 recording: self.recording,
-                repeated_results: self.repeated_results,
+                repeated_results: self.repeated_results.unwrap_or_default(),
             },
             source,
             LabChoices {
@@ -707,6 +708,7 @@ impl SiteFile {
                 choices: self.choices.unwrap_or_default(),
                 autolyser_poll_seconds: self.autolyser_poll_seconds,
                 vidas_patient_namespace: self.vidas_patient_namespace,
+                explicit_repeat_choice: self.repeated_results,
             },
         ))
     }
@@ -743,7 +745,8 @@ impl From<Site> for SiteFile {
             autolyser_poll_seconds: None,
             vidas_patient_namespace: None,
             recording: site.recording,
-            repeated_results: site.repeated_results,
+            repeated_results: (!site.repeated_results.is_automatic())
+                .then_some(site.repeated_results),
         }
     }
 }
@@ -784,13 +787,36 @@ pub struct Overrides {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CodeTables {
-    /// Optional documented VIDAS completion recipe. Other vendor stacks refuse it.
+    /// Optional documented VIDAS result recipe. Other vendor stacks refuse it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vidas_identity: Option<VidasIdentity>,
+    /// Optional Autolyser sample and test key. It never carries run evidence.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autolyser_identity: Option<AutolyserIdentity>,
     /// The machine's own test code system (ADR 0029); vendor messages name none.
     pub test_system: Identifier,
     /// Original unit to explicit UCUM spelling.
     pub units: Vec<UnitMapping>,
+}
+
+impl CodeTables {
+    pub(crate) fn no_run_evidence(&self) -> bool {
+        self.autolyser_identity.is_some()
+            || self
+                .vidas_identity
+                .as_ref()
+                .is_some_and(|recipe| recipe.no_run_evidence)
+    }
+}
+
+/// Autolyser result identity from the fixed-width sample ID and analysis code.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AutolyserIdentity {
+    /// Assigning namespace for the report's sample code.
+    pub sample_namespace: Identifier,
+    /// Manual evidence for the source fields.
+    pub evidence: IdentityReference,
 }
 
 /// Installed VIDAS sample ID ceiling; only documented layouts are representable.

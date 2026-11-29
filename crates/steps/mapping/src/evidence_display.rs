@@ -80,11 +80,12 @@ fn number(text: &str) -> Option<(usize, &str)> {
 
 /// Every problem without a setting; with [`IdentitySetting::ALL`] they are
 /// every problem there is.
-const READABLE: [Problem; 18] = [
+const READABLE: [Problem; 19] = [
     Problem::UnqualifiedHl7Report,
     Problem::DepartureConflict,
     Problem::DerivedStatusContract,
     Problem::IncompleteAstmReport,
+    Problem::PreliminaryAstmReport,
     Problem::ComponentParts,
     Problem::MissingSample,
     Problem::MissingTest,
@@ -142,6 +143,7 @@ impl fmt::Display for Problem {
             Self::UnqualifiedHl7Report => f.write_str("UnqualifiedHl7Report"),
             Self::DepartureConflict => f.write_str("DepartureConflict"),
             Self::IncompleteAstmReport => f.write_str("IncompleteAstmReport"),
+            Self::PreliminaryAstmReport => f.write_str("PreliminaryAstmReport"),
             Self::DerivedStatusContract => f.write_str("DerivedStatusContract"),
             Self::ComponentParts => f.write_str("ComponentParts"),
             Self::MissingSample => f.write_str("MissingSample"),
@@ -304,6 +306,7 @@ mod tests {
             (Problem::DepartureConflict, "DepartureConflict"),
             (Problem::DerivedStatusContract, "DerivedStatusContract"),
             (Problem::IncompleteAstmReport, "IncompleteAstmReport"),
+            (Problem::PreliminaryAstmReport, "PreliminaryAstmReport"),
             (Problem::ComponentParts, "ComponentParts"),
             (Problem::MissingSample, "MissingSample"),
             (Problem::MissingTest, "MissingTest"),

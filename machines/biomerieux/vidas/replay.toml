@@ -15,6 +15,14 @@ acknowledgment = "alternate"
 software_version = "vu-06"
 sample_id_length = "17"
 
+# Guide C pp. 4-5–4-7: sample and assay are present, while processing mode is absent.
+["alternate-quantitative.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+["alternate-quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["alternate-quantitative.rec.jsonl".choices]
 acknowledgment = "alternate"
 software_version = "vu-06"
@@ -35,6 +43,13 @@ acknowledgment = "literal"
 software_version = "vu-06"
 sample_id_length = "17"
 
+["literal-quantitative.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+["literal-quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["literal-quantitative.rec.jsonl".choices]
 acknowledgment = "literal"
 software_version = "vu-06"

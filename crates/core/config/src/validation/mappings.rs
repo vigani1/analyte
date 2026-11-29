@@ -52,6 +52,13 @@ pub(super) fn validate_mappings(m: &ParsedMachine<'_>, path: &str) -> Result<(),
                 "requires VIDAS Literal",
             ));
         }
+        if codes.autolyser_identity.is_some() && m.choice() != StackChoice::Autolyser {
+            return Err(invalid(
+                path,
+                "codes.autolyser_identity",
+                "requires Autolyser",
+            ));
+        }
         return validate_tables(&[], &codes.units, path);
     };
     validate_test_component(m, mapping, path)?;
@@ -125,7 +132,9 @@ fn validate_identity_policy(
     let identity = &mapping.identity;
     let rerun_key = "mappings.identity.rerun_status_codes";
     if choice == StackChoice::LawManager
-        && (identity.evidence.is_some() || !identity.rerun_status_codes.is_empty())
+        && (identity.evidence.is_some()
+            || identity.no_run_evidence
+            || !identity.rerun_status_codes.is_empty())
     {
         return Err(invalid(
             path,
@@ -140,6 +149,20 @@ fn validate_identity_policy(
             "requires a manual citation under mappings.identity.evidence",
         ));
     }
+    if identity.no_run_evidence && (identity.evidence.is_none() || !identity.run.is_empty()) {
+        return Err(invalid(
+            path,
+            "mappings.identity.no_run_evidence",
+            "requires a manual citation for the sample and test fields and an empty run list",
+        ));
+    }
+    if identity.no_run_evidence && identity.order_id != mapping.sample.field {
+        return Err(invalid(
+            path,
+            "mappings.identity.order_id",
+            "a sample-and-test key must select the same field as mappings.sample.field",
+        ));
+    }
     // These layouts cite R.9 for the rerun marker even when they have
     // no field that identifies the measurement.
     let status_only = !identity.rerun_status_codes.is_empty()
@@ -150,7 +173,11 @@ fn validate_identity_policy(
                     | crate::AstmResultLayout::SlashDilutionAndAlarmCodeWithQcLot
             )
         });
-    if identity.evidence.is_some() && identity.run.is_empty() && !status_only {
+    if identity.evidence.is_some()
+        && identity.run.is_empty()
+        && !status_only
+        && !identity.no_run_evidence
+    {
         return Err(invalid(
             path,
             "mappings.identity.run",

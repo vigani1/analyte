@@ -117,6 +117,20 @@ impl Stack {
 }
 
 impl Stack {
+    /// Whether the mapping uses a sample-and-test key and always holds repeats.
+    #[must_use]
+    pub fn requires_repeat_review(&self) -> bool {
+        match self {
+            Self::Astm(RecordTransport::Stream(s)) => s.settings.codes().identity.no_run_evidence,
+            Self::Astm(RecordTransport::Folder(s)) => s.settings.codes().identity.no_run_evidence,
+            Self::Hl7(RecordTransport::Stream(s)) => s.settings.codes().identity.no_run_evidence,
+            Self::Hl7(RecordTransport::Folder(s)) => s.settings.codes().identity.no_run_evidence,
+            Self::Vidas(s) => s.settings.codes().no_run_evidence(),
+            Self::Autolyser(s) => s.settings.codes().no_run_evidence(),
+            Self::Law(_) | Self::Poct(_) | Self::Record(_) => false,
+        }
+    }
+
     /// Returns the selected stack's resource ceilings without reconstructing syntax kinds.
     #[must_use]
     pub fn limits(&self) -> &SyntaxLimits {

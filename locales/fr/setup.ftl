@@ -605,6 +605,8 @@ setup-kept-from-a-removed-machine = Conservée d’un automate supprimé
 
 setup-when-the-machine-sends-a-result-it-sent-before = Lorsque l’automate envoie un résultat qu’il a déjà envoyé. Automatiquement : un renvoi est conservé une fois et n’est pas transmis à nouveau, et une correction est transmise à l’application de laboratoire comme nouvelle révision. Toujours me demander : chaque répétition attend dans À vérifier qu’une personne s’en occupe.
 
+setup-automatic-repeats-require-run-evidence = Le traitement automatique exige des données documentées permettant de distinguer les mesures. Cet automate demande une vérification pour chaque résultat ultérieur du même échantillon et du même test.
+
 setup-the-machine-connects-to-this-pc-over-the-lab = L’automate se connecte à ce PC par le réseau du laboratoire. Choisissez l’adresse sur laquelle Analyte écoute, puis saisissez cette adresse et le port dans les paramètres de l’hôte (LIS) de l’automate.
 
 setup-analyte-connects-to-the-machine-over-the-lab-network = Analyte se connecte à l’automate par le réseau du laboratoire. Saisissez l’adresse et le port indiqués dans les paramètres réseau ou de l’hôte (LIS) de l’automate.

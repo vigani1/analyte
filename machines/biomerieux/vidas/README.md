@@ -46,6 +46,7 @@ installed build.
 | --- | --- | --- | --- |
 | `acknowledgment` | `literal`: acknowledge after the checksum. `alternate`: acknowledge after ETX. | The protocol of the RS232 link in the BCI Link settings | Guide C pp. 3-2–3-4 |
 | `software_version` | `manual-f`: software 4.0.0. `vu-06`: VU_06. `other`: Other version (not checked). | The VIDAS PC About screen (Manual F p. 8-54) | Manual F introduction, p. 4-14; guide C pp. 4-1, 4-5 |
+| Repeated results | Always ask me | The guide describes completion only to the minute | Guide C p. 4-6 |
 | `sample_id_length` | `12`: sample ID up to 12 characters. `17`: sample ID up to 17 characters on the wire. | The longest sample ID the VIDAS PC accepts | Manual F p. 4-14; guide C pp. 4-1, 4-5 |
 
 The sample-ID ceiling (`vidas.sample_limit`) is its own question because a
@@ -74,7 +75,7 @@ text.
 | `ql`, `qn`, `y3` | Qualitative call, written test value and separately sent unit. Qualitative uploads can carry a numeric test value as well as the call and omit `y3`. Quantitative uploads can leave `ql` empty and place the comparator, number and unit together in `qn`. Each stays as sent; no unit is converted. |
 | `qd` | PC dilution is an optional integer from 1 to 999. Analyte keeps the original and leaves the applied state unknown. |
 | `nc` | Source flag for expired lot or calibration, missing controls, incomplete calibration, control-rule failures or validated calibration (guide C p. B-7; Manual F p. 10-8). The mnemonic stays unchanged. |
-| `tt`, `td` | Completion time (`hh:mm`) and date (guide C p. 4-6). They form part of the result identity below. |
+| `tt`, `td` | Completion time (`hh:mm`) and date (guide C p. 4-6). Analyte keeps both as source evidence. |
 | `id`, `sn`, `m4` | Instrument ID, configured serial number and operator. These remain in the source message. |
 
 The upload has no result status tag and no free-text comment tag. Controls
@@ -83,22 +84,15 @@ are marked only by the PC's reserved Cx and QCx identifiers
 a QC sample nor grants clinical approval. An invalid interpretation is source
 text (guide C appendix B).
 
-### Result identity
+### Repeats
 
-The definition opts into the ADR 0035 recipe of sample ID, assay code and
-completion date and time (guide C p. 4-6). The completion time has minute
-precision. Two runs of the same sample and assay that finish in the same
-minute have the same key, so Analyte cannot tell them apart:
-
-- with different values, the second is held for an operator, never delivered
-  as a correction;
-- with identical values, the second counts as a resend and is not delivered
-  again. Both receipts stay in the store.
-
-VIDAS CMVA doses stay unresolved because the uploads lack a unique component
-or run key. PC-side edits and retransmissions (Manual F chapter 10 and guide
-C pp. 10-2–10-3) carry no revision marker; changed content under one key is
-held.
+Analyte compares the exact sample ID and assay code. The first result keeps
+that key. The upload supplies no production processing mode, so the first
+result still waits for review. Later receipts for the same key also wait for
+a repeat decision. Guide C p. 4-6 describes completion only to the minute.
+PC-side edits and retransmissions (Manual F chapter 10 and Guide C
+pp. 10-2–10-3) carry no revision marker. VIDAS CMVA doses stay unresolved
+because the uploads lack a unique component.
 
 ### Work lists
 
@@ -124,7 +118,7 @@ Closed by this definition:
 | Layer | Source | How it closed |
 | --- | --- | --- |
 | Result mapping | Guide C pp. 4-5 to 4-9 and appendix B | The definition reads uploads: exact `qn`, `ql`, `nc`, separate `y3` and explicit `qd`, with invalid calls and completion, instrument ID, serial and technologist exposed. |
-| QC and identity | Guide C p. 4-6; ADR 0035 | The completion recipe resolves ordinary uploads instead of parking every one. The minute-precision limit is documented above. |
+| QC and identity | Guide C p. 4-6; ADR 0035 | Sample ID and assay give a repeat key for ordinary uploads. The source processing mode remains unknown. |
 | Config | ADR 0032 | Literal or Alternate and the software band are Setup choices; the band carries the sample-ID ceiling. |
 | Replay | ADRs 0009, 0032, 0034 | `record.toml` is gone. Every upload recording replays through the ready path with its choices in `replay.toml`. |
 
@@ -138,7 +132,7 @@ Still open:
 | Dialog and orders | Guide C pp. 3-2 to 3-4, 4-6, 10-2 to 10-3 | One ENQ/EOT session carries the assay packets for a single order. Each packet requires its own transport ACK. The PC can still refuse unknown assays or dilution settings, coalesce repeats, or prompt for demographic changes. Work lists stay off until this is confirmed. |
 | Config and orders | ADR 0032, Guide C pp. 4-4 to 4-6, Manual F pp. 10-7 to 10-9 | Which assays expect a dilution is an installed setting (`vidas.dilution_required_assays`) the shipped definition cannot know. A lab enabling work lists also needs its patient namespace and enabled fields confirmed. |
 | Syntax and encoding | Guide C pp. 4-1–4-8, B-1; Manual F pp. 10-7–10-8 | Analyte accepts the printable ASCII subset and fixed pipe/field conventions only. Guide C's ASCII instruction and its ISO-8859-1/UTF-8 codepage appendix need to be reconciled with actual captures. Manual F describes installed field selection, fixed width, case transformation, date format and separator settings. Required omissions or padded structural fields can fail parsing and park the receipt. Dates, times and dilution stay as text. |
-| Result identity | Guide C p. 4-6; ADR 0035 | Minute precision cannot separate two runs in the same minute (see [Result identity](#result-identity)). Retransmission, rerun and correction behavior still needs captures. |
+| Result identity | Guide C p. 4-6; ADR 0035 | Minute precision cannot distinguish runs. Retransmission, rerun and correction behavior still needs captures. |
 | QC | Guide C pp. 4-5, 4-8 to 4-9, B-7; Manual F ch. 10 | Reserved Cx labels split into name and strip lot and reserved QCx IDs classify as controls. `result_control_labels = "appendix_b"` stays off until evidence confirms that controls with other identifiers carry the exact Appendix B flags. |
 | Transport and syntax | Guide C pp. 2-6 and chapters 6–9 | BCI Link also describes ASTM-derived XML over FTP for the VIDAS PC. Its file exchange and XML message schema are outside this serial stack. |
 
