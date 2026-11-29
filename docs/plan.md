@@ -257,7 +257,7 @@ meantime.
 | Machine                | Protocol                          | Direction                         | Protocol today | Machine config | Waiting for                                     |
 | ---------------------- | --------------------------------- | --------------------------------- | -------------- | -------------- | ------------------------------------------------ |
 | Roche cobas e 411      | ASTM over serial                  | Results, host query, orders       | documented     | documented     | Installed software and host codes confirmed; real recordings |
-| YHLO iFlash 1200       | HL7 2.3.1 over MLLP (TCP), from the iFlash family manual | Results, query (QRY/QCK/DSR)      | documented     | documented     | Installed protocol and settings, deadlines, report completion, result identity and QC field confirmation |
+| YHLO iFlash 1200       | HL7 2.3.1 over MLLP (TCP), from the iFlash family manual | Results; query replies on hold    | documented     | documented     | Installed protocol and settings, deadlines, report completion, result identity and QC field confirmation |
 | Boule Swelab Lumi      | HL7 over TCP                      | Results, sample lookup            | documented     | blocked        | Boule's LIS description: framing, encoding, HL7 version, sample ID field, lookup message |
 | BioCARE Biolyte 2000   | ASTM over serial                  | Results only                      | documented     | documented     | Flow control and sample ID use confirmed; real recordings |
 | bioMérieux VIDAS (PC)  | Vendor "Literal" over serial      | Results, work list download       | documented     | documented     | Installed version and sample ID limit confirmed; real recordings; work-list download off |

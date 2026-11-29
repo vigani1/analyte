@@ -125,6 +125,60 @@ checked = false
     }
     Ok(())
 }
+// ADR 0036 (2026-11-28): without a wire selector, the checked Setup value
+// itself names the firmware a departure covers.
+#[test]
+fn checked_value_without_selector_enables_its_firmware_departure() -> Result<(), Error> {
+    let choice: Value = toml::from_str(
+        r#"
+[[choices]]
+name = "software_version"
+kind = "software_version"
+label = "Software version"
+[[choices.values]]
+value = "first"
+label = "First"
+[[choices.values]]
+value = "other"
+label = "Other"
+checked = false
+"#,
+    )
+    .expect("synthetic choice table");
+    let mut fixture = machine();
+    change_scope(&mut fixture, "firmware", "first".into());
+    declaration(&mut fixture)["evidence"][0]["covers_unknown_firmware"] = false.into();
+    fixture["evidence"]["capabilities"][0]["firmware"] = "first".into();
+    fixture
+        .as_table_mut()
+        .expect("machine table")
+        .extend(choice.as_table().expect("choice").clone());
+    let at = |value: &str| {
+        validate_at_site(
+            &fixture,
+            &format!(
+                "{SITE}
+[choices]
+software_version = '{value}'
+"
+            ),
+        )
+    };
+    for (config, limit, active) in [(at("first")?, 247, true), (at("other")?, 64000, false)] {
+        let effective = config.effective();
+        assert_eq!(
+            effective
+                .stack()
+                .astm_link()
+                .expect("ASTM")
+                .frame_limit()
+                .total_bytes(),
+            limit
+        );
+        assert_eq!(effective.machine().deviations.len(), usize::from(active));
+    }
+    Ok(())
+}
 #[expect(
     clippy::indexing_slicing,
     reason = "test fixture has known scope and declaration fields"

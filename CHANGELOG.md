@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The documented iFlash 1200 profile echoes upload IDs and categories in
+  result acknowledgments and keeps QC lot identifiers as text. Setup confirms
+  ASCII, and barcode order replies remain off pending site evidence.
+
 - Machine departures scoped to a specific firmware now follow the software
   version selected in Setup. Unchecked versions use the standard behavior
   and any departures with explicit manual coverage for unknown firmware.

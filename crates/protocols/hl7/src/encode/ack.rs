@@ -17,7 +17,7 @@ pub enum Responsibility {
 /// Caller-supplied response identity; validated before use on the wire.
 #[derive(Debug, Clone, Copy)]
 pub struct Response<'a> {
-    /// New MSH-10, never the triggering control ID.
+    /// Host-generated MSH-10, used for replies with a separate identity.
     pub control_id: crate::ControlId<'a>,
     /// Response creation time, supplied by host.
     pub timestamp: &'a [u8],
@@ -73,6 +73,27 @@ pub fn acknowledgment(
     )
 }
 
+/// Builds a categorized HL7 2.3.1 result ACK using YHLO LIS V1.1 §2.3.2.
+///
+/// # Errors
+/// Rejects unsafe fields, unrecognized categories and unsafe positive codes.
+pub fn categorized_result_acknowledgment(
+    message: &Message,
+    response: Response<'_>,
+    code: AckCode,
+    responsibility: Responsibility,
+    error: Option<AckError<'_>>,
+    options: Options,
+) -> Result<Option<Message>, Error> {
+    let msh = Msh::new(message)?;
+    let profile = if msh.message_category().is_some() {
+        AckProfile::CategorizedResult
+    } else {
+        AckProfile::Base
+    };
+    acknowledgment_with_msh(msh, response, code, responsibility, error, options, profile)
+}
+
 /// Builds a negative ACK from an already-read header, such as
 /// [`Msh::unsupported_version`]; it never builds AA or CA.
 /// # Errors
@@ -107,6 +128,8 @@ pub(crate) enum AckProfile {
     Base,
     /// LAW's extended identities and compatible 2.5 version declarations.
     Law,
+    /// HL7 2.3.1 result reply with echoed control ID and category.
+    CategorizedResult,
 }
 
 /// Renders an ACK with an already-validated control view and explicit profile.
@@ -120,7 +143,9 @@ pub(crate) fn acknowledgment_with_msh(
     profile: AckProfile,
 ) -> Result<Option<Message>, Error> {
     let control_limit = match profile {
-        AckProfile::Base => msh.version().require_rules()?.control_bytes,
+        AckProfile::Base | AckProfile::CategorizedResult => {
+            msh.version().require_rules()?.control_bytes
+        }
         AckProfile::Law => 50,
     };
     if !ack_requested(msh, code, responsibility)? {
@@ -145,12 +170,67 @@ pub(crate) fn acknowledgment_with_msh(
         }
         Ok(())
     };
-    validate_response(msh, response, control_limit, safe)?;
-    let field = delimiters.bytes().first().copied().ok_or(Error::Encoding)?;
-    let component = delimiters.bytes().get(1).copied().ok_or(Error::Encoding)?;
+    let correlated = matches!(profile, AckProfile::CategorizedResult);
+    let control_id = if correlated {
+        msh.control_id()
+    } else {
+        response.control_id.raw()
+    };
+    validate_response(msh, response, control_id, correlated, control_limit, safe)?;
+    let field = delimiters.field;
+    let component = delimiters.component;
+    let mut raw = encode_ack_header(msh, response.timestamp, code, control_id, correlated);
+    raw.extend_from_slice(b"\rMSA");
+    raw.push(field);
+    raw.extend_from_slice(code.wire());
+    raw.push(field);
+    raw.extend_from_slice(msh.control_id());
+    if correlated {
+        let outcome = if code == AckCode::Aa {
+            b"0".as_slice()
+        } else {
+            error.map_or(crate::APPLICATION_INTERNAL_ERROR, |error| error.code)
+        };
+        raw.extend_from_slice(&[field; 4]);
+        raw.extend_from_slice(outcome);
+    }
+    raw.push(b'\r');
+    if let Some(error) = error {
+        encode_error(&mut raw, error, field, component, msh.version(), safe)?;
+    }
+    if raw.len() > options.limits.message_bytes {
+        return Err(Error::Limit {
+            kind: "ack bytes",
+            segment: 0,
+            field: 0,
+        });
+    }
+    // Output always uses standard CR, regardless of a negotiated inbound tolerance.
+    let parse = match profile {
+        AckProfile::Base | AckProfile::CategorizedResult => Message::parse,
+        AckProfile::Law => Message::parse_law,
+    };
+    parse(
+        &raw,
+        Options {
+            terminator: crate::Terminator::Cr,
+            ..options
+        },
+    )
+    .map(Some)
+}
+
+fn encode_ack_header(
+    msh: Msh<'_>,
+    timestamp: &[u8],
+    code: AckCode,
+    control_id: &[u8],
+    correlated: bool,
+) -> Vec<u8> {
     let segment = msh.segment();
+    let field = segment.delimiters.field;
     let get = |number| segment.field(number).map_or(&[][..], |f| f.raw());
-    let message_type = encode_message_type(msh, component);
+    let message_type = encode_message_type(msh, segment.delimiters.component);
     let version = match msh.edition() {
         crate::views::Edition::Declared => get(12),
         crate::views::Edition::Fallback => msh.version().as_str().as_bytes(),
@@ -170,60 +250,38 @@ pub(crate) fn acknowledgment_with_msh(
         get(6),
         get(3),
         get(4),
-        response.timestamp,
+        timestamp,
         b"",
         &message_type,
-        response.control_id.raw(),
+        control_id,
         get(11),
         version,
         b"",
         b"",
         application_request,
-        application_request,
+        if correlated {
+            get(16)
+        } else {
+            application_request
+        },
         b"",
         get(18),
     ] {
         raw.push(field);
         raw.extend_from_slice(value);
     }
-    raw.extend_from_slice(b"\rMSA");
-    raw.push(field);
-    raw.extend_from_slice(code.wire());
-    raw.push(field);
-    raw.extend_from_slice(msh.control_id());
-    raw.push(b'\r');
-    if let Some(error) = error {
-        encode_error(&mut raw, error, field, component, msh.version(), safe)?;
-    }
-    if raw.len() > options.limits.message_bytes {
-        return Err(Error::Limit {
-            kind: "ack bytes",
-            segment: 0,
-            field: 0,
-        });
-    }
-    // Output always uses standard CR, regardless of a negotiated inbound tolerance.
-    let parse = match profile {
-        AckProfile::Base => Message::parse,
-        AckProfile::Law => Message::parse_law,
-    };
-    parse(
-        &raw,
-        Options {
-            terminator: crate::Terminator::Cr,
-            ..options
-        },
-    )
-    .map(Some)
+    raw
 }
 
 fn validate_response(
     msh: Msh<'_>,
     response: Response<'_>,
+    control_id: &[u8],
+    correlated: bool,
     control_limit: usize,
     safe: impl Fn(&[u8], usize, usize) -> Result<(), Error>,
 ) -> Result<(), Error> {
-    safe(response.control_id.raw(), 10, control_limit)?;
+    safe(control_id, 10, control_limit)?;
     safe(
         response.timestamp,
         7,
@@ -235,7 +293,7 @@ fn validate_response(
             field: 7,
         });
     }
-    if response.control_id.raw().is_empty() || response.control_id.raw() == msh.control_id() {
+    if control_id.is_empty() || (!correlated && control_id == msh.control_id()) {
         return Err(Error::Control {
             segment: "MSH",
             field: 10,

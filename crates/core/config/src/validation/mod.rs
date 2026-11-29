@@ -129,12 +129,15 @@ pub(super) fn validate_effective_machine(
     // Validate all declarations, including overrides, before disabling any.
     let stack = validate_machine(document, path, reference_path)?;
     // With no Setup choice, the wire warning can still have expected versions.
-    let checked_band = software.and_then(Check::expected).filter(|_| {
-        chosen
-            .iter()
-            .any(|choice| choice.kind == ChoiceKind::SoftwareVersion)
+    let selected = chosen.iter().find(|choice| {
+        choice.kind == ChoiceKind::SoftwareVersion
+            && choice.version_evidence != crate::VersionEvidence::Unchecked
     });
-    if restrict_departures(document, checked_band) {
+    let checked_band = software
+        .and_then(Check::expected)
+        .filter(|_| selected.is_some());
+    let checked_value = selected.map(|choice| choice.value.as_str());
+    if restrict_departures(document, checked_value, checked_band) {
         return validate_machine(document, path, reference_path);
     }
     Ok(stack)

@@ -7,7 +7,8 @@ mod syntax;
 mod version;
 mod views;
 pub use encode::ack::{
-    AckError, OwnedAckError, Response, Responsibility, acknowledgment, rejection,
+    AckError, OwnedAckError, Response, Responsibility, acknowledgment,
+    categorized_result_acknowledgment, rejection,
 };
 pub use syntax::{
     Charset, Component, ControlProfile, Delimiters, Error, EscapePolicy, Field, HeaderZone, Limits,

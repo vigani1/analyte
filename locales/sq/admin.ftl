@@ -1600,6 +1600,7 @@ admin-empty-h-12-in-a-documented-upload-is-treated = H.12 bosh në një ngarkim 
 admin-one-repeated-enq-before-any-frame-can-recover-a = Një ENQ e përsëritur përpara se çdo kornizë të mund të rikuperojë një instalim të humbur ACK.
 
 admin-answer-record-format-hl7-barcode-queries = Përgjigjuni pyetjeve të barkodit të formatit të regjistrimit HL7
+admin-echoes-result-category-and-control-id-in-ack = Përsërit kategorinë dhe identifikuesin e kontrollit në konfirmimin e rezultatit
 
 admin-reads-combined-patient-values-and-divides-control-uploads-into = Lexon vlerat e kombinuara të pacientit dhe ndan ngarkimet e kontrollit në rreshtat e tyre origjinalë.
 

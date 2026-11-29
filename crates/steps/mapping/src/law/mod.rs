@@ -32,12 +32,12 @@ pub fn map(
         &source,
         &crate::RecordSettings {
             absent_astm_processing: false,
+            categorized_patient: false,
             mappings: settings.settings().codes(),
             limits: settings.settings().limits(),
         },
         input,
         Some(results),
-        false,
     )?;
     status::map(results, &source, &mut output)?;
     Ok(output)

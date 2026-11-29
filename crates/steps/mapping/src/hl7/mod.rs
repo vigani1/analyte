@@ -134,12 +134,12 @@ fn map_checked(
         &source,
         &crate::RecordSettings {
             absent_astm_processing: false,
+            categorized_patient: patient,
             mappings,
             limits: syntax.limits(),
         },
         input,
         None,
-        patient,
     )?;
     if let Some(layout) = layout.filter(|_| patient) {
         categorized::record_application(message, layout, &mut output)?;

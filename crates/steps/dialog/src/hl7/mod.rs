@@ -22,6 +22,7 @@ pub struct Config {
     options: Options,
     wait: Duration,
     queued: usize,
+    categorized_result_ack: bool,
 }
 impl Config {
     /// Creates bounded configuration; zero queue capacity explicitly refuses pipelining.
@@ -36,7 +37,15 @@ impl Config {
             options,
             wait,
             queued,
+            categorized_result_ack: false,
         })
+    }
+
+    /// Enables the evidenced categorized result ACK wire profile.
+    #[must_use]
+    pub fn with_categorized_result_ack(mut self) -> Self {
+        self.categorized_result_ack = true;
+        self
     }
 }
 
@@ -539,6 +548,16 @@ impl Dialog {
         let code = pending.codes.front().copied().ok_or(Error::Stale)?;
         let error = pending.error.as_ref().map(OwnedError::view);
         let reply = match pending.header {
+            Header::Declared if self.config.categorized_result_ack => {
+                analyte_hl7::categorized_result_acknowledgment(
+                    &pending.message,
+                    response,
+                    code,
+                    pending.responsibility,
+                    error,
+                    self.config.options,
+                )?
+            }
             Header::Declared => analyte_hl7::acknowledgment(
                 &pending.message,
                 response,
