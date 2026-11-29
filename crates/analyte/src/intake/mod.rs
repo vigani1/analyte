@@ -61,6 +61,18 @@ pub(crate) async fn receive(
     id: ReceiptId,
     raw: Vec<u8>,
 ) -> Result<jiff::Timestamp, Error> {
+    receive_until(store, machine, id, raw, deadline()?).await
+}
+
+/// Commits the receipt within the caller's custody budget. A lost completion
+/// can leave a committed receipt with the same ID.
+pub(crate) async fn receive_until(
+    store: &Handle,
+    machine: &ConnectionEvidence<'_>,
+    id: ReceiptId,
+    raw: Vec<u8>,
+    until: std::time::Instant,
+) -> Result<jiff::Timestamp, Error> {
     let received_at = jiff::Timestamp::now();
     let config = machine.machine().snapshot.canonical().as_bytes().to_vec();
     let metadata = ReceiptMetadata {
@@ -75,7 +87,7 @@ pub(crate) async fn receive(
     };
     let warning = crate::machine::software_version::observe(&machine.machine().snapshot, &raw);
     store
-        .request(deadline()?, move |store| {
+        .request(until, move |store| {
             store.receive(&metadata, &raw, &config)?;
             if let Some((revision, reported)) = warning
                 && let Err(error) = store.observe_software_warning(

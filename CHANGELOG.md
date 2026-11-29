@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Record-only iFlash 1200 connections use the documented result acknowledgment
+  for the selected mode and checked build. Record-only ASTM refuses an
+  unconfirmed ENQ or frame with NAK inside the original reply window.
+
 - Autolyser Setup confirms report settings in both connection modes. The
   bridge checks report deadlines against serial settings and reconciles
   explicit work-list replies with the requested cup.

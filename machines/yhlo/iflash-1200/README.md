@@ -53,9 +53,9 @@ Setup asks exactly these. Staff read each answer on the iFlash PC.
 
 | Choice | Values | Where staff find it | Suggested |
 | --- | --- | --- | --- |
-| `communication_type` | `one-way` (results only), `two-way` (results, with order replies pending site verification) | iFlash PC → Utility → System settings → LIS settings, Communication type | None: the manuals give no factory default |
+| `communication_type` (analyzer mode in Record only) | `one-way` (results only), `two-way` (results, with order replies pending site verification) | iFlash PC → Utility → System settings → LIS settings, Communication type | None: the manuals give no factory default |
 | `encoding` | Confirm TCP/IP, HL7 and ASCII-only text, and review both real-time transmit options against the lab workflow | iFlash PC → Utility → System settings → LIS settings (service §§6.4.1–6.4.2.1) | None |
-| `software_version` | V1.01.10.01.10, Other version (not checked) | iFlash PC installer completion screen | None |
+| `software_version` (both connection modes) | V1.01.10.01.10, Other version (not checked) | iFlash PC installer completion screen | None |
 | Repeated results | Always ask me | LIS V1.1 §2.3.4.1 gives no stable run field | Required |
 
 Choose V1.01.10.01.10 only when the full build is confirmed. Choose Other
@@ -92,6 +92,10 @@ installed PC.
 
 Open evidence: how the installed PC reports manual dilution and which
 query and reply fields the installed version uses.
+
+On the checked build, Record only echoes the upload ID and category in the
+result ACK after the chunks are durable (LIS V1.1 §§2.3.1–2.3.2, 2.4.1).
+With Other version, the capture uses the standard HL7 ACK.
 
 ## Supported workflows
 
@@ -160,7 +164,7 @@ bytes the PC has yet to send. No accepted value is truncated.
 | Protocol, transmission and automatic upload settings | Setup asks staff to confirm TCP/IP, HL7 and the two real-time transmit options. Record the PC's connect timeout, reconnect interval, startup connection and auto-reconnection settings at the site (service §§6.4.1–6.4.2.1). |
 | SI and assay channels and specimen vocabulary | Read each assay's Channel No. on the PC (service §6.4.2.2) and confirm the lab app's specimen codes. Hold composite readings until the SI channel and layout are established. |
 | Serial | If the lab uses RS-232, record port, baud, data bits, stop bits and parity from LIS settings and confirm cable and flow control. Determine capacity and deadlines from the installed baud, bit format and upload grouping. This definition supports TCP. |
-| 1200 build and ACK acceptance | Record patient and QC uploads on V1.01.10.01.10 in both modes, including accepted, held, rejected and record-only replies, retries and timings. |
+| 1200 build and ACK acceptance (LIS V1.1 §2.4.1) | Synthetic Record-only replays match the patient and QC replies apart from the host timestamp. Confirm the installed PC accepts both uploads without retries or alarms. Record accepted, held and rejected replies during normal commissioning. |
 | Barcode entry, reports, QC, dilution and identity | Capture scanned, typed and unlabeled samples, completed and uncompleted reports, resends, reruns and edits. Confirm OBR-2/3/8/9/25, OBX-4/11, QC channels and columns, and any wire counterpart of the service alarm marks. A blank OBR-25 and unsupported QC identities stay held. |
 | Byte repertoire and transaction limits | Capture non-ASCII text and its MSH-18 in each installed encoding. Record maximum upload sizes and timing at which the PC retries or abandons the exchange. |
 | Barcode query and paging | Capture QRF-1, QCK and DSR routing and IDs, and the page ACK trigger and correlation on retries for found, empty and failure cases. LIS V1.1 §2.4.2.1 uses an `iFlash3000` token, reuses IDs and shows ACK^Q03. Service §6.4.3.1 Figure 6-51 labels it ACK^R03. Confirm whether blank DSP-22 is allowed and which priority and specimen rows the PC accepts. |
@@ -179,6 +183,9 @@ and checks that a later upload for the same sample and channel stays in Needs
 review (ADR 0035). Both communication modes exercise the checked build's QCK
 refusal.
 
+The Record-only tests replay `quantitative` and `quality-control` using the
+shipped definition and compare the same acknowledgment bytes in both modes.
+
 The [synthetic order profile](replay-orders.toml) uses the manual's iFlash
 3000 example scope. It exercises two display pages with a durable ACK per
 page, and AR for an unavailable cache or mismatched QRF-1. QCK echoes the
@@ -194,7 +201,9 @@ confers no installed-analyzer evidence.
   codes does the lab app use?
 - What do the protected LIS log under `D:\iFlash3000\SystemLog` and
   de-identified TCP captures show for report completion, QC, barcode entry,
-  ACK acceptance, encoding and the query exchanges in the gap table?
+  encoding and the query exchanges in the gap table?
+- Does the installed PC keep sending patient and QC uploads in Record only
+  without retries or alarms after receiving the categorized ACK?
 - Can YHLO supply the build-specific interface manual and calibration layout?
 
 ## Sources

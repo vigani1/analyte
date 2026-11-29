@@ -6,8 +6,8 @@
 //! message (ORU, OUL) gets AA, which says it is safely kept; any other message,
 //! a query above all, gets AE, the standard's application error (HL7 2.3.1
 //! 2.22 and 2.5.1 2.9.2: a query the host cannot process is answered AE,
-//! never AA without data, which would mean "nothing found"). Nothing else is
-//! ever sent.
+//! never AA without data, which would mean "nothing found"). A scoped
+//! categorized result acknowledgment echoes MSH-16 and the upload ID.
 use super::Error;
 use super::orders::response::{Profile, response_metadata};
 use crate::machine::driver::{Flow, HostInput, Protocol, Session};
@@ -24,9 +24,13 @@ pub(in crate::machine) struct Host {
 }
 
 /// The parsing options an acknowledgment needs, from the capture profile.
-fn options(link: &Hl7Capture) -> analyte_hl7::Options {
+fn options(link: &Hl7Capture, categorized: bool) -> analyte_hl7::Options {
     analyte_hl7::Options {
-        control: analyte_hl7::ControlProfile::RecordOnly,
+        control: if categorized {
+            analyte_hl7::ControlProfile::RecordOnlyCategorized
+        } else {
+            analyte_hl7::ControlProfile::RecordOnly
+        },
         terminator: super::settings::wire_terminator(link.terminator()),
         limits: analyte_hl7::Limits {
             message_bytes: link.message_bytes(),
@@ -52,10 +56,19 @@ fn carries_results(payload: &[u8], options: analyte_hl7::Options) -> bool {
 }
 
 impl Host {
-    pub(in crate::machine) fn open(link: &Hl7Capture) -> Result<Self, Error> {
-        let options = options(link);
+    pub(in crate::machine) fn open(
+        link: &Hl7Capture,
+        stack: &analyte_config::RecordStack,
+    ) -> Result<Self, Error> {
+        let categorized = stack.categorized_result_ack();
+        let options = options(link, categorized);
         // One message at a time: a second block waits until the first is answered.
         let config = Config::new(options, ms(link.wait_ms()), 1)?;
+        let config = if categorized {
+            config.with_categorized_result_ack()
+        } else {
+            config
+        };
         Ok(Self {
             dialog: Dialog::new(
                 config,

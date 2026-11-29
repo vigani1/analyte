@@ -108,34 +108,74 @@ async fn astm_record_only_acknowledges_keeps_every_byte_and_answers_queries_with
     Ok(())
 }
 
-// ADR 0003 rule 1 and ADR 0034: with no room in the store, ENQ is refused.
+// LIS01-A2 §6.5.2.1 and Biolyte Service Manual V4.2A Appendix VI §2.1;
+// ADRs 0003 and 0034: a writable link gets NAK even if ENQ itself cannot fit.
 #[tokio::test]
 async fn astm_record_only_refuses_enq_without_storage() -> Result<(), Error> {
     let mut run = Recorder::start("astm", "").await?;
     run.space.store(0, Ordering::Release);
     run.send(&[ENQ]).await?;
-    let mut reply = [0u8; 1];
-    let read = tokio::time::timeout(
-        analyte_fixtures::HANG_GUARD,
-        tokio::io::AsyncReadExt::read(&mut run.peer, &mut reply),
-    )
-    .await?;
-    // Either the chunk could not be stored (the link closes) or ENQ got NAK;
-    // never ACK.
-    match read {
-        Ok(0) => {}
-        Ok(_) => assert_eq!(reply[0], NAK, "no room: never ACK"),
-        Err(error) => assert!(matches!(
-            error.kind(),
-            std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionAborted
-        )),
-    }
+    assert_eq!(run.byte().await?, NAK, "no room: refuse before closing");
     assert_eq!(
         run.count("SELECT count(*) FROM receipts")?,
         0,
         "nothing was kept, so nothing was acknowledged"
     );
     run.stop().await
+}
+
+// YHLO LIS V1.1 §§2.3.1–2.3.2 and 2.4.1; ADRs 0034 and 0036.
+#[tokio::test]
+async fn iflash_record_only_replays_documented_patient_and_qc_acknowledgments() -> Result<(), Error>
+{
+    use analyte_transport::recording::{self, Limits};
+    let definition = include_str!("../../../../machines/yhlo/iflash-1200/machine.toml");
+    let recordings = [
+        include_bytes!("../../../../machines/yhlo/iflash-1200/recordings/quantitative.rec.jsonl")
+            .as_slice(),
+        include_bytes!(
+            "../../../../machines/yhlo/iflash-1200/recordings/quality-control.rec.jsonl"
+        )
+        .as_slice(),
+    ];
+    for (mode, version) in [
+        ("one-way", "v1-01-10-01-10"),
+        ("two-way", "v1-01-10-01-10"),
+        ("one-way", "other"),
+    ] {
+        let mut run = Recorder::start_file(
+            "yhlo/iflash-1200",
+            "machine.toml",
+            definition,
+            &format!("analyzer_mode = '{mode}'\nsoftware_version = '{version}'\n"),
+        )
+        .await?;
+        for input in recordings {
+            let (_, events) = recording::read(input, Limits::default())?;
+            let [upload, expected] = events.as_slice() else {
+                return Err("expected one upload and reply".into());
+            };
+            run.send(&upload.bytes).await?;
+            let reply = run.until(b"\x1c\r").await?;
+            assert_eq!(run.kept()?, run.sent, "receipt must already be durable");
+            if version == "other" {
+                let reply = String::from_utf8(reply)?;
+                assert!(reply.contains("\rMSA|AA|"), "{reply:?}");
+                assert!(!reply.contains("Message accepted"), "{reply:?}");
+            } else {
+                // MSH-7 is host-generated in both the capture and the fixture.
+                let mut actual = reply.split(|&byte| byte == b'|');
+                let mut original = expected.bytes.split(|&byte| byte == b'|');
+                assert!(actual.by_ref().take(6).eq(original.by_ref().take(6)));
+                assert_eq!(actual.next().ok_or("MSH-7")?.len(), 19);
+                assert!(original.next().is_some());
+                assert!(actual.eq(original), "{reply:?}");
+            }
+        }
+        run.finish(["tcp_server", "mllp", "hl7_receiver", "hl7_v2"], 0)
+            .await?;
+    }
+    Ok(())
 }
 
 // ADR 0003 rule 1 and ADR 0034: keep the ENQ but refuse to start a transfer

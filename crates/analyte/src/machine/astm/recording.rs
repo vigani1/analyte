@@ -111,6 +111,28 @@ impl Protocol for Host {
     type Action = Action;
     type Error = Error;
 
+    fn journal_deadline(
+        &self,
+        s: &Session<'_, '_, Self>,
+        worker: Instant,
+    ) -> Result<Instant, Error> {
+        let reply = Reply::new(s.chunk_at(), self.frame_wait.min(self.reply_wait))?;
+        Ok(reply::storage_deadline(Some(reply), worker))
+    }
+
+    async fn journal_refused(
+        &mut self,
+        s: &mut Session<'_, '_, Self>,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        s.machine.machine().status.record_failed();
+        if self.dialog.uncommitted_reply_needed(bytes) {
+            let reply = Reply::new(s.chunk_at(), self.frame_wait.min(self.reply_wait))?;
+            reply::write(s.conn, &[analyte_framing::astm::NAK], Some(reply)).await?;
+        }
+        Ok(())
+    }
+
     fn deadline(&self, s: &Session<'_, '_, Self>) -> Result<Option<Duration>, Error> {
         let reply = self.reply.as_ref().map(|(_, until)| {
             s.elapsed()

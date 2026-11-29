@@ -146,6 +146,15 @@ pub(in crate::machine) trait Protocol: Sized {
         s: &mut Session<'_, '_, Self>,
         action: Self::Action,
     ) -> Result<Flow, Self::Error>;
+    /// Custody may need to finish before the worker's normal deadline to leave
+    /// time for a link reply. `chunk_at` already names this read.
+    fn journal_deadline(
+        &self,
+        _s: &Session<'_, '_, Self>,
+        worker: Instant,
+    ) -> Result<Instant, Self::Error> {
+        Ok(worker)
+    }
     /// A negative reply may still be possible after the input journal failed.
     /// These bytes must never enter the ordinary input path.
     async fn journal_refused(
@@ -208,20 +217,32 @@ async fn receive<P: Protocol>(host: &mut P, s: &mut Session<'_, '_, P>) -> Resul
                 step(host, s, Some(HostInput::Disconnected)).await?;
                 Flow::Stop
             }
-            Input::Bytes { at, bytes } => {
-                let id = analyte_model::ReceiptId::new();
-                if let Err(cause) = intake::receive(s.store, s.machine, id, bytes.clone()).await {
-                    let mut result = Err(link::error::Error::from(cause).into());
-                    custody::retain_cleanup(&mut result, host.journal_refused(s, &bytes).await);
-                    return result;
-                }
-                feed(host, s, at, bytes).await?
-            }
+            Input::Bytes { at, bytes } => journal_and_feed(host, s, at, bytes).await?,
         };
         if flow == Flow::Stop {
             return Ok(());
         }
     }
+}
+
+pub(super) async fn journal_and_feed<P: Protocol>(
+    host: &mut P,
+    s: &mut Session<'_, '_, P>,
+    at: Instant,
+    bytes: Vec<u8>,
+) -> Result<Flow, P::Error> {
+    s.chunk_at = at;
+    let id = analyte_model::ReceiptId::new();
+    let worker = crate::deadline().map_err(link::error::Error::from)?;
+    let until = host.journal_deadline(s, worker)?;
+    if let Err(cause) = intake::receive_until(s.store, s.machine, id, bytes.clone(), until).await {
+        let cause = link::error::Error::from(cause).into();
+        return Err(match host.journal_refused(s, &bytes).await {
+            Ok(()) => cause,
+            Err(reply) => P::Error::with_effect(cause, reply),
+        });
+    }
+    feed(host, s, at, bytes).await
 }
 
 /// Feeds one journaled chunk, running each byte's actions before the next byte.

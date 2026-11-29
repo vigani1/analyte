@@ -85,6 +85,10 @@ version `1`. Analyte retains it in the raw upload. Elecsys omits the field.
 Open evidence: whether the result already includes the dilution and how the
 installed analyzer behaves when Record only cannot return tests.
 
+If Record only cannot confirm custody of an ENQ or complete frame, it sends
+NAK within the original ASTM reply window when the link can still write and
+ends the session (HIM v2.3 §5, pp. 18–20; LIS01-A2 §6.5.2).
+
 ## Supported workflows
 
 Normal connections interpret patient and QC uploads and retain the raw

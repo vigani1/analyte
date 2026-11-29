@@ -323,10 +323,9 @@ fn keep_saved(
         Err(_) => return Ok(()),
     };
     if plan::recording::chosen(draft) {
-        if let Some(choice) =
-            analyte_config::recording::autolyser_serial_reports(&model.details.choices)
+        if let Some(choice) = model.details.recording_choice()
             && choices::typed(draft, choice.name.as_str()).is_none()
-            && let Some(value) = plan::recording::saved(table, choice.name.as_str())
+            && let Some(value) = plan::recording::saved(table, plan::recording::answer_key(choice))
         {
             draft.choices.insert(choice.name.to_string(), value);
         }
