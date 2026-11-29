@@ -5,7 +5,7 @@ software_version = "him_v22_v23"
 ["cobas-broken-checksum.rec.jsonl".interpretation]
 receipts = 2
 results = 1
-deliveries = 0
+deliveries = 1
 
 # HIM v2.3 section 3 Table 3 and section 6 Table 16: retain the whole lot-mode label.
 ["cobas-qc-lot.rec.jsonl".choices]
@@ -47,10 +47,13 @@ software_version = "him_v22_v23"
 protocol_type = "cobas"
 software_version = "him_v22_v23"
 
+# HIM v2.3 §6 Table 18: the C-marked repeat stays in Needs review.
 ["cobas-rerun.rec.jsonl".interpretation]
 receipts = 2
 results = 2
-deliveries = 0
+deliveries = 1
+["cobas-rerun.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Unresolved" = "repeated measurement held for review: this machine always asks about repeated results"
 
 ["cobas-upload.rec.jsonl".choices]
 protocol_type = "cobas"
@@ -59,7 +62,7 @@ software_version = "him_v22_v23"
 ["cobas-upload.rec.jsonl".interpretation]
 receipts = 1
 results = 1
-deliveries = 0
+deliveries = 1
 
 ["elecsys-query-reply.rec.jsonl"]
 order_profile = "elecsys"

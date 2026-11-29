@@ -459,7 +459,7 @@ admin-help-case-correction = Corrección
 
 admin-help-case-correction-text = El equipo cambió un resultado que ya había enviado.
 
-admin-help-correction-note = Una corrección que el equipo marca como tal va sola a la aplicación del laboratorio, como nueva revisión del resultado, salvo que el equipo esté en «Preguntarme siempre». Si el equipo cambió un resultado sin marcarlo, espera aquí. Compruebe en el equipo qué valor es el correcto antes de elegir; elija «Es una corrección» solo si el valor nuevo sustituye al anterior.
+admin-help-correction-note = Una corrección que el equipo marca como tal va sola a la aplicación del laboratorio, como nueva revisión del resultado, salvo que el equipo esté en «Preguntarme siempre». Si el equipo cambió un resultado sin marcarlo, espera aquí. Compruebe en el equipo qué valor es el correcto antes de elegir; elija «Es una corrección» solo si el valor nuevo sustituye al anterior. Sin datos documentados que permitan distinguir las mediciones, cada resultado posterior de la misma muestra y prueba espera aquí, aunque el equipo lo marque como corrección. El primer resultado puede enviarse a la aplicación del laboratorio si cumple los requisitos.
 
 admin-help-buttons = Qué hace cada botón:
 
@@ -2019,6 +2019,12 @@ admin-incomplete-astm-report = Informe ASTM incompleto
 admin-incomplete-astm-report-in-line = informe ASTM incompleto
 
 admin-the-analyzer-did-not-report-normal-completion = El analizador no informó de una finalización normal.
+
+admin-preliminary-report = Informe preliminar
+
+admin-preliminary-report-in-line = informe preliminar
+
+admin-the-analyzer-marked-the-report-preliminary = El equipo marcó el informe como preliminar.
 
 admin-final-status-cannot-be-sent = No se puede enviar el estado final
 

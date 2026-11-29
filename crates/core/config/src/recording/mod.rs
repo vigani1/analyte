@@ -469,7 +469,7 @@ pub(crate) fn definition_details(
         serial: file.transport.serial,
         choices: Vec::new(),
         asks_autolyser_poll: false,
-        asks_repeated_results: false,
+        repeat_default: None,
         asks_vidas_patient_namespace: false,
         analyzer_mode: file.analyzer_mode,
     })

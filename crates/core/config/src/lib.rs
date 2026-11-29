@@ -35,10 +35,10 @@ pub use orders::{
 };
 pub use schema::software_version;
 pub use schema::{
-    AckPoint, AstmResultLayout, AstmResultProfile, AstmTestComponent, Autolyser, Capability,
-    ChecksumAcceptance, ChecksumHex, ChecksumInclusion, ChoiceBlock, ChoiceKind, ChoiceLabel,
-    ChoiceName, ChoiceSelections, ChoiceValue, Classification, CodeTables, ComponentParts,
-    DepartureDeclaration, DepartureDirection, DepartureEdition, DepartureGuarantee,
+    AckPoint, AstmResultLayout, AstmResultProfile, AstmTestComponent, Autolyser, AutolyserIdentity,
+    Capability, ChecksumAcceptance, ChecksumHex, ChecksumInclusion, ChoiceBlock, ChoiceKind,
+    ChoiceLabel, ChoiceName, ChoiceSelections, ChoiceValue, Classification, CodeTables,
+    ComponentParts, DepartureDeclaration, DepartureDirection, DepartureEdition, DepartureGuarantee,
     DepartureMessage, DepartureReference, DepartureRefusal, DepartureScope, Destination, Dialog,
     DilutionSource, Edition, Encoding, Escapes, Evidence, EvidenceLevel, Field, FlowControl,
     Framing, Group, HexCase, IdentityEvidence, IdentityReference, Law, LawConnectionMode, LawPeer,
@@ -437,9 +437,7 @@ pub struct DefinitionDetails {
     pub choices: Vec<MachineChoice>,
     /// Whether the definition requires a site polling interval.
     pub asks_autolyser_poll: bool,
-    /// Whether Setup asks the repeated-results choice (ADR 0035, 2026-11-26):
-    /// only for stacks that reconcile through ordinary identity recipes.
-    pub asks_repeated_results: bool,
+    pub(crate) repeat_default: Option<RepeatedResults>,
     /// Whether the definition requires a site VIDAS patient namespace.
     pub asks_vidas_patient_namespace: bool,
     /// The analyzer mode the capture profile asks the lab to choose, if any.
@@ -447,6 +445,37 @@ pub struct DefinitionDetails {
 }
 
 impl DefinitionDetails {
+    /// Whether Setup shows repeated-results handling for this definition.
+    #[must_use]
+    pub const fn asks_repeated_results(&self) -> bool {
+        self.repeat_default.is_some()
+    }
+
+    /// Whether the selected mapping identifies only the sample and test.
+    /// Before the mapping is selected, this is true if every offered mapping requires review.
+    #[must_use]
+    pub fn requires_repeat_review(&self, selections: &ChoiceSelections) -> bool {
+        let Some(choice) = self
+            .choices
+            .iter()
+            .find(|choice| choice.values.iter().any(|value| value.mappings.is_some()))
+        else {
+            return self.repeat_default == Some(RepeatedResults::AlwaysAsk);
+        };
+        let no_run = |value: &ChoiceValue| {
+            value
+                .mappings
+                .as_ref()
+                .is_some_and(|mapping| mapping.identity.no_run_evidence)
+        };
+        // Every choice value selects the same blocks, as choices::check guarantees.
+        selections
+            .get(&choice.name)
+            .or(choice.suggested.as_ref())
+            .and_then(|value| choice.value(value))
+            .map_or_else(|| choice.values.iter().all(no_run), no_run)
+    }
+
     /// Reads the typed setup facts from a machine definition or its record-only profile.
     /// # Errors
     /// Refuses oversized or malformed files, unsupported versions and invalid declared choices.
@@ -461,9 +490,21 @@ impl DefinitionDetails {
         let asks_repeated_results =
             selection::derive(&document.protocol, document.transport.kind, path)?
                 .asks_repeated_results();
+        let no_run_evidence = document
+            .mappings
+            .as_ref()
+            .is_some_and(|mapping| mapping.identity.no_run_evidence)
+            || document
+                .codes
+                .as_ref()
+                .is_some_and(CodeTables::no_run_evidence);
         Ok(Self {
             asks_autolyser_poll: uses_site_autolyser_poll(&document),
-            asks_repeated_results,
+            repeat_default: asks_repeated_results.then_some(if no_run_evidence {
+                RepeatedResults::AlwaysAsk
+            } else {
+                RepeatedResults::Automatic
+            }),
             asks_vidas_patient_namespace: uses_site_vidas_namespace(&document),
             identity: Some((document.name, document.evidence.level)),
             protocol: document.protocol,
@@ -487,6 +528,7 @@ pub struct Draft {
     choices: ChoiceSelections,
     autolyser_poll_seconds: Option<u32>,
     vidas_patient_namespace: Option<analyte_model::Identifier>,
+    explicit_repeat_choice: Option<RepeatedResults>,
     overrides: Overrides,
     paths: [String; 3],
 }
@@ -596,6 +638,7 @@ impl Draft {
             choices: chosen.choices,
             autolyser_poll_seconds: chosen.autolyser_poll_seconds,
             vidas_patient_namespace: chosen.vidas_patient_namespace,
+            explicit_repeat_choice: chosen.explicit_repeat_choice,
             overrides: load(overrides.0, overrides.1)?,
             paths: [machine.0.into(), site.0.into(), overrides.0.into()],
         })
@@ -673,7 +716,8 @@ impl Draft {
             machine_path,
         )?;
         validate_site(&self.site, &self.machine.transport, path)?;
-        refuse_unused_repeat_choice(&self.site, &stack, site_path)?;
+        self.site.repeated_results =
+            validate_repeat_choice(&stack, self.explicit_repeat_choice, site_path)?;
         // Preserve the existing sorted TOML layout, including explicit input settings
         // that have no runtime role. Runtime consumers cannot access this document.
         let document = toml::Value::try_from(Canonical {
@@ -711,11 +755,25 @@ impl Draft {
     }
 }
 
-/// Refuses "always ask" where the choice cannot apply (ADR 0035, 2026-11-26):
-/// IHE LAW and POCT keep their own rules, so it is never silently ignored.
-fn refuse_unused_repeat_choice(site: &Site, stack: &Stack, path: &str) -> Result<(), Error> {
-    if site.repeated_results.is_automatic() || stack.choice().asks_repeated_results() {
-        return Ok(());
+/// Selects the definition's repeat policy and refuses incompatible site choices.
+fn validate_repeat_choice(
+    stack: &Stack,
+    requested: Option<RepeatedResults>,
+    path: &str,
+) -> Result<RepeatedResults, Error> {
+    if stack.requires_repeat_review() {
+        if requested == Some(RepeatedResults::Automatic) {
+            return Err(invalid(
+                path,
+                "repeated_results",
+                RepeatedResults::NO_RUN_EVIDENCE,
+            ));
+        }
+        return Ok(RepeatedResults::AlwaysAsk);
+    }
+    let choice = requested.unwrap_or_default();
+    if choice.is_automatic() || stack.choice().asks_repeated_results() {
+        return Ok(choice);
     }
     Err(invalid(
         path,

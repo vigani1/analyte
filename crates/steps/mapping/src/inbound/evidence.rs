@@ -2,9 +2,10 @@
 use crate::{MappedResult, Output};
 
 use analyte_model::{
-    EmptyEvidence, EvidenceList, IdentityStatus, ListError, NamespacedId, NonEmptyEvidenceList,
-    ProcessingMode, QcClass, ReceiptId, ResultContent, ResultPart, ResultStatus, ResultValue,
-    SampleIdentity, SourceText, TextError, UnitMapping, UnitMappingError, Units,
+    EmptyEvidence, EvidenceList, Identifier, IdentityStatus, ListError, NamespacedId,
+    NonEmptyEvidenceList, ObservationIdentity, ProcessingMode, QcClass, ReceiptId, ResultContent,
+    ResultIdentity, ResultPart, ResultStatus, ResultValue, Revision, SampleId, SampleIdentity,
+    SourceText, TextError, UnitMapping, UnitMappingError, Units,
 };
 
 /// Specific vendor-to-model boundary failures; original receipts must remain protected.
@@ -86,6 +87,26 @@ pub(crate) fn map_units(
     Ok(())
 }
 
+pub(crate) fn sample_test_identity(
+    sample: &SampleId,
+    code: &NamespacedId,
+    namespace: &Identifier,
+    revision: Revision,
+) -> Result<IdentityStatus, Error> {
+    Ok(IdentityStatus::Resolved(ResultIdentity {
+        observation: ObservationIdentity {
+            code: code.clone(),
+            sub_id: SourceText::new("")?,
+            run: SourceText::new(super::identity::NO_RUN_EVIDENCE)?,
+            order: NamespacedId {
+                value: Identifier::new(sample.as_str())?,
+                namespace: namespace.clone(),
+            },
+        },
+        revision,
+    }))
+}
+
 pub(crate) fn map_result(
     receipt: ReceiptId,
     sample: Option<SampleIdentity>,
@@ -114,10 +135,10 @@ pub(crate) fn map_test(
     }
     Ok(Some(NamespacedId {
         namespace: match system.filter(|s| !s.is_empty()) {
-            Some(system) => analyte_model::Identifier::new(system)?,
+            Some(system) => Identifier::new(system)?,
             None => machine.test_system.clone(),
         },
-        value: analyte_model::Identifier::new(code)?,
+        value: Identifier::new(code)?,
     }))
 }
 

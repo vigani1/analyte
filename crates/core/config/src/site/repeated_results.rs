@@ -17,6 +17,10 @@ pub enum RepeatedResults {
 }
 
 impl RepeatedResults {
+    /// Why automatic handling is unavailable for a sample-and-test key.
+    pub const NO_RUN_EVIDENCE: &str =
+        "automatic requires documented run evidence; use always_ask for this machine";
+
     /// Every value, in the order Setup offers them.
     pub const ALL: [Self; 2] = [Self::Automatic, Self::AlwaysAsk];
 

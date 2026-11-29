@@ -442,7 +442,7 @@
         },
         "run": {
           "$ref": "#/$defs/SourceText",
-          "description": "Source run evidence (for example a completion time or run counter);\nempty when the machine gives none, in which case a rerun cannot be told\nfrom a retransmission and differing content is parked as a conflict."
+          "description": "Opaque run text. The fixed marker `no-run-evidence` denotes a\nsample-and-test key whose repeats require staff review."
         },
         "sub_id": {
           "$ref": "#/$defs/SourceText",

@@ -151,10 +151,8 @@ pub struct Choice {
     #[arg(help = tr("cli-help-args-choice-analyzer-mode"))]
     #[arg(long, value_name = "VALUE")]
     analyzer_mode: Option<String>,
-    /// Repeated results, for a normal connection: `automatic` (recommended;
-    /// a resend is kept once, a correction becomes a new revision) or
-    /// `always_ask` (every repeat waits in Needs review). Not given keeps the
-    /// saved choice, else automatic (ADR 0035).
+    /// Repeated results for a normal connection. A machine without run
+    /// evidence requires `always_ask` (ADR 0035).
     #[arg(help = tr("cli-help-args-choice-repeated-results"))]
     #[arg(long, value_name = "CHOICE")]
     repeated_results: Option<String>,

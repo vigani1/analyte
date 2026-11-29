@@ -70,6 +70,12 @@ download = false
 test_system = "dialab-autolyser"
 units = []
 
+[codes.autolyser_identity]
+# Rev18 §23.2: the internal report has a fixed-width sample code and
+# analysis codes, but no run or revision identifier.
+sample_namespace = "dialab-autolyser-sample"
+evidence = { manual = "Autolyser Operator's Manual Rev18", section = "§23.2, pp. 177–178" }
+
 # Rev18 title page and Figure 21-1: the main screen shows the installed
 # version; §§23.1-23.2 define no version field on the wire.
 [[choices]]
@@ -124,10 +130,6 @@ autolyser = { recover_last_on_poll = true }
 value = "stop"
 label = "No: stop polling until staff reconcile it"
 autolyser = { recover_last_on_poll = false }
-
-# Rev18 §23.2 pp.177-178 has no stable run or revision field, so no result
-# identity recipe is declared: every result stays unresolved and held for
-# staff (ADR 0035).
 
 [evidence]
 level = "documented"

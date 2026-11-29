@@ -23,16 +23,20 @@ pub(super) fn has_measurement_recipe(stack: &Stack) -> bool {
             let mappings = astm_mappings(transport);
             // An evidenced layout with no run selector may still declare a
             // status override. It deliberately leaves measurement identity unresolved.
-            mappings.astm_results.is_none() || !mappings.identity.run.is_empty()
+            mappings.identity.no_run_evidence
+                || mappings.astm_results.is_none()
+                || !mappings.identity.run.is_empty()
         }
         Stack::Hl7(_) => stack.hl7_record_settings().is_some_and(|(_, mappings)| {
-            mappings.identity.evidence.is_some() && !mappings.identity.run.is_empty()
+            mappings.identity.no_run_evidence
+                || (mappings.identity.evidence.is_some() && !mappings.identity.run.is_empty())
         }),
         Stack::Vidas(settings) => {
             settings.policy().upload_layout == analyte_config::VidasUploadLayout::SampleId
                 && settings.settings().codes().vidas_identity.is_some()
         }
-        Stack::Law(_) | Stack::Poct(_) | Stack::Autolyser(_) | Stack::Record(_) => false,
+        Stack::Autolyser(_) => stack.requires_repeat_review(),
+        Stack::Law(_) | Stack::Poct(_) | Stack::Record(_) => false,
     }
 }
 
@@ -59,10 +63,11 @@ fn synthetic_field<'a>(
 fn identity_fields<'a>(
     records: &mut BTreeMap<&'a str, RecordFields>,
     mappings: &'a analyte_config::Mappings,
+    upload: Upload,
 ) {
     use analyte_config::{OrderNamespace, SubId};
-    synthetic_field(records, &mappings.sample.field, "00Case");
-    synthetic_field(records, &mappings.identity.order_id, "00Case");
+    synthetic_field(records, &mappings.sample.field, upload.sample);
+    synthetic_field(records, &mappings.identity.order_id, upload.sample);
     if let OrderNamespace::Field { field } = &mappings.identity.order_namespace {
         synthetic_field(records, field, "synthetic-orders");
     }
@@ -123,7 +128,18 @@ fn synthetic_record(
     Ok(format!("{record}|{fields}"))
 }
 
-fn astm_identity_upload(mappings: &analyte_config::Mappings, value: &str) -> Result<String, Error> {
+#[derive(Clone, Copy)]
+struct Upload {
+    sample: &'static str,
+    test: &'static str,
+    value: &'static str,
+}
+
+// cobas HIM v2.3 §6 Table 18 and Biolyte v4.2A Appendix VI.
+fn astm_identity_upload(
+    mappings: &analyte_config::Mappings,
+    upload: Upload,
+) -> Result<String, Error> {
     use analyte_config::AstmResultLayout;
     let mut records = BTreeMap::new();
     let test_component = mappings
@@ -134,9 +150,9 @@ fn astm_identity_upload(mappings: &analyte_config::Mappings, value: &str) -> Res
         Some(
             AstmResultLayout::SlashDilutionAndAlarmCode
             | AstmResultLayout::SlashDilutionAndAlarmCodeWithQcLot,
-        ) => ("S1", "123/1/0"),
-        Some(AstmResultLayout::CaretDilutionAndAlarm) => ("SAMPLE", "123"),
-        Some(AstmResultLayout::MeasurementMarker) | None => ("", "123"),
+        ) => ("S1", format!("{}/1/0", upload.test)),
+        Some(AstmResultLayout::CaretDilutionAndAlarm) => ("SAMPLE", upload.test.into()),
+        Some(AstmResultLayout::MeasurementMarker) | None => ("", upload.test.into()),
     };
     records.insert(
         "O",
@@ -144,17 +160,22 @@ fn astm_identity_upload(mappings: &analyte_config::Mappings, value: &str) -> Res
     );
     let mut result = BTreeMap::from([
         ((2, 1, 1), "1".into()),
-        ((3, 1, usize::from(test_component.number())), test.into()),
-        ((4, 1, 1), value.into()),
+        ((3, 1, usize::from(test_component.number())), test),
+        ((4, 1, 1), upload.value.into()),
         ((5, 1, 1), "mg/L".into()),
         ((9, 1, 1), "F".into()),
     ]);
     if layout == Some(AstmResultLayout::MeasurementMarker) {
         result.insert((3, 1, 5), "M".into());
+        // Biolyte Service Manual v4.2A Appendix VI: O.26 marks preliminary.
+        records
+            .entry("O")
+            .or_default()
+            .insert((26, 1, 1), "P".into());
     }
     records.insert("R", result);
     records.insert("P", BTreeMap::from([((2, 1, 1), "1".into())]));
-    identity_fields(&mut records, mappings);
+    identity_fields(&mut records, mappings, upload);
     let mut upload = String::from("H|\\^&||||||||||P|LIS2-A2|20261127120000\r");
     for record in ["P", "O", "R"] {
         upload.push_str(&synthetic_record(record, records.get(record), "\\", 2)?);
@@ -164,11 +185,12 @@ fn astm_identity_upload(mappings: &analyte_config::Mappings, value: &str) -> Res
     Ok(upload)
 }
 
+// YHLO LIS Protocol Manual V1.1 §2.3.4.1: OBR-2 is the patient sample barcode.
 fn hl7_identity_upload(
     syntax: &analyte_config::Hl7Syntax,
     mappings: &analyte_config::Mappings,
     id: usize,
-    value: &str,
+    upload: Upload,
 ) -> Result<String, Error> {
     use analyte_config::Terminator;
     // HL7 2.5.1 §2.15.9.12: MSH-12 carries the edition's wire spelling.
@@ -188,15 +210,21 @@ fn hl7_identity_upload(
             BTreeMap::from([
                 ((1, 1, 1), "1".into()),
                 ((2, 1, 1), "NM".into()),
-                ((3, 1, 1), "SYN".into()),
+                ((3, 1, 1), upload.test.into()),
                 ((3, 1, 3), "synthetic".into()),
-                ((5, 1, 1), value.into()),
+                ((5, 1, 1), upload.value.into()),
                 ((6, 1, 1), "mg/L".into()),
                 ((11, 1, 1), "F".into()),
             ]),
         ),
     ]);
-    identity_fields(&mut records, mappings);
+    identity_fields(&mut records, mappings, upload);
+    if mappings.identity.no_run_evidence {
+        // LIS V1.1 §2.3.4.1: the serial and end time are not run identifiers.
+        let order = records.entry("OBR").or_default();
+        order.insert((3, 1, 1), format!("serial{id}"));
+        order.insert((8, 1, 1), format!("2026112712000{id}"));
+    }
     // A declared MSH-16 category departure (YHLO LIS Protocol Manual V1.1
     // §2.3.1) replaces the acknowledgment fields: MSH-9 is the two-component
     // ORU^R01 and MSH-16 = 0 marks a patient result.
@@ -224,87 +252,173 @@ pub(super) async fn replay_identity(
     incoming: Option<&Path>,
     stack: &Stack,
 ) -> Result<(), Error> {
-    // VIDAS closes each upload session, and its processing mode is unknown.
-    // It still reconciles identities, but never enqueues production deliveries.
-    let delivery_allowed = !matches!(stack, Stack::Vidas(_));
-    let mut peer = if incoming.is_none() && delivery_allowed {
+    let ask = stack.requires_repeat_review();
+    // VIDAS and Autolyser have no processing-mode evidence. The Biolyte
+    // fixture carries its documented preliminary report mark.
+    let delivery_allowed = match stack {
+        Stack::Vidas(_) | Stack::Autolyser(_) => false,
+        Stack::Astm(transport) => {
+            !astm_mappings(transport)
+                .astm_results
+                .as_ref()
+                .is_some_and(|profile| {
+                    profile.layout == analyte_config::AstmResultLayout::MeasurementMarker
+                })
+        }
+        Stack::Hl7(_) => true,
+        Stack::Law(_) | Stack::Poct(_) | Stack::Record(_) => {
+            return Err("no ordinary result key".into());
+        }
+    };
+    let mut peer = if incoming.is_none() && !matches!(stack, Stack::Vidas(_)) {
         Some(connect(path, "fixture").await?)
     } else {
         None
     };
-    for (index, value) in ["12.30", "12.30", "23.40"].into_iter().enumerate() {
+    let first = Upload {
+        sample: "00Case",
+        test: "123",
+        value: "12.30",
+    };
+    let uploads = [
+        first,
+        first,
+        Upload {
+            value: "23.40",
+            ..first
+        },
+        Upload {
+            test: "456",
+            ..first
+        },
+        Upload {
+            sample: " ",
+            ..first
+        },
+    ];
+    let limit = if ask { uploads.len() } else { 3 };
+    for (index, upload) in uploads.into_iter().take(limit).enumerate() {
         let count = i64::try_from(index)?
             .checked_add(1)
             .ok_or("upload count overflow")?;
-        match stack {
-            Stack::Astm(transport) => {
-                let upload = astm_identity_upload(astm_mappings(transport), value)?;
-                if let Some(incoming) = incoming {
-                    std::fs::write(incoming.join(format!("upload-{index}")), upload)?;
-                } else {
-                    astm(peer.as_mut().ok_or("ASTM peer missing")?, upload.as_bytes()).await?;
-                }
-            }
-            Stack::Hl7(_) => {
-                let (syntax, mappings) =
-                    stack.hl7_record_settings().ok_or("HL7 mapping missing")?;
-                let upload = hl7_identity_upload(syntax, mappings, index, value)?;
-                if let Some(incoming) = incoming {
-                    std::fs::write(incoming.join(format!("upload-{index}")), upload)?;
-                } else {
-                    let ack =
-                        hl7(peer.as_mut().ok_or("HL7 peer missing")?, upload.as_bytes()).await?;
-                    assert!(ack.contains(&format!("MSA|AA|message{index}")), "{ack}");
-                }
-            }
-            Stack::Vidas(settings) => {
-                let mut peer = connect(path, "fixture").await?;
-                vidas_identity_upload(&mut peer, settings, value).await?;
-                recording_eof(&mut peer).await?;
-            }
-            Stack::Law(_) | Stack::Poct(_) | Stack::Autolyser(_) | Stack::Record(_) => {
-                return Err("stack does not have a configurable measurement recipe".into());
-            }
-        }
+        send_identity_upload(path, incoming, peer.as_mut(), stack, index, upload).await?;
         wait_database_count(path, "SELECT count(*) FROM interpretations", [], count).await?;
-        let db = database(path)?;
-        let held: i64 = db.query_row(
-            "SELECT count(*) FROM parked WHERE json_extract(evidence, '$.reason') = 'result reconciliation: Conflict'",
-            [],
-            |row| row.get(0),
-        )?;
-        let revisions: i64 =
-            db.query_row("SELECT count(*) FROM observation_revisions", [], |row| {
-                row.get(0)
-            })?;
-        let deliveries: i64 = db.query_row(
-            "SELECT count(*) FROM outbox WHERE kind = 'result'",
-            [],
-            |row| row.get(0),
-        )?;
-        let expected_held = i64::from(index == 2);
-        let expected_deliveries = i64::from(delivery_allowed);
-        if (revisions, held, deliveries) != (1, expected_held, expected_deliveries) {
-            return Err(format!(
-                "upload {count}: expected one revision, {expected_held} conflicts and {expected_deliveries} deliveries; found {revisions}, {held} and {deliveries}"
-            )
-            .into());
-        }
+        check_identity_replay(path, count, index, ask, delivery_allowed)?;
     }
     wait_database_count(
         path,
         "SELECT count(*) FROM outbox WHERE kind = 'result' AND state = 'done'",
         [],
-        i64::from(delivery_allowed),
+        if delivery_allowed {
+            if ask { 2 } else { 1 }
+        } else {
+            0
+        },
     )
     .await?;
     Ok(())
 }
 
+fn check_identity_replay(
+    path: &Path,
+    count: i64,
+    index: usize,
+    ask: bool,
+    delivery_allowed: bool,
+) -> Result<(), Error> {
+    let db = database(path)?;
+    let held: i64 = db.query_row(
+        "SELECT count(*) FROM parked WHERE json_extract(evidence, '$.reason') = 'result reconciliation: Conflict'",
+        [],
+        |row| row.get(0),
+    )?;
+    let revisions: i64 = db.query_row("SELECT count(*) FROM observation_revisions", [], |row| {
+        row.get(0)
+    })?;
+    let deliveries: i64 = db.query_row(
+        "SELECT count(*) FROM outbox WHERE kind = 'result'",
+        [],
+        |row| row.get(0),
+    )?;
+    let expected_held = if ask {
+        i64::try_from(index.min(2))?
+    } else {
+        i64::from(index == 2)
+    };
+    let expected_revisions = if index >= 3 { 2 } else { 1 };
+    let expected_deliveries = if delivery_allowed {
+        expected_revisions
+    } else {
+        0
+    };
+    if (revisions, held, deliveries) != (expected_revisions, expected_held, expected_deliveries) {
+        return Err(format!(
+            "upload {count}: expected {expected_revisions} revisions, {expected_held} conflicts and {expected_deliveries} deliveries; found {revisions}, {held} and {deliveries}"
+        )
+        .into());
+    }
+    if index == 4 {
+        let unresolved: i64 = db.query_row(
+            "SELECT count(*) FROM interpretations WHERE json_extract(evidence, '$.outcome.Results[0].identity.Unresolved') IS NOT NULL",
+            [], |row| row.get(0),
+        )?;
+        assert_eq!(
+            unresolved, 3,
+            "both repeats and the blank sample stayed unresolved"
+        );
+    }
+    Ok(())
+}
+
+async fn send_identity_upload(
+    path: &Path,
+    incoming: Option<&Path>,
+    peer: Option<&mut tokio::net::TcpStream>,
+    stack: &Stack,
+    index: usize,
+    upload: Upload,
+) -> Result<(), Error> {
+    match stack {
+        Stack::Astm(transport) => {
+            let upload = astm_identity_upload(astm_mappings(transport), upload)?;
+            if let Some(incoming) = incoming {
+                std::fs::write(incoming.join(format!("upload-{index}")), upload)?;
+            } else {
+                astm(peer.ok_or("ASTM peer missing")?, upload.as_bytes()).await?;
+            }
+        }
+        Stack::Hl7(_) => {
+            let (syntax, mappings) = stack.hl7_record_settings().ok_or("HL7 mapping missing")?;
+            let upload = hl7_identity_upload(syntax, mappings, index, upload)?;
+            if let Some(incoming) = incoming {
+                std::fs::write(incoming.join(format!("upload-{index}")), upload)?;
+            } else {
+                let ack = hl7(peer.ok_or("HL7 peer missing")?, upload.as_bytes()).await?;
+                assert!(ack.contains(&format!("MSA|AA|message{index}")), "{ack}");
+            }
+        }
+        Stack::Vidas(settings) => {
+            let mut peer = connect(path, "fixture").await?;
+            vidas_identity_upload(&mut peer, settings, index, upload).await?;
+            recording_eof(&mut peer).await?;
+        }
+        Stack::Autolyser(settings) => {
+            autolyser_identity_upload(peer.ok_or("Autolyser peer missing")?, settings, upload)
+                .await?;
+        }
+        Stack::Law(_) | Stack::Poct(_) | Stack::Record(_) => {
+            return Err("stack does not have a configurable measurement recipe".into());
+        }
+    }
+    Ok(())
+}
+
+// BCI Link 161150-486 rev C p. 4-6: retain the completion time as source evidence.
 async fn vidas_identity_upload(
     peer: &mut tokio::net::TcpStream,
     settings: &analyte_config::VidasStack,
-    value: &str,
+    index: usize,
+    upload: Upload,
 ) -> Result<(), Error> {
     use analyte_framing::vidas::{Checksum, Config, HexOptions, Mode};
     let policy = settings.policy();
@@ -328,7 +442,21 @@ async fn vidas_identity_upload(
         },
     )?;
     let body = format!(
-        "mtrsl|piLab07|si|ci00Case|rtZQ7|rnSynthetic|tt12:00|td2026/11/27|ql|qn{value} U/mL|y3U/mL|qd2|ncvalid|idSynthPC|"
+        "mtrsl|piLab07|si|ci{}|rt{}|rnSynthetic|tt12:{minute:02}|td2026/11/27|ql|qn{} U/mL|y3U/mL|qd2|ncvalid|idSynthPC|",
+        upload.sample,
+        upload.test,
+        upload.value,
+        minute = if settings
+            .settings()
+            .codes()
+            .vidas_identity
+            .as_ref()
+            .is_some_and(|recipe| recipe.no_run_evidence)
+        {
+            index
+        } else {
+            0
+        },
     );
     let ack = framing.control(6);
     let mut reply = vec![0; ack.len()];
@@ -343,6 +471,49 @@ async fn vidas_identity_upload(
             peer.write_all(&framing.control(3)).await?;
         }
         peer.write_all(&framing.control(4)).await?;
+        Ok::<_, Error>(())
+    })
+    .await?
+}
+
+// Autolyser Rev18 §23.2: the fixed report returns a sample code and analysis codes.
+async fn autolyser_identity_upload(
+    peer: &mut tokio::net::TcpStream,
+    settings: &analyte_config::AutolyserStack,
+    upload: Upload,
+) -> Result<(), Error> {
+    use analyte_autolyser::syntax::{Control, Field, List, PatientCode, Report, Sample, Value};
+    use tokio::io::AsyncReadExt as _;
+
+    let control = settings
+        .policy()
+        .controls
+        .then(|| {
+            Ok::<_, Error>(Control {
+                is_control: false,
+                known: true,
+                level: Field::new(b"001")?,
+                lot: Field::new(b"                    ")?,
+            })
+        })
+        .transpose()?;
+    let report = Report::new(
+        &PatientCode::new(format!("{:<15}", upload.sample).as_bytes())?,
+        List::Routine,
+        Sample::Serum,
+        control.as_ref(),
+        &[Value {
+            code: Field::new(format!("{:<4}", upload.test).as_bytes())?,
+            text: Field::new(format!("{:<7}", upload.value).as_bytes())?,
+        }],
+    )?;
+    tokio::time::timeout(HANG_GUARD, async {
+        assert_eq!(peer.read_u8().await?, 2);
+        peer.write_all(&[6]).await?;
+        assert_eq!(peer.read_u8().await?, b'R');
+        assert_eq!(peer.read_u8().await?, 4);
+        peer.write_all(&analyte_framing::autolyser::encode(report.raw))
+            .await?;
         Ok::<_, Error>(())
     })
     .await?

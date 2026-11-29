@@ -83,21 +83,16 @@ field = 2
 component = 1
 repetition = 1
 
-# ADR 0035 recipe: the barcode (sample above), the sample serial number in
-# OBR-3 and the observation end time in OBR-8, with the channel number. A
-# result missing any of them stays held for an operator. The manual
-# does not say whether OBR-3 changes on a rerun or stays stable on a
-# resend (LIS V1.1 §2.3.4.1, p. 17 and §2.3.2, p. 12). Its patient
-# example leaves OBR-8 blank (§2.4.1.1, p. 30). The manual documents only
-# F in OBX-11, so no correction or rerun code is declared:
-# changed content under the same key is held, never merged.
+# LIS V1.1 §§2.3.4.1 and 2.4.1.1: OBR-2 carries the barcode. The manual
+# gives no resend or rerun guarantee for the serial number or end time.
 [mappings.identity]
-order_id = {group="order",record="OBR",field=3,component=1,repetition=1}
+order_id = {group="order",record="OBR",field=2,component=1,repetition=1}
 order_namespace = {fixed="iflash-sample-serial"}
 sub_id = "none"
-run = [{group="order",record="OBR",field=8,component=1,repetition=1}]
+no_run_evidence = true
+run = []
 correction_status_codes = []
-evidence = {manual="YHLO LIS Protocol Manual V1.1 (2018)", section="2.3.4.1, p. 17 (OBR fields 2, 3 and 8)"}
+evidence = {manual="YHLO LIS Protocol Manual V1.1 (2018)", section="2.3.4.1 and 2.4.1.1 (patient barcode and channel code)"}
 
 # The example QRF-1 token belongs to the 3000 series (LIS V1.1 §§2.3.7,
 # 2.4.2.1). Service §§6.3.2.1, 6.4.3.1 do not establish the 1200 token.

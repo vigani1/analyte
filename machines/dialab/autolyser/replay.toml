@@ -67,7 +67,7 @@ autolyser_poll_seconds = 1
 serial_reports = "patient-manual"
 recovery = "stop"
 
-# Rev18 §23.2 and ADR 0035: preserve the report as written and hold it locally.
+# Rev18 §23.2: the report supplies a sample and analysis code, but no processing mode.
 ["next-report.rec.jsonl".interpretation]
 receipts = 1
 results = 2
@@ -76,7 +76,7 @@ held = true
 null_fields = ["$.outcome.Results[0].parts[0].dilution"]
 ["next-report.rec.jsonl".interpretation.fields]
 "$.outcome.Results[0].sample.id" = "0007xQ29       "
-"$.outcome.Results[0].identity.Unresolved" = "Autolyser Rev18 has no immutable run identity; patient code is not trusted specimen identity"
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 "$.outcome.Results[0].parts[0].test.value" = "Z9Q "
 "$.outcome.Results[0].parts[0].values[0].original" = " <0.125"
 "$.outcome.Results[1].parts[0].test.value" = "A0X7"

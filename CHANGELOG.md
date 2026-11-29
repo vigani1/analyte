@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The five documented machine definitions use sample-and-test keys for
+  repeats. The first eligible result can be delivered, and later receipts
+  for the same key wait in Needs review. Setup requires Always ask me.
+
 - Record-only machine pages and `analyte captures checklist <machine>`
   show the recording steps for the configured model in all five languages.
 

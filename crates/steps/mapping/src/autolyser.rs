@@ -1,5 +1,7 @@
 //! Maps Autolyser results and outgoing work lists.
-use crate::inbound::evidence::{Error, map_part, map_result, map_test, map_units, push_result};
+use crate::inbound::evidence::{
+    Error, map_part, map_result, map_test, map_units, push_result, sample_test_identity,
+};
 use crate::orders::codes::{self, map_priority};
 use crate::orders::{AppOrder, map_patient, map_specimen};
 use crate::{Output, Position};
@@ -34,6 +36,19 @@ pub fn map(
     };
     let details = report_details(report)?;
     let mut output = Output::default();
+    let recipe = machine.settings().codes().autolyser_identity.as_ref();
+    if recipe.is_some() {
+        // Rev18 §23.2: the report distinguishes routine/STAT and can name controls,
+        // but supplies no processing mode.
+        crate::finding(
+            &mut output,
+            Position {
+                record: 1,
+                field: 0,
+            },
+            crate::Problem::UnknownProcessing,
+        )?;
+    }
     for (index, value) in report.values.iter().enumerate() {
         let code = std::str::from_utf8(value.code.bytes())?;
         let value = ResultValue::new(
@@ -58,16 +73,25 @@ pub fn map(
             source.qc_class = QcClass::Control;
         }
         map_units(machine.settings().codes(), &mut source)?;
+        let identity = match (recipe, &sample) {
+            (Some(recipe), Some(sample)) => sample_test_identity(
+                &sample.id,
+                &source.test,
+                &recipe.sample_namespace,
+                input.revision,
+            )?,
+            (Some(_), None) => IdentityStatus::Unresolved(Reason::new(if is_control {
+                "Autolyser control lacks trusted run identity"
+            } else {
+                "Autolyser report has no sample ID"
+            })?),
+            (None, _) => IdentityStatus::Unresolved(Reason::new(
+                &crate::Unidentified::AutolyserRun.to_string(),
+            )?),
+        };
         push_result(
             &mut output,
-            map_result(
-                receipt,
-                sample.clone(),
-                source,
-                IdentityStatus::Unresolved(Reason::new(
-                    &crate::Unidentified::AutolyserRun.to_string(),
-                )?),
-            )?,
+            map_result(receipt, sample.clone(), source, identity)?,
         )?;
     }
     if report.values.is_empty() {

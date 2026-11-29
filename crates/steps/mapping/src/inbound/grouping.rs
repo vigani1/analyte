@@ -553,6 +553,7 @@ fn unresolved_identity(
             | Problem::UnqualifiedHl7Report
             | Problem::DepartureConflict
             | Problem::DerivedStatusContract
+            | Problem::PreliminaryAstmReport
             | Problem::IncompleteAstmReport => None,
         })
         .ok_or(Error::Structure {

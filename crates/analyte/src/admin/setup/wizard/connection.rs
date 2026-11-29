@@ -85,15 +85,27 @@ pub(super) fn render_connection(
         } else {
             None
         },
-        repeated_results: (!records_only && model.details.asks_repeated_results)
-            .then(|| repeated_results_field(current_site, draft)),
+        repeated_results: (!records_only && model.details.asks_repeated_results()).then(|| {
+            let mut selected = draft.clone();
+            choices::keep_saved(&mut selected, current_site, &model.details.choices);
+            let selections = choices::chosen(&selected, &model.details.choices).unwrap_or_default();
+            repeated_results_field(
+                current_site,
+                draft,
+                model.details.requires_repeat_review(&selections),
+            )
+        }),
     }
     .render())
 }
 
 /// Step 2: how repeated results are handled (ADR 0035, 2026-11-26), the
 /// draft's or the saved choice, else automatic, the recommended default.
-fn repeated_results_field(current_site: &toml::Table, draft: &Draft) -> Setting {
+fn repeated_results_field(
+    current_site: &toml::Table,
+    draft: &Draft,
+    requires_review: bool,
+) -> Setting {
     use analyte_config::RepeatedResults;
     let current = draft
         .repeated_results
@@ -103,8 +115,9 @@ fn repeated_results_field(current_site: &toml::Table, draft: &Draft) -> Setting 
         .unwrap_or_else(|| RepeatedResults::Automatic.as_str().to_owned());
     let options: Vec<CableOption> = RepeatedResults::ALL
         .into_iter()
+        .filter(|value| !requires_review || *value == RepeatedResults::AlwaysAsk)
         .map(|value| CableOption {
-            selected: current == value.as_str(),
+            selected: requires_review || current == value.as_str(),
             value: value.as_str().to_owned(),
             label: match value {
                 RepeatedResults::Automatic => format!("{} (recommended)", value.label()),
@@ -117,7 +130,12 @@ fn repeated_results_field(current_site: &toml::Table, draft: &Draft) -> Setting 
         id: "s2-repeated-results".to_owned(),
         label: tr("admin-repeated-results").to_owned(),
         chosen: options.iter().any(|option| option.selected),
-        hint: tr("setup-when-the-machine-sends-a-result-it-sent-before").to_owned(),
+        hint: if requires_review {
+            tr("setup-automatic-repeats-require-run-evidence")
+        } else {
+            tr("setup-when-the-machine-sends-a-result-it-sent-before")
+        }
+        .to_owned(),
         differs: false,
         options,
     }

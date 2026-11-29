@@ -607,6 +607,8 @@ setup-kept-from-a-removed-machine = Conservada de un equipo eliminado
 
 setup-when-the-machine-sends-a-result-it-sent-before = Cuando el equipo envía un resultado que ya envió antes. Automáticamente: un reenvío se conserva una vez y no se vuelve a enviar, y una corrección va a la aplicación del laboratorio como una nueva revisión. Preguntarme siempre: cada repetición espera en Requiere revisión a que la vea una persona.
 
+setup-automatic-repeats-require-run-evidence = El tratamiento automático requiere datos documentados que permitan distinguir las mediciones. Este equipo pide revisar cada resultado posterior de la misma muestra y prueba.
+
 setup-the-machine-connects-to-this-pc-over-the-lab = El equipo se conecta a este ordenador por la red del laboratorio. Elija la dirección en la que escucha Analyte y luego escriba esa dirección y el puerto en los ajustes del host (LIS) del equipo.
 
 setup-analyte-connects-to-the-machine-over-the-lab-network = Analyte se conecta al equipo por la red del laboratorio. Escriba la dirección y el puerto que aparecen en los ajustes de red o del host (LIS) del propio equipo.

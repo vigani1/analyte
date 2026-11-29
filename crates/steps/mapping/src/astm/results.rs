@@ -257,7 +257,13 @@ pub(crate) fn enrich(
             };
             details.specimen_descriptor = source_text(source, order, 16)?;
             if source.raw(order, 26)?.as_deref() == Some("P") {
+                // Biolyte Service Manual v4.2A, Appendix VI 9.4.26.
                 details.report_status = Some(ResultStatus::Preliminary);
+                finding(
+                    output,
+                    source.position(order, 26),
+                    Problem::PreliminaryAstmReport,
+                )?;
             }
             part.status = ResultStatus::Unknown;
             part.qc_class = QcClass::Unknown;

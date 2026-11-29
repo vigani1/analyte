@@ -91,11 +91,12 @@ field = { group = "order", record = "O", field = 3, component = 1, repetition = 
 source = "unknown"
 
 [choices.values.mappings.identity]
-# HIM v2.3 §6 Table 18. R.13 qualifies this Elecsys recipe. Sample ID and assay are exact source strings.
+# HIM v2.3 §6 Table 18. R.13 is completion time, with no resend stability guarantee.
 order_id = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
 order_namespace = { fixed = "roche.cobas-e411.sample-id" }
 sub_id = "none"
-run = [{ group = "observation", record = "R", field = 13, component = 1, repetition = 1 }]
+no_run_evidence = true
+run = []
 correction_status_codes = []
 evidence = { manual = "Roche cobas e 411 Host Interface Manual v2.3", section = "§6 Table 18" }
 
@@ -120,10 +121,11 @@ field = { group = "order", record = "O", field = 3, component = 1, repetition = 
 source = "unknown"
 
 [choices.values.mappings.identity]
-# HIM v2.3 §6 Table 18. cobas omits R.13. Preserve C as a rerun marker and hold all unresolved runs.
+# HIM v2.3 §6 Table 18. cobas omits R.13. Preserve C for repeat review.
 order_id = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
 order_namespace = { fixed = "roche.cobas-e411.sample-id" }
 sub_id = "none"
+no_run_evidence = true
 run = []
 correction_status_codes = []
 rerun_status_codes = ["C"]
@@ -150,10 +152,11 @@ field = { group = "order", record = "O", field = 3, component = 1, repetition = 
 source = "unknown"
 
 [choices.values.mappings.identity]
-# HIM v2.3 §6 Table 18. cobas omits R.13. Preserve C as a rerun marker and hold all unresolved runs.
+# HIM v2.3 §6 Table 18. cobas omits R.13. Preserve C for repeat review.
 order_id = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
 order_namespace = { fixed = "roche.cobas-e411.sample-id" }
 sub_id = "none"
+no_run_evidence = true
 run = []
 correction_status_codes = []
 rerun_status_codes = ["C"]

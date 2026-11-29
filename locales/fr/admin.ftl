@@ -457,7 +457,7 @@ admin-help-case-correction = Correction
 
 admin-help-case-correction-text = L’automate a modifié un résultat qu’il avait envoyé.
 
-admin-help-correction-note = Une correction que l’automate signale comme telle part d’elle-même vers l’application de laboratoire, comme nouvelle révision du résultat, sauf si l’automate est réglé sur « Toujours me demander ». Si l’automate a modifié un résultat sans le signaler, celui-ci attend ici. Vérifiez sur l’automate quelle valeur est la bonne avant de choisir ; choisissez « Il s’agit d’une correction » seulement si la nouvelle valeur remplace la précédente.
+admin-help-correction-note = Une correction que l’automate signale comme telle part d’elle-même vers l’application de laboratoire, comme nouvelle révision du résultat, sauf si l’automate est réglé sur « Toujours me demander ». Si l’automate a modifié un résultat sans le signaler, celui-ci attend ici. Vérifiez sur l’automate quelle valeur est la bonne avant de choisir ; choisissez « Il s’agit d’une correction » seulement si la nouvelle valeur remplace la précédente. Sans données documentées permettant de distinguer les mesures, tout résultat ultérieur pour le même échantillon et le même test attend ici, même si l’automate le signale comme une correction. Le premier résultat peut être transmis à l’application du laboratoire s’il remplit les conditions.
 
 admin-help-buttons = Ce que fait chaque bouton :
 
@@ -2017,6 +2017,12 @@ admin-incomplete-astm-report = Compte rendu ASTM incomplet
 admin-incomplete-astm-report-in-line = compte rendu ASTM incomplet
 
 admin-the-analyzer-did-not-report-normal-completion = L’analyseur n’a pas signalé de fin normale.
+
+admin-preliminary-report = Compte rendu provisoire
+
+admin-preliminary-report-in-line = compte rendu provisoire
+
+admin-the-analyzer-marked-the-report-preliminary = L’automate a signalé que le compte rendu est provisoire.
 
 admin-final-status-cannot-be-sent = Le statut définitif ne peut pas être envoyé
 

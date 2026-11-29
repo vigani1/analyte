@@ -81,9 +81,9 @@ test_system = "biomerieux-vidas"
 units = []
 
 [codes.vidas_identity]
-# ADR 0035: sample ID, short assay code and completion date and time. The
-# time has minute precision (rev C p. 4-6), so the same key with a different
-# value is held for an operator, never treated as a correction.
+# BCI Link rev C p. 4-6: completion time has minute precision.
+# Review repeats of the exact sample identifier and assay.
+no_run_evidence = true
 sample_namespace = "biomerieux-vidas-sample"
 evidence = { manual = "BCI Link 161150-486 rev C", section = "p. 4-6" }
 

@@ -163,7 +163,7 @@ cli-help-main-parked-resolve = Marca un elemento como resuelto y lo conserva en 
 
 cli-help-main-parked-id = ID del elemento en la lista «Requiere revisión»
 
-cli-help-main-parked-decision = Opción que se registrará para la comparación mostrada
+cli-help-main-parked-decision = Opción que se registrará para la comparación mostrada. Elija resend para la misma medición, rerun para una nueva medición o correction para un valor de sustitución.
 
 cli-help-main-parked-snapshot = Instantánea de confirmación que muestra la comparación
 
@@ -367,7 +367,7 @@ cli-help-args-choice-vidas-acknowledgment = Solo grabar, VIDAS: el acuse de reci
 
 cli-help-args-choice-analyzer-mode = Solo grabar, para un modelo que lo pide (cobas e 411: elecsys o cobas): el modo que muestran los ajustes propios del analizador; `machines models` lo lista
 
-cli-help-args-choice-repeated-results = Resultados repetidos, para una conexión normal: `automatic` (recomendado; un reenvío se conserva una vez, una corrección pasa a ser una nueva revisión) o `always_ask` (cada repetición espera en Requiere revisión). Si no se indica, se mantiene la opción guardada o, si no, automatic (ADR 0035)
+cli-help-args-choice-repeated-results = Resultados repetidos, para una conexión normal: `automatic` (recomendado; un reenvío se conserva una vez, una corrección pasa a ser una nueva revisión) o `always_ask` (cada repetición espera en Requiere revisión). Si no se indica, se mantiene la opción guardada o, si no, automatic (ADR 0035). Los equipos sin datos documentados que permitan distinguir las mediciones requieren always_ask. El primer resultado apto puede enviarse. Los siguientes de la misma muestra y prueba esperan en Requiere revisión.
 
 cli-help-machines-command-list = Lista los equipos de la configuración: modelo, conexión, aplicación del laboratorio, si está configurado, versión de configuración y, desde el motor en funcionamiento, el estado en vivo
 

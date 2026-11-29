@@ -339,7 +339,9 @@ restart never authorizes an automatic resend to a machine.
 
 The shared loader applies these declarations to the selected settings. Cite
 the exact manual revision and section in the definition and explain gaps in
-the machine README. The examples below use invented names and values.
+the machine README. Documented run evidence allows automatic repeat handling.
+When the manual supplies only sample and test identity, Setup requires staff
+review of repeats. The examples below use invented names and values.
 
 ### Identify resends, reruns and corrections
 
@@ -374,36 +376,49 @@ marker can describe every rerun, so only include it in `run` if the manual
 establishes that it also distinguishes individual measurements. Use empty
 code lists where no override is documented.
 
-For VIDAS the shared recipe uses sample ID, assay, completion date and
-completion time. Enable it only when those fields identify a measurement in
-the documented profile.
+Without documented run evidence, set `no_run_evidence = true` and
+`run = []`. Cite the sample and test fields and any status overrides.
+Use the sample field for `order_id` in the definition. Analyte creates
+the key from the exact sample ID and test code with the declared namespace
+and sub-ID. A missing sample ID still holds.
+
+```toml
+[mappings.identity]
+order_id = { group = "order", record = "O", field = 3, component = 1, repetition = 1 }
+order_namespace = { fixed = "example-specimen-id" }
+sub_id = "none"
+no_run_evidence = true
+run = []
+correction_status_codes = []
+evidence = { manual = "Example Interface Guide rev 1", section = "Sample and test fields" }
+```
+
+For VIDAS set `no_run_evidence = true` in `[codes.vidas_identity]`.
+For Autolyser, `[codes.autolyser_identity]` declares the sample-and-test
+key and uses the same `sample_namespace` and `evidence` fields.
 
 ```toml
 [codes.vidas_identity]
 sample_namespace = "example-sample-id"
-evidence = { manual = "Example BCI Guide rev 1", section = "Completion date and time" }
+no_run_evidence = true
+evidence = { manual = "Example BCI Guide rev 1", section = "Sample and assay fields" }
 ```
 
-Analyte keeps each receipt. Same key and same content is a resend. If the
-result qualifies for production delivery, it is delivered once across both
-receipts. A different key starts a new result at
-revision zero. Changed content under the same key needs a documented
-correction to advance the revision. Otherwise Analyte keeps it for review.
-For ASTM and HL7 without reliable run fields, leave `run = []` and omit
-`evidence` unless it cites a documented rerun marker for status only. Leave
-out `codes.vidas_identity` if VIDAS lacks qualifying evidence. Analyte holds
-results when required identity evidence is missing. LAW and POCT use their
-own protocol rules. [ADR 0035](../adr/0035-machine-result-identity-recipes.md)
+With a documented run, automatic handling keeps the same key and content
+as a resend and uses a documented correction to advance the revision.
+With a sample-and-test key, the first eligible result flows and every repeat
+waits in Needs review. Staff compare the readings and choose resend, rerun,
+or correction as the evidence warrants. LAW and POCT follow their own
+protocol rules. [ADR 0035](../adr/0035-machine-result-identity-recipes.md)
 
-Worked examples: [cobas e 411](../../machines/roche/cobas-e411/machine.toml)
-puts a completion-time recipe in its Elecsys mode and a status-only rerun
-code in its two cobas modes, which stay unresolved.
-[VIDAS](../../machines/biomerieux/vidas/machine.toml) uses the fixed recipe;
-it reconciles stored measurements, but its uploads lack the processing mode
-needed for production delivery.
-[Biolyte 2000](../../machines/biocare/biolyte-2000/machine.toml) and
-[Autolyser](../../machines/dialab/autolyser/machine.toml) document that no
-stable run field exists and keep their results for operator review.
+[cobas e 411](../../machines/roche/cobas-e411/machine.toml) uses the sample
+and assay in all three modes and keeps the cobas rerun marker for review.
+[iFlash 1200](../../machines/yhlo/iflash-1200/machine.toml) uses the sample
+barcode and channel code. [Biolyte 2000](../../machines/biocare/biolyte-2000/machine.toml)
+uses the exact P.4 sample ID and holds preliminary reports.
+[VIDAS](../../machines/biomerieux/vidas/machine.toml) keeps completion time
+as source evidence. VIDAS and [Autolyser](../../machines/dialab/autolyser/machine.toml)
+uploads lack the processing mode needed for production delivery.
 
 ### Declare the lab's choices
 
@@ -640,8 +655,8 @@ unplanned ADR requires agreement before building it.
 
 ### Checklist for a new machine
 
-- [ ] Cite each stable identity field and exact status code. Leave uncertain
-  identity unresolved (`run = []`, or no `codes.vidas_identity`).
+- [ ] Cite each identity field and exact status code. Declare a sample-and-test
+  key when run evidence is absent and both fields are documented.
 - [ ] Declare only the choices the analyzer really offers. Add `suggested`
   only where the manual recommends a value.
 - [ ] List the checked software versions and add "Other version (not

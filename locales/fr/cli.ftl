@@ -161,7 +161,7 @@ cli-help-main-parked-resolve = Marquer un élément comme résolu et le conserve
 
 cli-help-main-parked-id = ID de l’élément dans la liste « À vérifier »
 
-cli-help-main-parked-decision = Choix à enregistrer pour la comparaison affichée
+cli-help-main-parked-decision = Choix à enregistrer pour la comparaison affichée. Choisissez resend pour la même mesure, rerun pour une nouvelle mesure, ou correction pour une valeur de remplacement.
 
 cli-help-main-parked-snapshot = Instantané de confirmation affiché par la comparaison
 
@@ -365,7 +365,7 @@ cli-help-args-choice-vidas-acknowledgment = Enregistrement seul, VIDAS : l’ac
 
 cli-help-args-choice-analyzer-mode = Enregistrement seul, pour un modèle qui le demande (cobas e 411 : elecsys ou cobas) : le mode indiqué dans les réglages propres de l’analyseur ; `machines models` le liste
 
-cli-help-args-choice-repeated-results = Résultats répétés, pour une connexion normale : `automatic` (recommandé ; un renvoi est conservé une seule fois, une correction devient une nouvelle révision) ou `always_ask` (chaque répétition attend dans À vérifier). Si rien n’est indiqué, le choix enregistré est conservé, sinon automatic (ADR 0035)
+cli-help-args-choice-repeated-results = Résultats répétés, pour une connexion normale : `automatic` (recommandé ; un renvoi est conservé une seule fois, une correction devient une nouvelle révision) ou `always_ask` (chaque répétition attend dans À vérifier). Si rien n’est indiqué, le choix enregistré est conservé, sinon automatic (ADR 0035). Les automates sans données documentées permettant de distinguer les mesures exigent always_ask. Un premier résultat admissible peut être transmis. Les suivants pour le même échantillon et le même test attendent dans À vérifier.
 
 cli-help-machines-command-list = Liste les automates des paramètres : modèle, connexion, application de laboratoire, configuré ou non, version des paramètres et, d’après le moteur en cours d’exécution, l’état en direct
 

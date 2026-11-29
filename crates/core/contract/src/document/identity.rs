@@ -87,9 +87,8 @@ pub struct ObservationIdentity {
     pub code: NamespacedId,
     /// Source sub-ID; empty is distinct from unavailable identity evidence.
     pub sub_id: SourceText,
-    /// Source run evidence (for example a completion time or run counter);
-    /// empty when the machine gives none, in which case a rerun cannot be told
-    /// from a retransmission and differing content is parked as a conflict.
+    /// Opaque run text. The fixed marker `no-run-evidence` denotes a
+    /// sample-and-test key whose repeats require staff review.
     pub run: SourceText,
     /// Namespaced order identity; missing context requires unresolved status.
     pub order: NamespacedId,

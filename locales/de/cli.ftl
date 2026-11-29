@@ -163,7 +163,7 @@ cli-help-main-parked-resolve = Markiert einen Eintrag als geklärt und behält i
 
 cli-help-main-parked-id = Eintrags-ID aus der Liste „Prüfung erforderlich“
 
-cli-help-main-parked-decision = Auswahl, die für den angezeigten Vergleich aufgezeichnet wird
+cli-help-main-parked-decision = Auswahl, die für den angezeigten Vergleich aufgezeichnet wird. Wählen Sie resend für dieselbe Messung, rerun für eine neue Messung oder correction für einen Ersatzwert.
 
 cli-help-main-parked-snapshot = Bestätigungsstand aus der Ausgabe des Vergleichs
 
@@ -367,7 +367,7 @@ cli-help-args-choice-vidas-acknowledgment = Nur aufzeichnen, VIDAS: die Bestäti
 
 cli-help-args-choice-analyzer-mode = Nur aufzeichnen, für ein Modell, das danach fragt (cobas e 411: elecsys oder cobas): der Modus, den die eigenen Einstellungen des Analysegeräts zeigen; `machines models` listet ihn
 
-cli-help-args-choice-repeated-results = Wiederholte Ergebnisse bei normaler Verbindung: `automatic` (empfohlen; eine erneute Übertragung wird einmal behalten, eine Korrektur wird zu einer neuen Revision) oder `always_ask` (jede Wiederholung wartet unter „Prüfung erforderlich“). Ohne Angabe bleibt die gespeicherte Wahl, sonst automatic (ADR 0035)
+cli-help-args-choice-repeated-results = Wiederholte Ergebnisse bei normaler Verbindung: `automatic` (empfohlen; eine erneute Übertragung wird einmal behalten, eine Korrektur wird zu einer neuen Revision) oder `always_ask` (jede Wiederholung wartet unter „Prüfung erforderlich“). Ohne Angabe bleibt die gespeicherte Wahl, sonst automatic (ADR 0035). Geräte ohne dokumentierte Angaben zum Messlauf erfordern always_ask. Das erste freigabefähige Ergebnis kann gesendet werden. Weitere Ergebnisse für dieselbe Probe und denselben Test warten unter „Prüfung erforderlich“.
 
 cli-help-machines-command-list = Listet die Geräte in den Einstellungen: Modell, Verbindung, Labor-App, ob eingerichtet, Einstellungsversion und, vom laufenden Dienst, den aktuellen Zustand
 

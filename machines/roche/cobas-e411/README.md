@@ -33,6 +33,7 @@ See HIM v2.3 §5, pp. 14–20, and LIS01-A2 §§6.5.2.3–4.
 | Protocol type and QC additional information | On the analyzer, open Utility > System > Host Communication Setting > Condition. Read Protocol type. For cobas, also read QC additional information and choose Control name or Lot No. |
 | Installed analyzer software version | Confirm the applicable Host Interface Manual for the installed software. Choose Documented interface (HIM v2.2 or v2.3) if that coverage has been confirmed, or Other version (not checked). |
 | Serial speed, data bits, parity and stop bits | In the same Condition window, match RS232C Speed and Frame. |
+| Repeated results | Always ask me. HIM v2.3 §6 Table 18 supplies no stable run field. |
 | Serial flow control | Confirm from the installed HOST cable and host serial configuration. The analyzer's documented menu has no flow-control field. |
 
 HIM v2.3 §3 recommends Elecsys and leaves the protocol selection to the
@@ -90,9 +91,14 @@ Field positions count the record identifier as position 1. See HIM v2.3 §6.
 | Table 18 | Elecsys uses the application number in R.3.4, including any generation digits sent. cobas uses the first slash part of R.3.4, which can identify a calculated result. The respective code systems are `roche.cobas-e411.elecsys-application` and `roche.cobas-e411.host-test-code`. The lab app owns assay and specimen names. |
 | Tables 17–18 | Elecsys reads dilution and predilution in R.3.5–6. cobas reads the remaining slash parts of R.3.4. Whether the analyzer already applied dilution remains unknown. |
 | Table 18 | The exact R.4 value, R.5 unit, R.6 range where present, R.7 flags and R.9 status are kept. No unit conversion is configured. Elecsys R.12–13 and cobas O.23 are retained as source times. O.23 describes sample-level reporting. |
-| Table 18 and ADR 0035 | The Elecsys identity requires the exact sample ID, test code and per-test R.13. The cobas R.9 C marks a rerun. Both initial cobas results and reruns are held for review when no per-measurement run key is available. |
+| Table 18 and ADR 0035 | Repeats use the exact sample ID and test code in all three protocol settings. The Elecsys R.13 time stays as source evidence. Cobas R.9 C stays visible as a rerun marker. |
 | Tables 19–20 | C.4 carries the alarm number and Elecsys can include transmitted text. The raw comment is kept. |
 | Table 11 | cobas H.5.2 is the fixed communication-program version. H.13 is the wire-format version. |
+
+**Repeats.** A first eligible result for a sample and test can go to the lab
+app. Later receipts for that key wait in Needs review. HIM v2.2/v2.3 §6
+Table 18 describes Elecsys R.13 as completion time and omits it in cobas
+format. Installed resend and rerun behavior still needs recordings.
 
 #### Elecsys result status
 

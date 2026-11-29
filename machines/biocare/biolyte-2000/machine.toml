@@ -87,18 +87,17 @@ field = 4
 component = 1
 repetition = 1
 
-# No automatic result identity (ADR 0035). Appendix VI pp. 83-85 documents no
-# stable run ID or correction marker: O.4 is an instrument sample serial number,
-# R.12 (analysis start) appears only in the first result, R.13 and R.9 are
-# unused. Without `evidence` no recipe is active, so every result is held for
-# staff as unresolved, never merged or guessed. The order selector names
-# P.4 and is inactive as a key.
+# Appendix VI pp. 83–85: the O.4 serial number has unverified reuse
+# behavior. R.12 appears only on the first result, and R.9 and R.13 are
+# unused. Review repeats of P.4 and the test code.
 [mappings.identity]
 order_id = { group = "patient", record = "P", field = 4, component = 1, repetition = 1 }
 order_namespace = { fixed = "biocare-biolyte-2000" }
 sub_id = "none"
+no_run_evidence = true
 run = []
 correction_status_codes = []
+evidence = { manual = "BioCARE Biolyte 2000 Service Manual V4.2A", section = "Appendix VI, pp. 83–85" }
 
 # Appendix VI p. 82 puts the software version in H.5.3. The p. 85 summary
 # says 2.1.1.1 while the p. 86 wire example contains 1.2.1.1. Appendix I p. 73
