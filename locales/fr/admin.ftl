@@ -1531,7 +1531,22 @@ admin-serial = n° de série { $serial }
 
 admin-port = port { $port }
 
-admin-kept-since-the-start-export-the-recordings-with-analyte = { $messages } conservés, { $exchanges } depuis le démarrage ; exportez les enregistrements avec analyte captures export
+admin-recording-counts = { $messages } conservés, { $exchanges } échanges depuis le démarrage
+admin-recordings = Enregistrements
+admin-recording-copy-review = La copie remplace les noms, les identifiants et les dates de naissance des patients. Les commentaires dans les résultats sont conservés tels quels. Vérifiez la copie avant de la partager.
+admin-recording-original-cli = Les enregistrements d’origine contiennent des données de patients. Exportez un original uniquement depuis la ligne de commande.
+admin-recording-none = Aucun enregistrement n’est conservé pour cet automate.
+admin-recording-reason-hint = Indiquez un motif pour le journal d’audit. N’y incluez aucune donnée de patient.
+admin-recording-file = Fichier
+admin-recording-size = Taille en octets
+admin-recording-last-change = Dernière modification
+admin-recording-action = Action
+admin-recording-download = Télécharger une copie désidentifiée
+admin-recording-copy-preparing = Préparation de la copie…
+admin-recording-copy-ready = La copie est prête à être enregistrée.
+admin-recording-download-failed = La copie n’a pas pu être téléchargée.
+admin-recording-reason-required = Indiquez un motif pour télécharger la copie.
+admin-recording-download-busy = Une autre copie est en cours de préparation. Réessayez lorsqu’elle sera prête.
 
 admin-refused-connections-from-the-last-at = { $count } connexions refusées depuis { $peer }, la dernière à { $at }
 

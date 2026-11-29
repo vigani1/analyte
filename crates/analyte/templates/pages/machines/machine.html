@@ -6,8 +6,11 @@
 {%- import "components/layout.html" as layout %}
 {%- block main %}
 {% call layout::detail_head(head) %}
-{%- if !actions.is_empty() %}
+{%- if recordings.is_some() || !actions.is_empty() %}
 <div class="cluster">
+{%- if let Some(href) = recordings %}
+{% call forms::link_button(href, analyte_i18n::text("admin-recordings"), "btn--outline") %}{% endcall %}
+{%- endif %}
 {%- for button in actions %}{% call forms::link_button(button.href, button.label, button.class) %}{% endcall %}{% endfor -%}
 </div>
 {%- endif %}

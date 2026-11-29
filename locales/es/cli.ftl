@@ -515,7 +515,7 @@ cli-captures-stopped-early = { " " }(la captura se detuvo antes de tiempo: incom
 
 cli-captures-modified-unknown = desconocido
 
-cli-deidentify-checklist = Revise la copia antes de compartirla; se sustituyeron los campos de texto libre.
+cli-deidentify-checklist = Los comentarios dentro de los resultados se conservan tal como se escribieron. Revise la copia antes de compartirla.
 
 cli-deidentify-unsupported = la desidentificación no está disponible para grabaciones { $protocol }; no se escribió nada
 

@@ -9,6 +9,7 @@
 pub(super) mod departures;
 mod page;
 mod printed;
+pub(super) mod recordings;
 
 pub(super) use page::{DialogItem, RemoveDialog, Removed, Rule};
 
@@ -685,6 +686,9 @@ fn detail_page(
             lede,
         },
         actions: actions(entry),
+        recordings: session
+            .filter(|session| session.is_signed_in())
+            .map(|_| recordings::href(id)),
         notices,
         software: software_version::Software::default(),
         todo: matches!(entry, Entry::Waiting { set_up: false, .. }).then(|| Todo {

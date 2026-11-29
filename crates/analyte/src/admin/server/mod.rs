@@ -163,6 +163,8 @@ pub(super) struct Context {
     pub(super) installed: super::more::Installed,
     /// How long a setup write may run: [`WRITE_BUDGET`]; tests shorten it.
     pub(super) write_budget: Duration,
+    /// Caps concurrent recording de-identification on the blocking workers.
+    pub(super) recording_copy: Arc<Semaphore>,
     /// The live streams' bounds and their cap; tests shorten them.
     pub(super) live: live::Bounds,
     /// Turns true when the server starts to drain, so open live streams end
@@ -270,6 +272,7 @@ pub(crate) async fn prepare(
         assets: super::view::assets::Root::of_this_build(),
         installed: super::more::Installed::of(program, shutdown),
         write_budget: WRITE_BUDGET,
+        recording_copy: Arc::new(Semaphore::new(1)),
         live: live::Bounds::standard(),
         closing: closed,
         _released: released,
@@ -428,6 +431,7 @@ fn running_machines(program: &Program, seams: &super::setup::Seams) -> Result<Ve
 }
 
 fn machine_routes() -> Router<Arc<Context>> {
+    use super::machines::recordings;
     Router::new()
         .route("/machines", get(super::machines::list))
         .route("/machines.json", get(super::machines::live))
@@ -439,6 +443,14 @@ fn machine_routes() -> Router<Arc<Context>> {
         .route(
             "/machines/{id}/confirm-software",
             post(super::machines::software_version::submit),
+        )
+        .merge(
+            Router::new()
+                .route(
+                    "/machines/{id}/recordings",
+                    get(recordings::show).post(recordings::download),
+                )
+                .layer(DefaultBodyLimit::max(recordings::FORM_LIMIT)),
         )
 }
 
@@ -675,10 +687,21 @@ fn setup_write(request: &Request) -> bool {
         && (request.uri().path().starts_with("/setup/") || command(request))
 }
 
+fn recording_download(request: &Request) -> bool {
+    request.method() == Method::POST
+        && request
+            .uri()
+            .path()
+            .strip_prefix("/machines/")
+            .and_then(|path| path.split_once('/'))
+            .is_some_and(|(_, route)| route == "recordings")
+}
+
 /// Runs an admitted request within its budget. Its form is read and checked
 /// within [`REQUEST_BUDGET`], so a slow sender never gets more; a setup write
 /// then has until [`Context::write_budget`] and keeps its connection open
-/// until its answer is written. Every other request keeps [`REQUEST_BUDGET`].
+/// until its answer is written. A recording download gets its own budget for
+/// the copy. Every other request keeps [`REQUEST_BUDGET`].
 /// With `sidebar`, the Needs review count is read once, within that budget,
 /// for every frame the page builds.
 async fn answer(
@@ -690,6 +713,14 @@ async fn answer(
 ) -> Response {
     let started = tokio::time::Instant::now();
     let write = setup_write(&request);
+    let download = recording_download(&request);
+    let budget = if write {
+        state.write_budget
+    } else if download {
+        super::machines::recordings::DOWNLOAD_BUDGET
+    } else {
+        REQUEST_BUDGET
+    };
     let lifetime = request
         .extensions()
         .get::<ConnectInfo<Lifetime>>()
@@ -699,18 +730,15 @@ async fn answer(
         Ok(Err(refusal)) => return refusal.page(&state.assets),
         Err(_) => return Refusal::TooLong.page(&state.assets),
     };
-    let budget = if write {
-        state.write_budget
-    } else {
-        REQUEST_BUDGET
-    };
     let review = if sidebar {
         frame::review_count(state).await
     } else {
         None
     };
     let left = budget.saturating_sub(started.elapsed());
-    if write && let Some(lifetime) = lifetime {
+    if (write || download)
+        && let Some(lifetime) = lifetime
+    {
         lifetime.keep_open_for(left.saturating_add(ANSWER_TIME));
     }
     // Past the budget the work it started may still finish, so the page says
@@ -763,6 +791,8 @@ async fn checked(request: Request, session: Option<Arc<Session>>) -> Result<Requ
     };
     let limit = if setup_write(&request) {
         super::setup::FORM_LIMIT
+    } else if recording_download(&request) {
+        super::machines::recordings::FORM_LIMIT
     } else {
         1024
     };

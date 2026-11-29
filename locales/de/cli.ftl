@@ -515,7 +515,7 @@ cli-captures-stopped-early = { " " }(Aufzeichnung vorzeitig beendet: unvollstän
 
 cli-captures-modified-unknown = unbekannt
 
-cli-deidentify-checklist = Prüfen Sie die Kopie, bevor Sie sie weitergeben; Freitextfelder wurden ersetzt.
+cli-deidentify-checklist = Kommentare in Befunden bleiben im Wortlaut erhalten. Prüfen Sie die Kopie vor der Weitergabe.
 
 cli-deidentify-unsupported = Anonymisierung wird für { $protocol }-Aufzeichnungen nicht unterstützt; es wurde nichts geschrieben
 

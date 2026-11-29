@@ -97,6 +97,11 @@ fields and recomputed checksums and leaves the original unchanged
 before sharing it
 ([Capture, de-identify and replay](../develop/adding-a-machine.md#capture-de-identify-and-replay)).
 
+In the signed-in admin app, open the machine and choose **Recordings** for
+the same metadata and audited de-identification. Original recordings can be
+exported only with the CLI. If a VIDAS recording cannot establish checksum
+letter case, use the CLI with the case from the machine's settings.
+
 | Task | Command |
 | --- | --- |
 | List each machine's recordings: file, size, last change, and whether capture stopped early | `analyte --actor it-anna captures list --machine cobas-1` |
@@ -249,6 +254,8 @@ Browser controls and internal endpoints are marked by purpose.
 | GET | `/machines` | `analyte machines list` | |
 | GET | `/machines.json` | `analyte machines list --json` | |
 | GET | `/machines/{id}` | `analyte machines show`, `analyte receipts reading` | The machine page and terminal use the engine's live detail. |
+| GET | `/machines/{id}/recordings` | `analyte captures list --machine` | Audited filenames, sizes, last changes and early capture stops. |
+| POST | `/machines/{id}/recordings` | `analyte captures de-identify` | Produces an audited de-identified copy using the same code and reason rules. |
 | GET | `/command/machines/{id}` | `analyte machines show` | Internal authenticated engine read. |
 | POST | `/machines/{id}/confirm-software` | `analyte confirm-software` | |
 | GET | `/receipts/{id}/departures` | `analyte receipts reading` | |

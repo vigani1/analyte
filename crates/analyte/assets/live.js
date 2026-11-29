@@ -1,7 +1,7 @@
 // live.js: keeps a signed-in Analyte page current without a reload (ADR 0018).
 //
 // Every page works fully without this script: each value is written by the
-// server, and this file only fetches the same page again and swaps the parts
+// server, and the live view fetches the same page again and swaps the parts
 // marked data-live-region when the server says something it shows has changed.
 // It listens to /events (server-sent events), which carry only which areas
 // changed and the time; never page content, values or patient data.
@@ -13,6 +13,49 @@
 // Motion follows the design's CSS, which turns it off for reduced motion.
 'use strict';
 (function () {
+  const page = document.querySelector('[data-recordings]');
+  if (!page || !window.fetch || !window.URL.createObjectURL) return;
+
+  page.addEventListener('submit', async function (event) {
+    const form = event.target;
+    if (!form.matches('[data-recording-copy]')) return;
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    const status = form.querySelector('[data-copy-status]');
+    status.textContent = status.dataset.preparing;
+    button.disabled = true;
+    try {
+      const answer = await fetch(form.action, {
+        method: 'POST',
+        body: new URLSearchParams(new FormData(form))
+      });
+      const disposition = answer.headers.get('Content-Disposition') || '';
+      const attachment = /^attachment; filename\*=UTF-8''(.+)$/.exec(disposition);
+      if (!answer.ok || !attachment) {
+        const refusal = new DOMParser().parseFromString(await answer.text(), 'text/html');
+        const detail = refusal.querySelector('main .alert__text, main .details pre');
+        status.textContent = detail ? status.dataset.failed + ' ' + detail.textContent : status.dataset.failed;
+        return;
+      }
+      const file = document.createElement('a');
+      file.download = decodeURIComponent(attachment[1]);
+      const url = URL.createObjectURL(await answer.blob());
+      file.href = url;
+      file.click();
+      // Give the browser time to start the native save before dropping the URL.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = status.dataset.ready;
+    } catch {
+      status.textContent = status.dataset.failed;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}());
+(function () {
+  // Loading the recording list is audited. Refresh it only when requested.
+  if (document.querySelector('[data-recordings]')) return;
   // The page-change cross-fade is the browser's own (app.css). When a page
   // change starts before the last one has settled, Chromium skips the fade
   // and rejects a promise no page script can reach ("Transition was aborted

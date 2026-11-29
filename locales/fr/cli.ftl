@@ -513,7 +513,7 @@ cli-captures-stopped-early = { " " }(capture arrêtée trop tôt : incomplète)
 
 cli-captures-modified-unknown = inconnue
 
-cli-deidentify-checklist = Vérifiez la copie avant de la partager ; les champs de texte libre ont été remplacés.
+cli-deidentify-checklist = Les commentaires dans les résultats sont conservés tels quels. Vérifiez la copie avant de la partager.
 
 cli-deidentify-unsupported = l’anonymisation n’est pas prise en charge pour les enregistrements { $protocol } ; rien n’a été écrit
 
