@@ -119,6 +119,10 @@ impl Protocol for Host {
                 let deadline = custody::WriteDeadline::Within(self.acknowledgment);
                 custody::write(s.conn, &bytes, deadline).await?;
             }
+            Action::CheckReadiness { packet_bytes } => {
+                super::check_readiness(&mut self.dialog, s, packet_bytes, self.acknowledgment)
+                    .await?;
+            }
             // The runner already committed the chunks holding this packet.
             Action::Store(_) | Action::RejectChecksum(_) => {
                 if matches!(action, Action::RejectChecksum(_)) {
@@ -140,6 +144,13 @@ impl Protocol for Host {
             Action::Close => s.stop_when_drained(),
         }
         Ok(Flow::Continue)
+    }
+    async fn journal_refused(
+        &mut self,
+        s: &mut Session<'_, '_, Self>,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        super::refuse_unjournaled_enq(&self.dialog, s, bytes, self.acknowledgment).await
     }
 
     async fn close(

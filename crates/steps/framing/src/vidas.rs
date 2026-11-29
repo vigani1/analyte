@@ -74,6 +74,15 @@ impl Config {
         self.mode
     }
 
+    /// Bounds a packet on the wire, including ETX and a possible RS per payload byte.
+    #[must_use]
+    pub fn max_packet_bytes(&self) -> usize {
+        // Config limits maximum to 1920 and the suffix to two bytes.
+        let control = self.suffix.len().saturating_add(1);
+        let separators = self.maximum.saturating_add(3).saturating_mul(control);
+        self.maximum.saturating_add(separators).saturating_add(2)
+    }
+
     /// Encodes a control with the explicitly selected suffix.
     #[must_use]
     pub fn control(&self, byte: u8) -> Vec<u8> {

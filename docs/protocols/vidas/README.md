@@ -45,8 +45,9 @@ driver version and effective configuration together. Decoder errors stop that
 instance. Feed one byte at a time and consume each emitted packet immediately;
 read splitting and merging therefore do not change boundaries.
 
-Reserve storage capacity before admitting upload ENQ. `Store` is a request;
-only a matching durable commit may produce `Stored`. A commit failure never
+Check storage admission before replying to upload ENQ. Refuse with NAK when
+the upload cannot be admitted (guide C pp. 3-1–3-4). This check is a snapshot.
+`Store` is a request, and only a matching durable commit may produce `Stored`. A commit failure never
 emits packet ACK. Normal Literal then waits for ETX and EOT; Alternate already
 consumed ETX. For a bad checksum, retain the rejected packet at the same reply
 point and send NAK (BCI Link LIS guide 161150-486 C pp. 3-1 to 3-4). The receiver

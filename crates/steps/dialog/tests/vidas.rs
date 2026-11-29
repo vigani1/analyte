@@ -34,6 +34,37 @@ fn policy() -> DialogConfig {
     }
 }
 
+fn admit(dialog: &mut Dialog) -> Result<Vec<Action>, analyte_dialog::vidas::Error> {
+    let actions = dialog.step(Duration::ZERO, Event::Control(analyte_framing::vidas::ENQ))?;
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::CheckReadiness { .. }))
+    );
+    assert!(!actions.iter().any(|a| matches!(a, Action::Write(_))));
+    dialog.step(Duration::ZERO, Event::Ready)
+}
+
+// BCI Link LIS guide 161150-486 C pp. 3-1 to 3-4: an unready receiver refuses ENQ.
+#[test]
+fn unavailable_storage_naks_enq() -> Result<(), Box<dyn std::error::Error>> {
+    use analyte_framing::vidas::{ENQ, NAK};
+    for mode in [Mode::Literal, Mode::Alternate] {
+        let config = config(mode, b"\r\n", false)?;
+        let mut dialog = Dialog::upload(config.clone(), policy())?;
+        let _ = dialog.start();
+        for byte in config.control(ENQ) {
+            let actions = dialog.step(Duration::ZERO, Event::Byte(byte))?;
+            assert!(!actions.iter().any(|a| matches!(a, Action::Write(_))));
+        }
+        let actions = dialog.step(Duration::ZERO, Event::NotReady)?;
+        assert!(actions.contains(&Action::Write(config.control(NAK))));
+        assert!(actions.contains(&Action::Close));
+        assert_eq!(dialog.next_deadline(), None);
+    }
+    Ok(())
+}
+
 // VIDAS BCI Link rev A §3; ADR 0003
 #[test]
 fn ack_waits_for_store_and_keeps_incomplete_transfer() -> Result<(), Box<dyn std::error::Error>> {
@@ -45,12 +76,7 @@ fn ack_waits_for_store_and_keeps_incomplete_transfer() -> Result<(), Box<dyn std
             packet = d.push(byte)?;
         }
         let mut dialog = Dialog::upload(c, policy())?;
-        assert!(
-            dialog
-                .step(Duration::ZERO, Event::Control(5))
-                .unwrap()
-                .contains(&Action::Write(vec![6]))
-        );
+        assert!(admit(&mut dialog)?.contains(&Action::Write(vec![6])));
         let actions = dialog
             .step(Duration::ZERO, Event::Packet(packet.ok_or("packet")?))
             .unwrap();
@@ -174,7 +200,7 @@ fn store_failure_parks_and_good_sessions_close() -> Result<(), Box<dyn std::erro
         }
         let packet = packet.ok_or("packet")?;
         let mut failed = Dialog::upload(c.clone(), policy())?;
-        let _ = failed.step(Duration::ZERO, Event::Control(5)).unwrap();
+        let _ = admit(&mut failed)?;
         let _ = failed
             .step(Duration::ZERO, Event::Packet(packet.clone()))
             .unwrap();
@@ -188,7 +214,7 @@ fn store_failure_parks_and_good_sessions_close() -> Result<(), Box<dyn std::erro
                 .is_empty()
         );
         let mut upload = Dialog::upload(c.clone(), policy())?;
-        let _ = upload.step(Duration::ZERO, Event::Control(5)).unwrap();
+        let _ = admit(&mut upload)?;
         let _ = upload.step(Duration::ZERO, Event::Packet(packet)).unwrap();
         let _ = upload.step(Duration::ZERO, Event::Stored).unwrap();
         if mode == Mode::Literal {
@@ -248,7 +274,7 @@ fn dialog_owns_commit_and_session_deadlines() -> Result<(), Box<dyn std::error::
 
     let mut dialog = Dialog::upload(c.clone(), policy())?;
     let _ = dialog.start();
-    let _ = dialog.step(Duration::ZERO, Event::Control(5))?;
+    let _ = admit(&mut dialog)?;
     let mut decoder = Decoder::new(c.clone());
     let mut packet = None;
     for byte in c.encode(b"synthetic")? {
@@ -284,6 +310,11 @@ fn byte_input_splits_controls_and_acks_after_store() -> Result<(), Box<dyn std::
         for byte in config.control(ENQ) {
             actions.extend(dialog.step(Duration::ZERO, Event::Byte(byte))?);
         }
+        assert!(actions.contains(&Action::CheckReadiness {
+            packet_bytes: config.max_packet_bytes()
+        }));
+        assert!(!actions.iter().any(|a| matches!(a, Action::Write(_))));
+        actions.extend(dialog.step(Duration::ZERO, Event::Ready)?);
         assert!(
             actions
                 .iter()
@@ -338,6 +369,7 @@ fn repeated_bad_checksums_cannot_extend_the_session() -> Result<(), Box<dyn std:
         for byte in c.control(ENQ) {
             dialog.step(Duration::ZERO, Event::Byte(byte))?;
         }
+        dialog.step(Duration::ZERO, Event::Ready)?;
         for elapsed in [1, 2] {
             let now = Duration::from_secs(elapsed);
             let (last, prefix) = bad.split_last().ok_or("fixture")?;
