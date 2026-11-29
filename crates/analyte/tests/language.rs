@@ -1,6 +1,66 @@
 //! Checks the language selected through the command-line executable.
 #![forbid(unsafe_code)]
 
+// ADR 0039 and the recording checklist request, 2026-11-29: the command
+// renders the same ordered catalog items as the page without reading captures.
+#[test]
+fn captures_checklist_uses_the_shared_guidance() -> Result<(), Box<dyn std::error::Error>> {
+    let directory = tempfile::tempdir()?;
+    let root = directory.path();
+    let program = root.join("program.toml");
+    std::fs::create_dir_all(root.join("test/recorder"))?;
+    std::fs::write(
+        &program,
+        analyte_fixtures::program(
+            "[[machines]]\nid = 'recorder'\ndefinition = 'test/recorder/record.toml'\nsite = 'site.toml'\n",
+        ),
+    )?;
+    std::fs::write(
+        root.join("test/recorder/record.toml"),
+        "recording_schema_version = 1\nprotocol = 'hl7'\nrecording_checklist = ['dilution']\n[transport]\nkind = 'tcp_server'\n",
+    )?;
+    std::fs::write(
+        root.join("site.toml"),
+        "retention = 'keep'\nschema_version = 1\nendpoint = '127.0.0.1:5600'\n[recording]\n",
+    )?;
+    for tag in ["en", "de"] {
+        let language = analyte_i18n::Language::select([tag]);
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_analyte"))
+            .args(["--lang", tag, "--config"])
+            .arg(&program)
+            .args(["captures", "checklist", "recorder"])
+            .output()?;
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let expected = language.sync_scope(|| {
+            use analyte_i18n::text;
+            let mut lines = vec![text("admin-recording-checklist-title").to_owned()];
+            lines.extend(
+                [
+                    "admin-recording-checklist-dilution",
+                    "admin-recording-checklist-patient-samples",
+                    "admin-recording-checklist-control",
+                    "admin-recording-checklist-resend",
+                    "admin-recording-checklist-rerun",
+                    "admin-recording-checklist-software-version",
+                ]
+                .map(|key| format!("- {}", text(key))),
+            );
+            lines
+        });
+        assert_eq!(
+            String::from_utf8(output.stdout)?
+                .lines()
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+    Ok(())
+}
+
 // ADR 0039: the full Needs review guidance uses the admin catalog, and help
 // works even when there is no installation to open.
 #[test]

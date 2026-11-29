@@ -103,7 +103,7 @@ cli-help-main-cli-actor = Identité explicite de l’opérateur local, enregistr
 
 cli-help-main-command-retry-alerts = Relance les événements d’alerte épuisés avec leurs identités et octets d’origine
 
-cli-help-main-command-captures = Conversations enregistrées (ADR 0009, ADR 0034) : les lister ou en copier une dans un dossier. Elles contiennent des données de patients ; les deux actions sont auditées
+cli-help-main-command-captures = Afficher les consignes d’enregistrement ou répertorier, exporter et désidentifier les enregistrements. Les accès aux enregistrements sont journalisés
 
 cli-help-main-command-holds = Place ou lève une protection contre la purge sans échéance
 
@@ -594,3 +594,8 @@ cli-help-deliveries-show = Afficher toutes les transmissions ou celles qui n’o
 cli-help-deliveries-reason = Motif de consultation des transmissions, consigné dans le journal d’audit.
 
 cli-next-list-after = Pour la page suivante, relancez la commande avec --after { $after }.
+cli-help-captures-command-checklist = Affiche la liste des actions pour un appareil configuré en mode Enregistrement seul
+
+cli-captures-checklist-unknown-machine = Aucun paramètre de connexion n’a été chargé pour l’appareil { $machine }.
+
+cli-captures-checklist-normal-connection = L’appareil { $machine } est configuré pour une connexion normale. Sélectionnez le mode Enregistrement seul pour utiliser cette liste.

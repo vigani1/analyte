@@ -8,6 +8,11 @@
 schema_version = 2
 protocol = "hl7"
 name = "yhlo-iflash-1200"
+recording_checklist = [
+    "iflash_communication_mode", # iFlash service manual §6.4.1, Figure 6-48.
+    "dilution", # LIS V1.1 §2.3.4.1, OBR-9.
+    "barcode_order_request", # LIS V1.1 §§2.2.2, 2.3.6–2.3.11 and 2.4.2.
+]
 # Every departure depends on the communication type the lab picks, so all of
 # them are declared per mode in [[choice_departures]] below (ADR 0015, 0032).
 deviations = []
