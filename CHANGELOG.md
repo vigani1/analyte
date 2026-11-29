@@ -5,6 +5,10 @@
 - ASTM receive replies share one deadline across storage and the write. An
   acknowledged Biolyte ENQ retry starts a fresh first-frame window.
 
+- iFlash 1200 keeps both values in complete BOTH observations, retains incomplete
+  ones for review, and uses the documented result ACK and query refusal formats.
+  Setup confirms the TCP/HL7 profile and the analyzer's real-time upload options.
+
 - Signed-in operators can list a machine's recordings and download an
   audited de-identified copy from its admin page.
 
