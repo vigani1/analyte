@@ -459,7 +459,7 @@ admin-help-case-correction = Korrektur
 
 admin-help-case-correction-text = Das Gerät hat ein bereits gesendetes Ergebnis geändert.
 
-admin-help-correction-note = Eine Korrektur, die das Gerät als solche kennzeichnet, geht von selbst als neue Revision des Ergebnisses an die Labor-App, außer das Gerät steht auf „Immer nachfragen“. Hat das Gerät ein Ergebnis ohne Kennzeichnung geändert, wartet es hier. Prüfen Sie am Gerät, welcher Wert stimmt, bevor Sie wählen; wählen Sie „Dies ist eine Korrektur“ nur, wenn der neue Wert den früheren ersetzt.
+admin-help-correction-note = Eine Korrektur, die das Gerät als solche kennzeichnet, geht von selbst als neue Revision des Ergebnisses an die Labor-App, außer das Gerät steht auf „Immer nachfragen“. Hat das Gerät ein Ergebnis ohne Kennzeichnung geändert, wartet es hier. Prüfen Sie am Gerät, welcher Wert stimmt, bevor Sie wählen; wählen Sie „Dies ist eine Korrektur“ nur, wenn der neue Wert den früheren ersetzt. Ohne dokumentierte Angaben zum Messlauf wartet hier jedes weitere Ergebnis für dieselbe Probe und denselben Test, auch wenn das Gerät es als Korrektur kennzeichnet. Das erste Ergebnis kann bei erfüllten Voraussetzungen an die Labor-App gehen.
 
 admin-help-buttons = Was jede Schaltfläche tut:
 
@@ -2003,6 +2003,12 @@ admin-incomplete-astm-report = Unvollständiger ASTM-Bericht
 admin-incomplete-astm-report-in-line = unvollständiger ASTM-Bericht
 
 admin-the-analyzer-did-not-report-normal-completion = Das Analysegerät hat keinen normalen Abschluss gemeldet.
+
+admin-preliminary-report = Vorläufiger Befund
+
+admin-preliminary-report-in-line = vorläufiger Befund
+
+admin-the-analyzer-marked-the-report-preliminary = Das Gerät hat den Befund als vorläufig gekennzeichnet.
 
 admin-final-status-cannot-be-sent = Endgültiger Status kann nicht gesendet werden
 

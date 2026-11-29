@@ -12,8 +12,15 @@ communication_type = "one-way"
 encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
-["qualitative.rec.jsonl"]
-interpretation = { receipts = 1, results = 1, deliveries = 0 }
+# LIS V1.1 §§2.3.4.1 and 2.4.1.1: the sample and channel identify the
+# repeat key. These uploads still lack a final report status.
+["qualitative.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+["qualitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["qualitative.rec.jsonl".choices]
 communication_type = "one-way"
 encoding = "ascii"
@@ -26,8 +33,13 @@ communication_type = "one-way"
 encoding = "ascii"
 software_version = "v1-01-10-01-10"
 
-["quantitative.rec.jsonl"]
-interpretation = { receipts = 1, results = 1, deliveries = 0 }
+["quantitative.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+["quantitative.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Resolved.observation.run" = "no-run-evidence"
 ["quantitative.rec.jsonl".choices]
 communication_type = "one-way"
 encoding = "ascii"

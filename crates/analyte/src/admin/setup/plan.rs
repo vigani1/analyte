@@ -372,12 +372,11 @@ pub(super) fn saved_repeated_results(table: &toml::Table) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The repeated-results choice to save (ADR 0035, 2026-11-26): the draft's,
-/// else the saved one, else automatic. Only a model whose results reconcile
-/// through identity recipes asks it; for any other the key goes, and a value
-/// other than automatic given for it is refused rather than ignored.
+/// Selects the repeat policy from the draft, the saved choice or the
+/// definition's default. Refuses choices that cannot apply to this definition.
 pub(super) fn repeated_results_of(
     definition: &analyte_config::DefinitionDetails,
+    selections: &analyte_config::ChoiceSelections,
     draft: &wizard::Draft,
     current: &toml::Table,
 ) -> Result<RepeatedResults, SetupError> {
@@ -391,7 +390,7 @@ pub(super) fn repeated_results_of(
             "setup-choose-how-repeated-results-are-handled-automatic-or-always",
         )))
     };
-    if !definition.asks_repeated_results {
+    if !definition.asks_repeated_results() {
         return match given.map(parse).transpose()? {
             None | Some(RepeatedResults::Automatic) => Ok(RepeatedResults::Automatic),
             Some(RepeatedResults::AlwaysAsk) => Err(SetupError::Connection(tr(
@@ -399,12 +398,17 @@ pub(super) fn repeated_results_of(
             ))),
         };
     }
-    match given {
-        Some(value) => parse(value),
-        None => saved_repeated_results(current)
-            .as_deref()
-            .map_or(Ok(RepeatedResults::Automatic), parse),
+    let saved = saved_repeated_results(current);
+    let selected = given.or(saved.as_deref()).map(parse).transpose()?;
+    if definition.requires_repeat_review(selections) {
+        if selected == Some(RepeatedResults::Automatic) {
+            return Err(SetupError::Connection(tr(
+                "setup-automatic-repeats-require-run-evidence",
+            )));
+        }
+        return Ok(RepeatedResults::AlwaysAsk);
     }
+    Ok(selected.unwrap_or_default())
 }
 
 /// Everything a save or a test needs, checked and validated in memory.
@@ -485,7 +489,7 @@ pub(super) fn plan(setup: &Setup, id: &str, draft: &wizard::Draft) -> Result<Pla
             })
             .flatten()
             .filter(|value| !value.is_empty());
-        let repeats = repeated_results_of(&details, draft, &current)?;
+        let repeats = repeated_results_of(&details, &chosen, draft, &current)?;
         site::candidate(
             current,
             (link.0, link.1, link.2, &chosen),

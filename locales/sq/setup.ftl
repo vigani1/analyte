@@ -598,6 +598,8 @@ setup-kept-from-a-removed-machine = Ruhet nga një pajisje e hequr
 
 setup-when-the-machine-sends-a-result-it-sent-before = Kur pajisja dërgon një rezultat që e ka dërguar më parë. «Automatikisht»: një rezultat i ridërguar ruhet vetëm një herë dhe nuk dërgohet sërish, ndërsa një korrigjim dërgohet te aplikacioni i laboratorit si version i ri. «Më pyet gjithmonë»: çdo përsëritje mbetet në pritje te «Kërkon shqyrtim».
 
+setup-automatic-repeats-require-run-evidence = Trajtimi automatik kërkon të dhëna të dokumentuara për matjen. Kjo pajisje pyet gjithmonë për rezultatet pasuese të së njëjtës mostër dhe analizë.
+
 setup-the-machine-connects-to-this-pc-over-the-lab = Pajisja lidhet me këtë PC përmes rrjetit laboratorik. Zgjidhni adresën që dëgjon Analyte, më pas shkruani atë adresë dhe portën në cilësimet e hostit të pajisjes (LIS).
 
 setup-analyte-connects-to-the-machine-over-the-lab-network = Analyte lidhet me pajisjen përmes rrjetit laboratorik. Shkruani adresën dhe portën e treguar në cilësimet e rrjetit ose hostit të pajisjes (LIS).

@@ -7,9 +7,9 @@ wire. Confirm which electrodes are installed on the lab's unit.
 
 The [machine definition](machine.toml) is written from the Service Manual
 V4.2A and ships at evidence level **documented** (ADR 0034 amendment,
-2026-11-26). The definition awaits confirmation on a real analyzer. Analyte
-keeps the preliminary measurements for staff review. The documented upload
-leaves the processing mode unknown and supplies no stable result identity.
+2026-11-26). The definition awaits confirmation on a real analyzer. It keeps
+preliminary measurements for review with unknown processing mode. Sample
+and test identify repeats.
 
 ## Connection
 
@@ -51,6 +51,7 @@ layouts. The only ADR 0032 choice is the software version.
 | Baud, data bits, parity, stop bits | Suggested values 9600, 8, none, 1 match the documented serial port (Service Manual pp. 13–14). |
 | Software version coverage (no suggestion) | **Menu → 4 (Software version)** on the analyzer (Appendix I p. 73 and Appendix V step 10, p. 79). Setup offers **Documented upload layout (Service Manual V4.2A)** and **Other version (not checked)**. Both use the same layout and leave the software version unchecked. Overview shows the warning for either selection. |
 | Flow control (no suggestion) | Confirm the wiring and flow control with the lab or vendor. Service Manual p. 14 lists the handshake pins but does not identify the method in use. |
+| Repeated results | Always ask me. Appendix VI pp. 83–85 gives no stable run field. |
 
 Appendix II p. 75 lists sample **ID**, accession (**Acc.**) and **Name**
 separately. Appendix VI pp. 82–83 describes P.4 as a laboratory-assigned
@@ -75,12 +76,10 @@ transfer of stored data is the documented workflow.
 | R.7 / R.9 / R.12 | Abnormal flags and observation status are unused. The analysis start time appears on the first R record only. |
 | L.3 | N for normal termination, T for sender abort (Appendix VI §13.1.3, p. 85). T holds every result. |
 
-**Result identity.** Appendix VI pp. 83–85 documents no stable run ID and
-no correction marker. R.12 appears only in the first result, R.13 and R.9
-are unused, and the reuse behavior of O.4 is unknown. The definition
-declares no identity recipe (ADR 0035). Every result is held for staff as
-unresolved. A repeat transfer or a rerun is never merged or delivered
-automatically.
+**Repeats.** Appendix VI pp. 83–85 documents only the sample ID and test
+code for this key. R.12 appears on the first result, R.13 and R.9 are unused,
+and O.4 reuse is unverified. Later receipts for the same sample and test wait
+in Needs review. Preliminary reports (O.26 P) remain held on the first receipt.
 
 **Controls.** The layout has no patient/control marker, so every result
 carries an unknown material class. No rule is invented.
@@ -113,7 +112,7 @@ tolerance is declared.
 | Appendix VI pp. 84–85, O.16, O.26 and R.9 | Specimen descriptor and preliminary report status. | **Closed:** kept as result details. Observation status stays unknown. |
 | Appendix VI pp. 84 and 86, R.3/R.4 | Measured/calculated marker and padded values. | **Partly closed.** R.3.5 is read and the original value text is kept. The over-width notation on p. 84 has no exact wire example. |
 | Service Manual p. 61, Appendix II p. 74 and Appendix VI pp. 84–85 | The analyzer can dilute urine, and the layout provides no dilution metadata. | **Open.** No dilution is inferred. |
-| Appendix VI pp. 82–85, H.3, H.14, O.4, R.9, R.12 | No stable run ID or correction marker. | **Open.** No identity recipe; results are held for staff (ADR 0035). |
+| Appendix VI pp. 82–85, H.3, H.14, O.4, R.9, R.12 | No stable run ID or correction marker. | **Open.** P.4 and the test code support repeat review. Run evidence still needs real recordings (ADR 0035). |
 | Appendix VI §13.1.3, p. 85 | L.3 T marks a sender abort. | **Closed:** the measurements are kept and held. |
 
 ## Evidence

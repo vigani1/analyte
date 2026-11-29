@@ -598,6 +598,8 @@ setup-kept-from-a-removed-machine = Kept from a removed machine
 
 setup-when-the-machine-sends-a-result-it-sent-before = When the machine sends a result it sent before. Automatically: a resend is kept once and not sent again, and a correction goes to the lab app as a new revision. Always ask me: every repeat waits in Needs review for a person.
 
+setup-automatic-repeats-require-run-evidence = Automatic handling requires documented run evidence. This machine always asks about later results for the same sample and test.
+
 setup-the-machine-connects-to-this-pc-over-the-lab = The machine connects to this PC over the lab network. Choose the address Analyte listens on, then type that address and the port into the machine’s host (LIS) settings.
 
 setup-analyte-connects-to-the-machine-over-the-lab-network = Analyte connects to the machine over the lab network. Type the address and port shown in the machine’s own network or host (LIS) settings.

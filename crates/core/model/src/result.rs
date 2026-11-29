@@ -438,18 +438,19 @@ impl ResultContent {
         unresolved
             || self.sample.is_none()
             || self.parts.as_slice().iter().any(|part| {
-                part.details
-                    .as_ref()
-                    .and_then(|details| details.completion)
-                    .is_some_and(|completion| match completion {
-                        ReportCompletion::Normal => false,
-                        ReportCompletion::SenderAborted | ReportCompletion::Unknown => true,
-                    })
-                    || part
-                        .values
-                        .as_slice()
-                        .iter()
-                        .any(|value| value.parsed().is_unsupported())
+                part.details.as_ref().is_some_and(|details| {
+                    details.report_status == Some(ResultStatus::Preliminary)
+                        || details
+                            .completion
+                            .is_some_and(|completion| match completion {
+                                ReportCompletion::Normal => false,
+                                ReportCompletion::SenderAborted | ReportCompletion::Unknown => true,
+                            })
+                }) || part
+                    .values
+                    .as_slice()
+                    .iter()
+                    .any(|value| value.parsed().is_unsupported())
             })
     }
 
