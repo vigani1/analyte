@@ -25,7 +25,7 @@ pub use checklist::ChecklistItem;
 use profile::Profile;
 pub use profile::{AstmCapture, AutolyserCapture, CaptureProtocol, Hl7Capture, VidasCapture};
 
-use crate::schema::{ChoiceValue, MachineChoice, MachineDocument};
+use crate::schema::{ChoiceValue, LabChoices, MachineChoice, MachineDocument};
 use crate::stack::{DialogTimeouts, StreamTransport, SyntaxLimits};
 use crate::{
     AckPoint, ChoiceLabel, ChoiceName, Error, Evidence, EvidenceLevel, LabAppSource, Machine,
@@ -628,6 +628,40 @@ struct CanonicalRecording<'a> {
     deviations: &'a [MachineDeparture],
 }
 
+/// Refuses site answers that only a normal connection uses, so none is
+/// silently ignored by a record-only snapshot.
+fn refuse_normal_answers(resolved: &Site, chosen: &LabChoices, path: &str) -> Result<(), Error> {
+    if chosen.vidas_patient_namespace.is_some() {
+        return Err(invalid(
+            path,
+            "vidas_patient_namespace",
+            "record-only connections do not send work lists",
+        ));
+    }
+    if chosen.autolyser_poll_seconds.is_some() {
+        return Err(invalid(
+            path,
+            "autolyser_poll_seconds",
+            "record only takes its poll interval under [recording]",
+        ));
+    }
+    if !chosen.choices.is_empty() {
+        return Err(invalid(
+            path,
+            "choices",
+            "record only asks its own questions in [recording]; remove [choices]",
+        ));
+    }
+    if !resolved.repeated_results.is_automatic() {
+        return Err(invalid(
+            path,
+            "repeated_results",
+            "record-only connections read no results; remove repeated_results",
+        ));
+    }
+    Ok(())
+}
+
 /// Loads a record-only snapshot from a model file (`record.toml` or a ready
 /// `machine.toml`) and a site file with `[recording]`; no overrides apply.
 /// # Errors
@@ -661,34 +695,7 @@ pub fn load(model: (&str, &str), site: (&str, &str)) -> Result<Validated, Error>
             "a record-only site file has a [recording] table",
         )
     })?;
-    if chosen.vidas_patient_namespace.is_some() {
-        return Err(invalid(
-            site.0,
-            "vidas_patient_namespace",
-            "record-only connections do not send work lists",
-        ));
-    }
-    if chosen.autolyser_poll_seconds.is_some() {
-        return Err(invalid(
-            site.0,
-            "autolyser_poll_seconds",
-            "record only takes its poll interval under [recording]",
-        ));
-    }
-    if !chosen.choices.is_empty() {
-        return Err(invalid(
-            site.0,
-            "choices",
-            "record only asks its own questions in [recording]; remove [choices]",
-        ));
-    }
-    if !resolved.repeated_results.is_automatic() {
-        return Err(invalid(
-            site.0,
-            "repeated_results",
-            "record-only connections read no results; remove repeated_results",
-        ));
-    }
+    refuse_normal_answers(&resolved, &chosen, site.0)?;
     let profile = protocol.profile()?;
     let mut transport = Transport {
         kind: link.kind,
