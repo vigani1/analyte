@@ -26,6 +26,7 @@ use crate::admin::view::{Tab, Tone, format, frame::Frame, icon::Icon};
 use crate::admin::{Error, error::CommandError};
 use crate::deadline;
 use crate::machine::link::status::Light;
+use crate::operator::captures::checklist;
 use analyte_i18n::{message as tr_args, text as tr};
 use analyte_model::Identifier;
 use analyte_store::{RecentOutcome, RecentReceipt};
@@ -70,6 +71,13 @@ impl Entry<'_> {
         match self {
             Self::Running { machine, .. } => machine.id.as_str(),
             Self::Waiting { id, .. } => id,
+        }
+    }
+
+    fn running(&self) -> Option<&Machine> {
+        match self {
+            Self::Running { machine, .. } => Some(*machine),
+            Self::Waiting { .. } => None,
         }
     }
 
@@ -357,10 +365,7 @@ fn row(
     now: Timestamp,
 ) -> Row {
     let id = entry.id();
-    let running = match entry {
-        Entry::Running { machine, .. } => Some(*machine),
-        Entry::Waiting { .. } => None,
-    };
+    let running = entry.running();
     let status = running.map(|machine| machine.status.borrow().clone());
     Row {
         id: id.to_owned(),
@@ -697,6 +702,10 @@ fn detail_page(
             label: tr("admin-set-it-up"),
         }),
         facts,
+        recording_checklist: entry
+            .running()
+            .and_then(|machine| machine.recording_checklist.as_deref())
+            .map(|extra| checklist::items(extra).collect()),
         declarations: rules
             .unwrap_or_default()
             .iter()

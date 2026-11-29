@@ -69,6 +69,7 @@ fn running(
         allowed_peers: None,
         cable: None,
         choices,
+        recording_checklist: None,
         // ADR 0035 (2026-11-26): the serial machine always asks about repeats.
         repeated_results: Some(if serial {
             analyte_config::RepeatedResults::AlwaysAsk
@@ -1544,7 +1545,7 @@ async fn machine_pages_show_the_allowed_devices_and_refusals() -> Result<(), Err
 // own page, the Overview and machines.json that nothing is sent to a lab app,
 // with what it kept and how many exchanges failed since the start.
 #[tokio::test]
-async fn record_only_machine_says_nothing_goes_to_a_lab_app() -> Result<(), Error> {
+async fn record_only_machine_shows_counts_and_the_model_checklist() -> Result<(), Error> {
     let directory = crate::admin::private_tempdir()?;
     let reporter = Reporter::recording(Link::TcpServer);
     reporter.ready(true);
@@ -1566,10 +1567,17 @@ async fn record_only_machine_says_nothing_goes_to_a_lab_app() -> Result<(), Erro
         cable: None,
         choices: Vec::new(),
         repeated_results: None,
+        recording_checklist: Some(vec![analyte_config::recording::ChecklistItem::Dilution]),
         lab_app: None,
     };
+    let normal = running(
+        "serial-2",
+        (Connection::Serial("COM3".into()), Link::Serial),
+        (true, true),
+        true,
+    )?;
     let (store, (state, stopper, owner, host), auth) =
-        started(directory.path(), vec![recorder]).await?;
+        started(directory.path(), vec![recorder, normal]).await?;
     let counts = "3 messages kept, 1 failed exchange since the start";
     let list = request(&host, "/machines", &auth, None).await?;
     let listed = row(&list, "net-1");
@@ -1587,6 +1595,40 @@ async fn record_only_machine_says_nothing_goes_to_a_lab_app() -> Result<(), Erro
         "{page}"
     );
     assert!(page.contains(counts), "{page}");
+    let title = "What to do while recording";
+    let items = [
+        "Run a sample with a dilution if the lab uses one.",
+        "Run a few normal patient samples.",
+        "Run one QC or control sample.",
+        "Send one finished result again from the analyzer’s own menu, if available. Write down the time and the sample number.",
+        "Measure one tube again. Write down the time and the sample number.",
+        "Note the software version shown on the analyzer or its workstation.",
+    ];
+    let Some((_, checklist)) = page.split_once(title) else {
+        return Err("recording checklist missing from the machine page".into());
+    };
+    let Some((checklist, _)) = checklist.split_once("</ul>") else {
+        return Err("recording checklist list missing from the machine page".into());
+    };
+    assert_eq!(
+        checklist.matches("<li>").count(),
+        items.len(),
+        "{checklist}"
+    );
+    let key = format!("Authorization: Bearer {}\r\n", state.token.form_value());
+    let terminal = request(&host, "/command/machines/net-1", &key, None).await?;
+    assert!(terminal.starts_with("HTTP/1.1 200"), "{terminal}");
+    assert!(terminal.contains(counts), "{terminal}");
+    for item in items {
+        assert!(
+            checklist.contains(&format!("<li>{item}</li>")),
+            "{checklist}"
+        );
+        assert!(terminal.contains(&format!("- {item}")), "{terminal}");
+    }
+    let normal_page = request(&host, "/machines/serial-2", &auth, None).await?;
+    assert!(normal_page.starts_with("HTTP/1.1 200"), "{normal_page}");
+    assert!(!normal_page.contains(title), "{normal_page}");
     let overview = request(&host, "/", &auth, None).await?;
     assert!(
         overview.contains(crate::admin::view::format::recording_only()),

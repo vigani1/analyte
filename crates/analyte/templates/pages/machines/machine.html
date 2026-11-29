@@ -33,6 +33,15 @@
 {%- if let Some(todo) = todo %}
 {% call feedback::whattodo(todo.text, todo.href, todo.label) %}{% endcall %}
 {%- endif %}
+{%- if let Some(items) = recording_checklist %}
+{% call layout::titled_card("md-recording-checklist", crate::operator::captures::checklist::title(), "", "") %}
+<ul class="rows">
+{%- for item in items %}
+<li>{{ item }}</li>
+{%- endfor %}
+</ul>
+{% endcall %}
+{%- endif %}
 <div class="split">
 {% call layout::titled_card("md-setup", crate::admin::view::Tab::Setup.label(), "", "") %}
 <dl class="kv">

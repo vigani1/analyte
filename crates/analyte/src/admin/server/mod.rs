@@ -72,6 +72,8 @@ pub(super) struct Machine {
     /// How repeated results are handled (ADR 0035, 2026-11-26); none where
     /// the choice does not apply (record only, IHE LAW, POCT).
     pub(super) repeated_results: Option<analyte_config::RepeatedResults>,
+    /// The model's checklist additions, present for a record-only connection.
+    pub(super) recording_checklist: Option<Vec<analyte_config::recording::ChecklistItem>>,
     /// The lab app it sends to; none for a record-only machine, which sends
     /// nothing (ADR 0034).
     pub(super) lab_app: Option<Identifier>,
@@ -424,6 +426,7 @@ fn running_machines(program: &Program, seams: &super::setup::Seams) -> Result<Ve
                     .map(|serial| (serial.clone(), effective.serial_suggestion().cloned())),
                 choices: effective.choices().to_vec(),
                 repeated_results: effective.repeated_results(),
+                recording_checklist: effective.recording_checklist().map(<[_]>::to_vec),
                 lab_app: effective.site().lab_app_name().cloned(),
             })
         })

@@ -4,6 +4,11 @@
 schema_version = 2
 protocol = "astm"
 name = "biocare-biolyte-2000"
+recording_checklist = [
+    "biolyte_transfer", # Service Manual V4.2A Appendix I p. 73.
+    "biolyte_urine_and_csf", # Service Manual V4.2A Appendix II p. 74.
+    "dilution", # Service Manual V4.2A p. 61 and Appendix II p. 74 (urine).
+]
 
 # Appendix VI §2 and p. 14: the rear DB25 RS-232 port; the analyzer is always
 # the sender and the host only acknowledges.

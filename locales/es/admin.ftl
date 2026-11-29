@@ -2351,3 +2351,34 @@ admin-reported-software-warning = El equipo { $machine } informa que usa el soft
 admin-unknown-software-warning = Se desconoce la versión del software que informa el equipo { $machine }. Su configuración se comprobó con { $checked }. Revise la configuración antes de confiar en ella.
 
 admin-delivery-position = Número en la cola { $sequence } · Intentos registrados { $tries }
+admin-recording-checklist-title = Qué hacer durante la grabación
+
+admin-recording-checklist-patient-samples = Analice algunas muestras habituales de pacientes.
+
+admin-recording-checklist-control = Analice una muestra de control de calidad.
+
+admin-recording-checklist-resend = Reenvíe un resultado finalizado desde el menú del analizador, si esa opción está disponible. Anote la hora y el número de muestra.
+
+admin-recording-checklist-rerun = Vuelva a medir el mismo tubo. Anote la hora y el número de muestra.
+
+admin-recording-checklist-software-version = Anote la versión del software que aparece en el analizador o en su equipo.
+
+admin-recording-checklist-dilution = Analice una muestra diluida si el laboratorio utiliza diluciones.
+
+admin-recording-checklist-barcode-order-request = Si el laboratorio consulta solicitudes por código de barras, organice una prueba supervisada con la consulta de solicitudes activada y un código de prueba. El modo Solo grabar no devuelve solicitudes. Después, restablezca los ajustes de grabación habitual.
+
+admin-recording-checklist-biolyte-urine-and-csf = Analice una muestra de orina y otra de líquido cefalorraquídeo (LCR) si el laboratorio utiliza esos tipos de muestra.
+
+admin-recording-checklist-biolyte-transfer = Antes de grabar, localice Data → Transfer en el Biolyte para enviar resultados guardados.
+
+admin-recording-checklist-cobas-e411-host-settings = Antes de grabar, abra Utility → System → Host Communication Setting → Condition. Compruebe Protocol type y Automatic result upload. Para el tipo de protocolo cobas, establezca Send result only en Yes durante la grabación habitual.
+
+admin-recording-checklist-iflash-communication-mode = Antes de grabar, abra Utility → System settings → LIS settings en el PC del iFlash. Use la comunicación unidireccional para la grabación habitual.
+
+admin-recording-checklist-vidas-upload-settings = Antes de grabar, abra BCI RS232 Configuration → Link Operations en el PC del VIDAS. Compruebe que el enlace esté iniciado y Upload esté activado. Haga coincidir el modo de confirmación de Analyte con el protocolo RS232 de los ajustes de conexión.
+
+admin-recording-checklist-autolyser-serial-settings = Antes de grabar, abra Utility → Setup Analyzer → Serial. Compruebe que el puerto esté en Present, el protocolo en Internal y el envío de resultados <NC> activado. Si la liberación es manual, use Utility → RS232 para liberar los resultados finalizados.
+
+admin-recording-checklist-autolyser-controls-both-ways = Organice una prueba con Send also the controls activado y otra con esa opción desactivada en Utility → Setup Analyzer → Serial. Detenga Analyte antes de cada cambio y ajuste la opción de controles de Solo grabar antes de reiniciarlo.
+
+admin-recording-checklist-swelab-communication-settings = Antes de grabar, compruebe los ajustes de red y la conexión al SIL en Setup → Communication → Host Communication y LIS Communication.

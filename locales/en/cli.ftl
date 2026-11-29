@@ -96,7 +96,7 @@ cli-help-main-cli-actor = Explicit local operator identity, recorded in the audi
 
 cli-help-main-command-retry-alerts = Retries exhausted alert events with their original identities and bytes
 
-cli-help-main-command-captures = Recorded conversations (ADR 0009, ADR 0034): list them, or copy one to a folder. They contain patient data; both are audited
+cli-help-main-command-captures = Show recording guidance or list, export and de-identify recordings. Access to recordings is audited
 
 cli-help-main-command-holds = Places or releases an indefinite retention hold
 
@@ -587,3 +587,8 @@ cli-help-deliveries-show = Show all or undelivered deliveries.
 cli-help-deliveries-reason = Reason for viewing deliveries, recorded in the audit.
 
 cli-next-list-after = For the next page, repeat the command with --after { $after }.
+cli-help-captures-command-checklist = Prints the checklist for a machine configured to record only
+
+cli-captures-checklist-unknown-machine = No connection settings were loaded for machine { $machine }.
+
+cli-captures-checklist-normal-connection = Machine { $machine } is configured to connect normally. Choose Record only to use this checklist.

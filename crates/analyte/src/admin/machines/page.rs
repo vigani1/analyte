@@ -99,6 +99,8 @@ pub(super) struct Detail {
     /// What to do for a machine that is not set up yet.
     pub(super) todo: Option<Todo>,
     pub(super) facts: Vec<Fact>,
+    /// Checklist for Record only, with the model's documented additions.
+    pub(super) recording_checklist: Option<Vec<&'static str>>,
     /// The departures its settings switch on; none when it does not run.
     pub(super) rules: Option<Vec<Rule>>,
     /// Their declarations, for support.
