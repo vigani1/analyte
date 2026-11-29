@@ -2,6 +2,13 @@
 
 Status: accepted, 2026-11-26. Extends ADRs 0009 and 0034.
 
+Amended 2026-11-29. A signed-in operator can open **Recordings** on a machine's
+admin page to see audited file metadata and download a de-identified copy.
+The download requires the session's form token and an audit reason, uses the
+CLI's copy and audit logic, and keeps the source in the protected store.
+Originals are exported through the CLI only. The page and copy both say to
+review result comments before sharing.
+
 ## Context
 
 The ADR 0034 amendment of 2026-11-26 lets any lab share a recording, and a
@@ -65,8 +72,8 @@ hand-made copy could miss a field or break a checksum.
   de-identification statement starts with the fixed words "De-identified by
   Analyte captures de-identify", and its source ends with "de-identified copy".
   The existing field carries the mark, so no format change is needed.
-- The command prints the counts and "Review the copy before sharing; free-text
-  fields were replaced."
+- The command prints the counts and asks the operator to review the copy before
+  sharing. It says that comments inside results are kept as written.
 
 ## Why
 

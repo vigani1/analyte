@@ -178,8 +178,8 @@ fn io(operation: &'static str, path: &Path) -> impl FnOnce(std::io::Error) -> Ca
 }
 
 /// The capture folder of every machine, `<data>/captures/<machine>/`.
-fn root(program: &Program) -> PathBuf {
-    program.data_directory().join("captures")
+fn root(directory: &Path) -> PathBuf {
+    directory.join("captures")
 }
 
 fn machine_name(machine: &str) -> Result<(), CaptureError> {
@@ -193,8 +193,13 @@ fn machine_name(machine: &str) -> Result<(), CaptureError> {
 /// # Errors
 /// A bad machine name, too many files or a folder that cannot be read.
 pub fn list(program: &Program, machine: &str) -> Result<Vec<Recording>, CaptureError> {
+    list_in(program.data_directory(), machine)
+}
+
+/// Lists the same recording metadata from an already loaded data directory.
+pub(crate) fn list_in(directory: &Path, machine: &str) -> Result<Vec<Recording>, CaptureError> {
     machine_name(machine)?;
-    let folder = root(program).join(machine);
+    let folder = root(directory).join(machine);
     let entries = match std::fs::read_dir(&folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -246,7 +251,8 @@ pub fn export(
     file: &str,
     to: &Path,
 ) -> Result<PathBuf, CaptureError> {
-    let source = source(program, machine, file, to)?;
+    let source = source(program.data_directory(), machine, file)?;
+    require_folder(to)?;
     let target = to.join(file);
     let mut output = create(&target)?;
     let mut input =
@@ -258,31 +264,33 @@ pub fn export(
     Ok(target)
 }
 
-/// The stored recording `file` of `machine`, after checking both names and the target folder.
-fn source(
-    program: &Program,
-    machine: &str,
-    file: &str,
-    to: &Path,
-) -> Result<PathBuf, CaptureError> {
+/// The stored recording `file` of `machine`, after checking both names.
+fn source(directory: &Path, machine: &str, file: &str) -> Result<PathBuf, CaptureError> {
     machine_name(machine)?;
     let plain = Path::new(file)
         .file_name()
         .is_some_and(|name| name == std::ffi::OsStr::new(file));
-    if !plain || !file.ends_with(SUFFIX) || file.contains(['/', '\\']) {
+    if !plain || !file.ends_with(SUFFIX) || file.contains(['/', '\\', ':']) {
         return Err(CaptureError::FileName(file.to_owned()));
     }
-    let source = root(program).join(machine).join(file);
-    if !source.is_file() {
-        return Err(CaptureError::Missing {
+    let source = root(directory).join(machine).join(file);
+    match std::fs::symlink_metadata(&source) {
+        Ok(metadata) if metadata.is_file() => Ok(source),
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(io(tr("cli-captures-op-open"), &source)(error))
+        }
+        _ => Err(CaptureError::Missing {
             machine: machine.to_owned(),
             file: file.to_owned(),
-        });
+        }),
     }
+}
+
+fn require_folder(to: &Path) -> Result<(), CaptureError> {
     if !to.is_dir() {
         return Err(CaptureError::NoFolder(to.to_owned()));
     }
-    Ok(source)
+    Ok(())
 }
 
 /// A new file; an existing one is never replaced.
@@ -325,27 +333,12 @@ pub fn de_identify(
     to: &Path,
     case: Option<deidentify::LetterCase>,
 ) -> Result<DeIdentified, CaptureError> {
-    use analyte_transport::recording::{self, Limits};
-    let source = source(program, machine, file, to)?;
-    let input = std::fs::File::open(&source).map_err(io(tr("cli-captures-op-open"), &source))?;
-    let (header, events) = recording::read(std::io::BufReader::new(input), Limits::default())?;
-    let copy = deidentify::de_identify(&header, &events, case)?;
-    let mut encoded = Vec::new();
-    recording::write_header(&mut encoded, &copy.header, Limits::default())
-        .map_err(io(tr("cli-captures-op-encode"), &source))?;
-    for event in &copy.events {
-        recording::write_event(&mut encoded, event, Limits::default())
-            .map_err(io(tr("cli-captures-op-encode"), &source))?;
-    }
-    if encoded.len() > Limits::default().file_bytes {
-        return Err(io(tr("cli-captures-op-encode"), &source)(
-            std::io::Error::other(tr("cli-the-copy-exceeds-the-recording-file-bound")),
-        ));
-    }
-    let stem = file.strip_suffix(SUFFIX).unwrap_or(file);
-    let target = to.join(format!("{stem}.deidentified{SUFFIX}"));
+    let source = source(program.data_directory(), machine, file)?;
+    require_folder(to)?;
+    let copy = encode_copy(&source, file, case)?;
+    let target = to.join(copy.file);
     let mut output = create(&target)?;
-    let written = std::io::Write::write_all(&mut output, &encoded)
+    let written = std::io::Write::write_all(&mut output, &copy.bytes)
         .and_then(|()| output.sync_all())
         .map_err(io(tr("cli-captures-op-write"), &target));
     if let Err(error) = written {
@@ -358,6 +351,56 @@ pub fn de_identify(
     }
     Ok(DeIdentified {
         path: target,
+        replaced: copy.replaced,
+        distinct: copy.distinct,
+    })
+}
+
+/// One complete de-identified recording, ready to write or download.
+pub(crate) struct EncodedCopy {
+    /// Suggested filename for the copy.
+    pub(crate) file: String,
+    /// The serialized ADR 0009 copy.
+    pub(crate) bytes: Vec<u8>,
+    replaced: usize,
+    distinct: usize,
+}
+
+/// Makes the same bounded copy as the CLI, without writing a file on the host.
+pub(crate) fn copy_for_download(
+    directory: &Path,
+    machine: &str,
+    file: &str,
+) -> Result<EncodedCopy, CaptureError> {
+    encode_copy(&source(directory, machine, file)?, file, None)
+}
+
+fn encode_copy(
+    source: &Path,
+    file: &str,
+    case: Option<deidentify::LetterCase>,
+) -> Result<EncodedCopy, CaptureError> {
+    use analyte_transport::recording::{self, Limits};
+    let limits = Limits::default();
+    let input = std::fs::File::open(source).map_err(io(tr("cli-captures-op-open"), source))?;
+    let (header, events) = recording::read(std::io::BufReader::new(input), limits)?;
+    let copy = deidentify::de_identify(&header, &events, case)?;
+    let mut writer = Vec::new();
+    recording::write_header(&mut writer, &copy.header, limits)
+        .map_err(io(tr("cli-captures-op-encode"), source))?;
+    for event in &copy.events {
+        recording::write_event(&mut writer, event, limits)
+            .map_err(io(tr("cli-captures-op-encode"), source))?;
+        if writer.len() > limits.file_bytes {
+            return Err(io(tr("cli-captures-op-encode"), source)(
+                std::io::Error::other(tr("cli-the-copy-exceeds-the-recording-file-bound")),
+            ));
+        }
+    }
+    let stem = file.strip_suffix(SUFFIX).unwrap_or(file);
+    Ok(EncodedCopy {
+        file: format!("{stem}.deidentified{SUFFIX}"),
+        bytes: writer,
         replaced: copy.replaced,
         distinct: copy.distinct,
     })
@@ -414,6 +457,56 @@ fn show(program: &Program, machine: Option<String>) -> Result<(), Error> {
     Ok(())
 }
 
+fn audit_entry<'a>(
+    actor: Identifier,
+    action: &str,
+    targets: impl IntoIterator<Item = &'a str>,
+    reason: Reason,
+) -> Result<Audit, Error> {
+    Ok(Audit {
+        actor,
+        action: Identifier::new(action)?,
+        targets: targets
+            .into_iter()
+            .map(Identifier::new)
+            .collect::<Result<_, _>>()?,
+        time: jiff::Timestamp::now().as_second(),
+        reason,
+    })
+}
+
+/// Builds the shared audit entry for listing recording metadata.
+pub(crate) fn list_audit(actor: Identifier, machine: Option<&str>) -> Result<Audit, Error> {
+    audit_entry(
+        actor,
+        "captures-list",
+        machine,
+        Reason::new("operator listed recorded conversations")?,
+    )
+}
+
+/// Builds the shared audit entry for making a de-identified recording copy.
+pub(crate) fn copy_audit(
+    actor: Identifier,
+    machine: &str,
+    file: &str,
+    reason: &str,
+) -> Result<Audit, Error> {
+    audit_entry(
+        actor,
+        "captures-de-identify",
+        [machine, file],
+        Reason::new(reason)?,
+    )
+}
+
+/// Persists the audit before either interface releases metadata or a copy.
+pub(crate) async fn record_audit(store: &analyte_store::Handle, audit: Audit) -> Result<(), Error> {
+    Ok(store
+        .request(deadline()?, move |store| store.audit(&audit))
+        .await?)
+}
+
 /// Prints the localized checklist for a configured record-only machine.
 /// # Errors
 /// Refuses a machine outside Record only mode and reports output failures.
@@ -435,7 +528,7 @@ pub fn print_checklist(program: &Program, machine: Identifier) -> Result<(), Err
     Ok(())
 }
 
-/// Runs a command that accesses recordings, auditing before anything is shown or copied.
+/// Runs one `captures` command; the audit is written before anything is shown or copied.
 /// # Errors
 /// Refuses bad names and reports audit, storage, file and output failures.
 pub async fn run(
@@ -443,47 +536,28 @@ pub async fn run(
     actor: Identifier,
     command: RecordingCommand,
 ) -> Result<(), Error> {
-    let (action, targets, reason) = match &command {
-        RecordingCommand::List { machine } => (
-            "captures-list",
-            machine
-                .iter()
-                .map(|machine| Identifier::new(machine))
-                .collect::<Result<Vec<_>, _>>()?,
-            "operator listed recorded conversations".to_owned(),
-        ),
+    let audit = match &command {
+        RecordingCommand::List { machine } => list_audit(actor, machine.as_deref())?,
         RecordingCommand::Export {
             machine,
             file,
             reason,
             ..
-        } => (
+        } => audit_entry(
+            actor,
             "captures-export",
-            vec![Identifier::new(machine)?, Identifier::new(file)?],
-            reason.clone(),
-        ),
+            [machine.as_str(), file],
+            Reason::new(reason)?,
+        )?,
         RecordingCommand::DeIdentify {
             machine,
             file,
             reason,
             ..
-        } => (
-            "captures-de-identify",
-            vec![Identifier::new(machine)?, Identifier::new(file)?],
-            reason.clone(),
-        ),
-    };
-    let audit = Audit {
-        actor,
-        action: Identifier::new(action)?,
-        targets,
-        time: jiff::Timestamp::now().as_second(),
-        reason: Reason::new(&reason)?,
+        } => copy_audit(actor, machine, file, reason)?,
     };
     let mut store = crate::open_system_store(program).await?;
-    let audited = store
-        .request(deadline()?, move |store| store.audit(&audit))
-        .await;
+    let audited = record_audit(&store, audit).await;
     store.shutdown(deadline()?).await?;
     audited?;
     super::display::line(patient_data())?;

@@ -520,11 +520,14 @@ How each protocol behaves while recording:
 Analyzers often mark a result as sent once it is acknowledged. Keep the lab's
 usual way of reporting results during the visit: nothing reaches the lab app.
 
-Get the recordings out with the audited capture commands. They contain
-**patient data**: copy them only to a protected place, and make a reviewed
-de-identified copy before sharing one
-([Capture, de-identify and replay](../develop/adding-a-machine.md#capture-de-identify-and-replay)).
-Analyte does not de-identify them.
+Sign in to the admin app, open the machine, and choose **Recordings**. Find
+the file and choose **Download a de-identified copy**. Enter a reason for the
+audit without patient details. The copy replaces patient names, IDs and birth
+dates. Comments inside results are kept as written. Review the copy before
+sharing it. [Capture, de-identify and replay](../develop/adding-a-machine.md#capture-de-identify-and-replay)
+
+The originals contain **patient data**. Use the audited capture commands to
+export an original to a protected folder.
 
 ```powershell
 analyte --actor it-alex captures list --machine cobas-1
