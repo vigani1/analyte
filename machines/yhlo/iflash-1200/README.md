@@ -81,6 +81,16 @@ still need evidence from the installed PC.
   Analyte delivers. Give the lab app team the list. The `test_system` is
   `yhlo/iflash-1200` (ADR 0029). No test list ships with Analyte.
 
+### Record-only checklist
+
+| Confirm or capture | Manual |
+| --- | --- |
+| One-way communication for routine recording, on the PC's LIS settings screen. | Service Manual §6.4.1, Figure 6-48 |
+| A manually diluted sample, and a supervised barcode order request if the lab uses that workflow. | LIS V1.1 §§2.2.2, 2.3.4.1 and 2.4.2 |
+
+Open evidence: how the installed PC reports manual dilution and which
+query and reply fields the installed version uses.
+
 ## Supported workflows
 
 | Wire behavior | Handling | Source |

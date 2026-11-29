@@ -2297,3 +2297,34 @@ admin-reported-software-warning = Pajisja { $machine } raporton softuerin { $ver
 admin-unknown-software-warning = Versioni i softuerit që raporton pajisja { $machine } nuk dihet. Cilësimet e saj janë kontrolluar me { $checked }. Kontrolloni cilësimet para se të mbështeteni tek ato.
 
 admin-delivery-position = Numri në radhë { $sequence } · Përpjekjet e regjistruara { $tries }
+admin-recording-checklist-title = Çfarë të bëni gjatë regjistrimit
+
+admin-recording-checklist-patient-samples = Analizoni disa mostra të zakonshme pacientësh.
+
+admin-recording-checklist-control = Analizoni një mostër kontrolli të cilësisë.
+
+admin-recording-checklist-resend = Ridërgoni një rezultat të përfunduar nga menyja e analizatorit, nëse ofrohet ky opsion.
+
+admin-recording-checklist-rerun = Mateni edhe një herë mostrën nga një epruvetë.
+
+admin-recording-checklist-software-version = Shënoni versionin e softuerit që shfaqet në analizator ose në kompjuterin e tij.
+
+admin-recording-checklist-dilution = Analizoni një mostër të holluar nëse laboratori përdor hollimin.
+
+admin-recording-checklist-barcode-order-request = Nëse laboratori kërkon porosi me barkod, organizoni një provë të mbikëqyrur me kërkesat për porosi të aktivizuara dhe me një barkod prove. Modaliteti vetëm për regjistrim nuk mund të kthejë një porosi. Pas provës, rivendosni cilësimet e regjistrimit rutinë.
+
+admin-recording-checklist-biolyte-urine-and-csf = Analizoni një mostër urine dhe një mostër të lëngut cerebrospinal (LCS) nëse laboratori i përdor këto lloje mostrash.
+
+admin-recording-checklist-biolyte-transfer = Para regjistrimit, gjeni Data → Transfer në Biolyte për të dërguar rezultatet e ruajtura.
+
+admin-recording-checklist-cobas-e411-host-settings = Para regjistrimit, hapni Utility → System → Host Communication Setting → Condition. Kontrolloni Protocol type dhe Automatic result upload. Për protokollin cobas, vendoseni Send result only në Yes për regjistrimin rutinë.
+
+admin-recording-checklist-iflash-communication-mode = Para regjistrimit, hapni Utility → System settings → LIS settings në kompjuterin e iFlash. Përdorni komunikimin njëdrejtimësh për regjistrimin rutinë.
+
+admin-recording-checklist-vidas-upload-settings = Para regjistrimit, hapni BCI RS232 Configuration → Link Operations në kompjuterin e VIDAS. Kontrolloni që lidhja të ketë nisur dhe Upload të jetë aktiv. Përshtatni modalitetin e konfirmimit në Analyte me protokollin RS232 në cilësimet Connection.
+
+admin-recording-checklist-autolyser-serial-settings = Para regjistrimit, hapni Utility → Setup Analyzer → Serial. Kontrolloni që porta të jetë Present, protokolli të jetë Internal dhe të jetë aktiv dërgimi i rezultateve <NC>. Nëse dërgimi miratohet manualisht, përdorni Utility → RS232 për të liruar rezultatet e përfunduara.
+
+admin-recording-checklist-autolyser-controls-both-ways = Organizoni një provë me Send also the controls aktiv dhe një tjetër me të çaktivizuar te Utility → Setup Analyzer → Serial. Ndalni Analyte para çdo ndryshimi dhe përshtatni cilësimin e kontrolleve për regjistrim para rinisjes.
+
+admin-recording-checklist-swelab-communication-settings = Para regjistrimit, kontrolloni cilësimet e rrjetit dhe adresën e LIS te Setup → Communication → Host Communication dhe LIS Communication.

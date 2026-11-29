@@ -105,7 +105,7 @@ cli-help-main-cli-actor = Identidad explícita del operador local, registrada en
 
 cli-help-main-command-retry-alerts = Reintenta los eventos de alerta agotados con sus identidades y bytes originales
 
-cli-help-main-command-captures = Conversaciones grabadas (ADR 0009, ADR 0034): las lista o copia una a una carpeta. Contienen datos de pacientes; ambas acciones se auditan
+cli-help-main-command-captures = Muestra las indicaciones para grabar o lista, exporta y desidentifica las grabaciones. Se audita el acceso a las grabaciones
 
 cli-help-main-command-holds = Aplica o libera una retención indefinida
 
@@ -596,3 +596,8 @@ cli-help-deliveries-show = Mostrar todas las entregas o las que están sin entre
 cli-help-deliveries-reason = Motivo de la consulta de entregas, registrado en la auditoría.
 
 cli-next-list-after = Para ver la página siguiente, repita el comando con --after { $after }.
+cli-help-captures-command-checklist = Muestra la lista de tareas para un equipo configurado en modo Solo grabar
+
+cli-captures-checklist-unknown-machine = No se cargaron ajustes de conexión para el equipo { $machine }.
+
+cli-captures-checklist-normal-connection = El equipo { $machine } está configurado con una conexión normal. Elija Solo grabar para usar esta lista.

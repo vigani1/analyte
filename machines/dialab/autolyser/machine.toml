@@ -5,6 +5,11 @@
 schema_version = 2
 protocol = "autolyser"
 name = "dialab-autolyser"
+recording_checklist = [
+    "autolyser_serial_settings", # Operators Manual Rev18 p. 119 and §23.2.
+    "autolyser_controls_both_ways", # Operators Manual Rev18 p. 119 and §23.2.
+    "dilution", # Operators Manual Rev18 pp. 62 and 167.
+]
 # ADR 0015: no typed departure or qualifying vendor evidence is declared.
 deviations = []
 

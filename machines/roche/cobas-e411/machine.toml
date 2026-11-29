@@ -2,6 +2,11 @@
 schema_version = 2
 name = "cobas-e411"
 protocol = "astm"
+recording_checklist = [
+    "cobas_e411_host_settings", # HIM v2.3 §3, Figure 1 and Table 3.
+    "dilution", # HIM v2.3 §6, Tables 17–18.
+    "barcode_order_request", # HIM v2.3 §7, pp. 48–50.
+]
 deviations = []
 
 # ADR 0015 and 0032. The selected protocol/QC profile supplies the mode.

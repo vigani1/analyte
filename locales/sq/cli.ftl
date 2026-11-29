@@ -96,7 +96,7 @@ cli-help-main-cli-actor = Identiteti i qartë i operatorit lokal, i regjistruar 
 
 cli-help-main-command-retry-alerts = Riprovon ngjarjet e alarmeve të shterura me identitetet dhe bajtet e tyre origjinale
 
-cli-help-main-command-captures = Bisedat e regjistruara (ADR 0009, ADR 0034): renditini ato ose kopjoni një në një dosje. Ato përmbajnë të dhëna për pacientët; të dyja janë të audituara
+cli-help-main-command-captures = Shfaq udhëzimet për regjistrim ose rendit, eksporto dhe çidentifiko regjistrimet. Qasja te regjistrimet auditohet
 
 cli-help-main-command-holds = Vendos ose lëshon një mbajtje të pacaktuar
 
@@ -587,3 +587,8 @@ cli-help-deliveries-show = Shfaq të gjitha dërgesat ose ato që nuk janë dor�
 cli-help-deliveries-reason = Arsyeja e shikimit të dërgesave, e ruajtur në regjistrin e auditimit.
 
 cli-next-list-after = Për faqen tjetër, përsërit komandën me --after { $after }.
+cli-help-captures-command-checklist = Shfaq listën e veprimeve për një pajisje të konfiguruar vetëm për regjistrim
+
+cli-captures-checklist-unknown-machine = Nuk u ngarkuan cilësime lidhjeje për pajisjen { $machine }.
+
+cli-captures-checklist-normal-connection = Pajisja { $machine } është konfiguruar për lidhje normale. Zgjidhni modalitetin vetëm për regjistrim për të përdorur këtë listë.

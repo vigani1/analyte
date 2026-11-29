@@ -64,8 +64,7 @@ enum Command {
         #[arg(long)]
         reason: String,
     },
-    /// Recorded conversations (ADR 0009, ADR 0034): list them, or copy one to
-    /// a folder. They contain patient data; both are audited.
+    /// Show recording guidance or access recorded conversations with an audit entry.
     #[command(about = tr("cli-help-main-command-captures"))]
     Captures {
         #[command(subcommand)]
@@ -799,14 +798,21 @@ async fn measurement_suggestions(
     Ok(())
 }
 
-/// Lists or exports recordings, audited under the required `--actor` (ADR 0034).
+/// Shows recording guidance or accesses recordings under the required `--actor` (ADR 0034).
 async fn captures(
     config: &std::path::Path,
     actor: Option<Identifier>,
     command: analyte::operator::captures::Command,
 ) -> Result<(), Error> {
     let program = Program::load(config)?;
-    Ok(analyte::operator::captures::run(&program, required_actor(actor)?, command).await?)
+    use analyte::operator::captures::{self, Command};
+    match command {
+        Command::Checklist { machine } => captures::print_checklist(&program, machine)?,
+        Command::Recordings(command) => {
+            captures::run(&program, required_actor(actor)?, command).await?;
+        }
+    }
+    Ok(())
 }
 
 fn check_config(file: &std::path::Path) -> Result<(), Error> {

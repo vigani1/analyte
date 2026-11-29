@@ -53,6 +53,16 @@ inbound link rules. Setup records the lab's interface choice without a wire
 software check. In cobas mode H.5.2 is the fixed communication-program
 version `1`. Analyte retains it in the raw upload. Elecsys omits the field.
 
+### Record-only checklist
+
+| Confirm or capture | Manual |
+| --- | --- |
+| Protocol type and automatic upload on the Condition screen. For cobas protocol type, confirm Send result only is Yes for routine recording. | HIM v2.3 Figure 1 and Table 3 |
+| A diluted sample, and a supervised barcode order request if the lab uses that workflow. | HIM v2.3 Tables 17–18 and pp. 48–50 |
+
+Open evidence: whether the result already includes the dilution and how the
+installed analyzer behaves when Record only cannot return tests.
+
 ## Supported workflows
 
 Normal connections interpret patient and QC uploads and retain the raw
