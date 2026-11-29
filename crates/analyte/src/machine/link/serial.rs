@@ -413,7 +413,6 @@ stop_bits = 1
 flow_control = \"none\"
 ",
             )
-            .rewrite("suffix = []", "suffix = [13, 10]")
             .rewrite("transport = \"tcp_server\"", "transport = \"serial\"")
     }
 
@@ -561,11 +560,8 @@ flow_control = \"none\"
         Ok(())
     }
 
-    // Review Y1: one failed session must not end the serial owner. VIDAS rejects a
-    // control byte without its configured suffix (bioMérieux VIDAS Literal protocol,
-    // control suffix); the rejected byte is parked, the port owner is replaced, and
-    // the next session answers ENQ on a freshly opened port.
-    // Review finding Y1
+    // BCI Link 161150-486 C pp. 3-1 to 3-3: STX must be followed by RS.
+    // The framing failure is parked and the next port owner serves the next ENQ.
     #[test]
     fn failed_session_then_next_session_is_served() -> Result<(), Error> {
         let root = crate::admin::private_tempdir()?;
@@ -582,7 +578,7 @@ flow_control = \"none\"
         assert!(logs.contains("link=\"serial\""), "{logs}");
         assert!(logs.contains("machine session stopped"), "{logs}");
         assert!(
-            logs.contains("error_kind=VIDAS control suffix mismatch"),
+            logs.contains("error_kind=unexpected framing byte"),
             "{logs}"
         );
         Ok(())
@@ -591,6 +587,8 @@ flow_control = \"none\"
     async fn failed_then_served(
         program: &crate::installation::config::Program,
     ) -> Result<(), Error> {
+        use analyte_framing::vidas::{ACK, ENQ, STX};
+
         let mut store = crate::runtime::service::open_store_with_deadline(
             program,
             Box::new(Space),
@@ -647,16 +645,25 @@ flow_control = \"none\"
             let [first, second] = inputs.as_slice() else {
                 return Err("two ports".into());
             };
+            let [first_replies, second_replies] = outputs.as_mut_slice() else {
+                return Err("two reply streams".into());
+            };
             attempts.recv().await.ok_or("first open absent")?;
-            first.send(Ok(vec![5, b'X']))?;
+            first.send(Ok(vec![ENQ]))?;
+            let first_ack = first_replies.recv().await.ok_or("first ENQ ACK absent")?;
+            assert_eq!(first_ack, [ACK]);
+            first.send(Ok(vec![STX, b'X']))?;
             // The failed session closes the first port; only a new owner opens the second.
             attempts.recv().await.ok_or("second open absent")?;
-            second.send(Ok(vec![5, 13, 10]))?;
-            let reply = outputs[1].recv().await.ok_or("second session ACK absent")?;
-            assert_eq!(reply, vec![6, 13, 10], "next session acknowledges ENQ");
+            second.send(Ok(vec![ENQ]))?;
+            let reply = second_replies
+                .recv()
+                .await
+                .ok_or("second session ACK absent")?;
+            assert_eq!(reply, [ACK], "next session acknowledges ENQ");
             assert!(
-                outputs[0].try_recv().is_err(),
-                "failed session wrote nothing"
+                first_replies.try_recv().is_err(),
+                "failed packet got no ACK"
             );
             stop.send_replace(true);
             Ok::<_, Error>(())
@@ -667,19 +674,30 @@ flow_control = \"none\"
         .await?;
         conversation?;
         served?;
+        assert_vidas_framing_failure(program, &[STX, b'X'])?;
+        store.shutdown(crate::deadline()?).await?;
+        Ok(())
+    }
+
+    fn assert_vidas_framing_failure(
+        program: &crate::installation::config::Program,
+        raw: &[u8],
+    ) -> Result<(), Error> {
         let db = rusqlite::Connection::open_with_flags(
             program.data_directory().join("analyte.db"),
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )?;
-        let received: i64 = db.query_row(
-            "SELECT count(*) FROM receipts WHERE raw = ?1",
-            [&[5_u8, b'X'][..]],
+        let received: i64 =
+            db.query_row("SELECT count(*) FROM receipts WHERE raw = ?1", [raw], |r| {
+                r.get(0)
+            })?;
+        assert_eq!(received, 1, "the failed session's input stays stored");
+        let parked: i64 = db.query_row(
+            "SELECT count(*) FROM parked WHERE instr(evidence, ?1) > 0",
+            ["VIDAS framing: unexpected framing byte"],
             |r| r.get(0),
         )?;
-        assert_eq!(received, 1, "the failed session's input stays stored");
-        let parked: i64 = db.query_row("SELECT count(*) FROM parked", [], |r| r.get(0))?;
-        assert!(parked >= 1, "the rejected byte is parked with its reason");
-        store.shutdown(crate::deadline()?).await?;
+        assert_eq!(parked, 1, "the rejected byte is parked with its reason");
         Ok(())
     }
 
@@ -856,6 +874,8 @@ flow_control = \"none\"
     // serial machine reports "Port open", never "Connected", and a read is last data.
     #[tokio::test(flavor = "multi_thread")]
     async fn serial_reports_port_open_never_connected() -> Result<(), Error> {
+        use analyte_framing::vidas::{ACK, ENQ};
+
         let root = crate::admin::private_tempdir()?;
         let program = serial_program(root.path(), &vidas_serial())?;
         let mut store = crate::runtime::service::open_store_with_deadline(
@@ -900,8 +920,8 @@ flow_control = \"none\"
         let conversation = async {
             light.wait_for(|s| s.state() == "Port open").await?;
             assert_eq!(light.borrow().last_data(), None);
-            input.send(Ok(vec![5, 13, 10]))?;
-            assert_eq!(writes.recv().await.ok_or("ACK absent")?, vec![6, 13, 10]);
+            input.send(Ok(vec![ENQ]))?;
+            assert_eq!(writes.recv().await.ok_or("ACK absent")?, [ACK]);
             assert!(light.borrow().last_data().is_some(), "a read is last data");
             input.send(Err(std::io::ErrorKind::BrokenPipe.into()))?;
             light.wait_for(|s| s.state() == "Port not open").await?;

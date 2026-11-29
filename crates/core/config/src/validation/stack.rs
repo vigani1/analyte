@@ -268,10 +268,17 @@ pub(super) fn validate_protocol(m: &ParsedMachine<'_>, path: &str) -> Result<(),
     {
         return Err(bad("poct"));
     }
+    // Guide C pp. 3-6 to 3-7: each switch has its own boundary and checksum span.
+    if m.vidas.as_ref().is_some_and(|v| !v.suffix.is_empty()) {
+        return Err(invalid(
+            path,
+            "vidas.suffix",
+            "set all VIDAS CR/LF switches to off",
+        ));
+    }
     if let Some(v) = &m.vidas
         && (!(1..=80).contains(&v.chunk)
             || m.framing.limit > 1920
-            || !matches!(v.suffix.as_slice(), [] | [13] | [10] | [13, 10])
             || ![
                 v.acknowledgment_ms,
                 v.interbyte_ms,

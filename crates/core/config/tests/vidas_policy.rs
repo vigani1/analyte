@@ -97,3 +97,23 @@ fn vidas_ack_and_checksum_choices_keep_boolean_toml() -> Result<(), Box<dyn std:
     }
     Ok(())
 }
+
+// BCI Link 161150-486 C pp. 3-6 to 3-7: the uniform suffix cannot represent the PC switches.
+#[test]
+fn vidas_rejects_crlf_until_selective_endings_are_supported() {
+    let definition = include_str!("../examples/vidas_literal.toml");
+    for suffix in ["[13]", "[10]", "[13, 10]"] {
+        let changed = definition.rewrite("suffix = []", &format!("suffix = {suffix}"));
+        let result = Draft::load(
+            ("machine", &changed),
+            ("site", include_str!("../examples/site.toml")),
+            ("overrides", "schema_version=1"),
+        )
+        .and_then(Draft::validate);
+        assert!(
+            result
+                .err()
+                .is_some_and(|error| error.to_string().contains("VIDAS CR/LF"))
+        );
+    }
+}

@@ -88,6 +88,9 @@ pub enum InterferenceComponent {
 pub struct ResultDetails {
     /// Source-reported distinction between measured and calculated values.
     pub method: Option<MeasurementMethod>,
+    /// Qualitative call reported separately from the written test value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub qualitative_call: Option<SourceText>,
     /// Exact source specimen descriptor.
     pub specimen_descriptor: Option<SourceText>,
     /// Exact sample-type code from the analyzer's instrument specimen ID, when reported separately.

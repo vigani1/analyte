@@ -126,6 +126,7 @@ struct ReplaySettings {
     vendor_worklist: Option<VendorWorklist>,
     recording: Option<toml::Table>,
     expected_gap: Option<ExpectedGap>,
+    initial_idle_ms: Option<u32>,
     order_cache: Option<record_display::Cache>,
     interpretation: Option<ReplayInterpretation>,
 }
@@ -145,6 +146,7 @@ struct ReplayInterpretation {
     #[serde(default)]
     null_fields: Vec<String>,
     raw_response_event: Option<usize>,
+    journal_event: Option<usize>,
     review_reason: Option<String>,
     part: Option<ReplayPart>,
 }
@@ -1669,6 +1671,12 @@ async fn replay_ready_streams(
     {
         return Err("replay exception points outside the recording".into());
     }
+    // Recorded times are descriptive except when a fixture explicitly tests idle.
+    if let Some(ms) = answers.initial_idle_ms {
+        let wait = Duration::from_millis(u64::from(ms));
+        assert!(wait < HANG_GUARD, "replay idle wait must be bounded");
+        tokio::time::sleep(wait).await;
+    }
     let mut start: usize = 0;
     for session in events.split_inclusive(|event| event.link == Some(Link::Disconnect)) {
         let exceptions: Vec<_> = header
@@ -1879,6 +1887,16 @@ fn check_reading_fields(
             |row| row.get(0),
         )?;
         assert_eq!(present, 0, "{path}");
+    }
+    if let Some(index) = expected.journal_event {
+        let event = events.get(index).ok_or("journaled event is missing")?;
+        assert_eq!(event.direction, Direction::MachineToHost);
+        let stored: i64 = db.query_row(
+            "SELECT count(*) FROM receipts WHERE raw = ?1",
+            [&event.bytes],
+            |row| row.get(0),
+        )?;
+        assert_eq!(stored, 1, "merged transport bytes were journaled once");
     }
     if let Some(index) = expected.raw_response_event {
         let response = events.get(index).ok_or("raw response event is missing")?;

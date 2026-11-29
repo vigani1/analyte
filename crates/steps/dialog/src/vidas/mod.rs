@@ -2,7 +2,7 @@
 //! Host owns byte journaling, storage and cancellation; the dialog owns timers.
 //! Timeout/disconnect can leave accepted orders or incomplete durable uploads;
 //! never automatically replay either. A new conversation requires reconciliation.
-use analyte_framing::vidas::{ACK, Config as FrameConfig, ENQ, EOT, ETX, Mode, NAK, Packet};
+use analyte_framing::vidas::{ACK, Config as FrameConfig, ENQ, EOT, ETX, Mode, NAK, Packet, STX};
 use analyte_vidas::MAX_DOWNLOAD_REQUESTS;
 use analyte_vidas::syntax::{Kind, Message};
 use std::{collections::VecDeque, time::Duration};
@@ -34,6 +34,16 @@ pub enum Timer {
     Commit,
 }
 
+impl Timer {
+    // When several deadlines are due, report the conversation limit first.
+    const EXPIRY_ORDER: [Self; 4] = [
+        Self::Session,
+        Self::Commit,
+        Self::Acknowledgment,
+        Self::Interbyte,
+    ];
+}
+
 /// Host-visible protocol output. Raw input is never logged.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -54,7 +64,9 @@ pub enum Action {
     TimerCancelled(Timer),
     /// Keep receipt/order unresolved for operator reconciliation.
     Park,
-    /// End the connection after a refusal or transport completion.
+    /// The upload ended at EOT. The link can receive another transfer.
+    UploadComplete,
+    /// End the connection after a refusal or finish a work-list download.
     Close,
 }
 
@@ -149,6 +161,15 @@ impl Dialog {
         Self::new(config, policy, State::UploadReady, VecDeque::new())
     }
 
+    /// Starts a fresh listener after a completed upload on the same link.
+    pub fn restart_upload(&mut self) {
+        self.decoder = analyte_framing::vidas::StreamDecoder::new(self.config.clone());
+        self.state = State::UploadReady;
+        self.clock = crate::Clock::default();
+        self.timers = Deadlines::default();
+        self.expired = None;
+    }
+
     /// Builds a negative reply to a complete ENQ whose input journal failed.
     /// The host must end the connection after sending this reply.
     #[must_use]
@@ -209,17 +230,18 @@ impl Dialog {
         })
     }
 
-    /// Starts deadlines and emits ENQ for a download. Call exactly once.
+    /// Starts a download and its deadlines. An upload waits for ENQ. Call at most once.
     #[must_use]
     pub fn start(&mut self) -> Vec<Action> {
-        let mut actions = vec![
+        if !matches!(self.state, State::DownloadReady) {
+            return Vec::new();
+        }
+        let actions = vec![
             Action::TimerArmed(Timer::Session, self.policy.session),
             Action::TimerArmed(Timer::Interbyte, self.policy.inter_byte),
+            Action::Write(self.config.control(ENQ)),
+            Action::TimerArmed(Timer::Acknowledgment, self.policy.ack),
         ];
-        if matches!(self.state, State::DownloadReady) {
-            actions.push(Action::Write(self.config.control(ENQ)));
-            actions.push(Action::TimerArmed(Timer::Acknowledgment, self.policy.ack));
-        }
         self.schedule(&actions);
         actions
     }
@@ -258,12 +280,7 @@ impl Dialog {
             .advance(now, headroom)
             .map_err(|error| error.into_dialog(Error::TimeReversed, Error::Exhausted))?;
         if !matches!(event, Event::Disconnected) {
-            for timer in [
-                Timer::Session,
-                Timer::Commit,
-                Timer::Acknowledgment,
-                Timer::Interbyte,
-            ] {
+            for timer in Timer::EXPIRY_ORDER {
                 if self
                     .timers
                     .get_mut(timer)
@@ -283,6 +300,10 @@ impl Dialog {
             return Ok(Vec::new());
         }
         let event = if let Event::Byte(byte) = event {
+            if matches!(self.state, State::UploadReady) && byte == STX {
+                // A packet without ENQ would otherwise open a decoder with no deadline.
+                return Ok(self.apply(Event::Control(STX)));
+            }
             if self.timers.inter_byte.is_some() {
                 self.timers.inter_byte = now.checked_add(self.policy.inter_byte);
             }
@@ -310,6 +331,7 @@ impl Dialog {
                 | Action::Store(_)
                 | Action::RejectChecksum(_)
                 | Action::Park
+                | Action::UploadComplete
                 | Action::Close => {}
             }
         }
@@ -331,8 +353,14 @@ impl Dialog {
             Action::TimerArmed(Timer::Interbyte, self.policy.inter_byte),
         ];
         match (self.state, event) {
+            (State::UploadReady, Event::Disconnected) => {
+                self.state = State::Finished;
+                return Vec::new();
+            }
+            // Guide C pp. 3-2 to 3-4: ENQ establishes the upload session.
             (State::UploadReady, Event::Control(ENQ)) => {
                 self.state = State::UploadAdmission;
+                actions.push(Action::TimerArmed(Timer::Session, self.policy.session));
                 actions.push(Action::CheckReadiness {
                     packet_bytes: self.config.max_packet_bytes(),
                 });
@@ -360,7 +388,7 @@ impl Dialog {
             (State::UploadEtx, Event::Control(ETX)) => self.state = State::UploadEot,
             (State::UploadEot, Event::Control(EOT)) => {
                 self.state = State::Finished;
-                actions.push(Action::Close);
+                actions.push(Action::UploadComplete);
             }
             (State::DownloadReady, Event::Control(ACK)) => {
                 actions.push(Action::TimerCancelled(Timer::Acknowledgment));
@@ -405,14 +433,7 @@ impl Dialog {
             }
         }
         if matches!(self.state, State::Finished) {
-            for timer in [
-                Timer::Session,
-                Timer::Interbyte,
-                Timer::Commit,
-                Timer::Acknowledgment,
-            ] {
-                actions.push(Action::TimerCancelled(timer));
-            }
+            actions.extend(Timer::EXPIRY_ORDER.map(Action::TimerCancelled));
         }
         self.schedule(&actions);
         actions

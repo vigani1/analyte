@@ -377,6 +377,59 @@ fn map_vidas(
 
 const VIDAS_RECIPE: &str = "[codes.vidas_identity]\nsample_namespace='samples'\nevidence={manual='BCI Link 161150-486 rev C', section='p. 4-6'}\n";
 
+// BCI Link 161150-486 rev C pp. 4-3, 4-6 and Manual F p. 10-26.
+#[test]
+fn vidas_completion_interprets_only_unambiguous_documented_dates() -> TestResult {
+    use analyte_model::TimePrecision;
+    use analyte_vidas::syntax::{Message, SampleLimit};
+
+    let cfg = config(include_str!(
+        "../../../core/config/examples/vidas_literal.toml"
+    ))?;
+    let analyte_config::Stack::Vidas(machine) = cfg.effective().stack() else {
+        return Err("expected VIDAS stack".into());
+    };
+    let expected = "2026-02-23T07:51:00".parse::<jiff::civil::DateTime>()?;
+    for (date, time, parsed) in [
+        ("2026/02/23", "07:51", Some(expected)),
+        ("23/02/2026", "07:51", Some(expected)),
+        ("02/23/2026", "07:51", Some(expected)),
+        ("03/02/2026", "07:51", None),
+        ("26/02/23", "07:51", None),
+        ("23/02/26", "07:51", None),
+        ("23-02-2026", "07:51", None),
+        ("23/02/2026", "07.51", None),
+        ("29/02/2026", "07:51", None),
+    ] {
+        let message = Message::parse(
+            &format!("mtrsl|pi|si|ci00Case|rtSYN|tt{time}|td{date}|ql|qn1|"),
+            SampleLimit::Twelve,
+        )?;
+        let output = analyte_mapping::vidas::map(machine, &message, result_input())?;
+        let [result] = output.results.as_slice() else {
+            return Err("expected one mapped result".into());
+        };
+        let [part] = result.content.parts.as_slice() else {
+            return Err("expected one mapped part".into());
+        };
+        let [source] = part.times.as_slice() else {
+            return Err("expected one source time".into());
+        };
+        assert_eq!(source.time.original.as_str(), format!("{date} {time}"));
+        assert_eq!(source.time.parsed, parsed);
+        assert_eq!(source.time.offset, None);
+        assert_eq!(
+            source.time.precision,
+            if parsed.is_some() {
+                TimePrecision::Minute
+            } else {
+                TimePrecision::Unknown
+            }
+        );
+    }
+    Ok(())
+}
+
 // BCI Link 161150-486 rev C, p. 4-6: use both source completion fields.
 #[test]
 fn vidas_completion_evidence_distinguishes_measurements() -> TestResult {

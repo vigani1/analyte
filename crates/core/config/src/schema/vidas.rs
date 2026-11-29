@@ -155,7 +155,7 @@ pub struct Settings {
     pub ack_point: AckPoint,
     /// Maximum RS chunk bytes.
     pub chunk: usize,
-    /// Uniform control suffix bytes.
+    /// Control endings must be empty for the supported VIDAS link layout.
     pub suffix: Vec<u8>,
     /// Include STX in checksum.
     pub include_stx: ChecksumInclusion,

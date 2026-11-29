@@ -57,9 +57,9 @@ impl Subject {
     ) -> Result<Self, Error> {
         // BCI Link rev C p. 4-5; VIDAS PC Manual F, internal and external controls.
         if kind == Kind::Result {
-            // Manual F pp. 8-3, 8-14: these sample-field labels can represent linearity.
+            // Manual F pp. 8-3, 8-14 and 13-2: these labels can represent linearity.
             // The guides do not establish an upload classification for them.
-            if matches!(raw.as_bytes(), [b'L', b'1'..=b'8']) {
+            if matches!(raw.as_bytes(), [b'L', b'1'..=b'9'] | b"L10") {
                 return Err(Error::LinearityLabel);
             }
             let (name, lot) = raw.split_once(' ').unwrap_or((raw, ""));
