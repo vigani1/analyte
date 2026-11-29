@@ -576,7 +576,7 @@ impl Effects for Host<'_, '_> {
                     self.transition(Event::Send(message, until), host).await?;
                 }
             },
-            Input::Bytes { bytes } => self.feed(bytes, host).await?,
+            Input::Bytes { bytes, .. } => self.feed(bytes, host).await?,
             Input::Closed(reason) => match (self.mode, reason) {
                 (Mode::Inbound { .. }, _) => return Ok(Flow::Stop),
                 (Mode::Outbound(_), None) => return Err(Error::PeerClosedBeforeOrl),

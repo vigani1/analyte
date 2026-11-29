@@ -268,3 +268,27 @@ cancellation has no authority over an issued order. For sourced fields,
 limits and remaining site evidence, see the [cobas e 411 gap
 report](../../../machines/roche/cobas-e411/README.md) and the [program's
 order guide](../../../crates/analyte/ORDERS.md#structured-astm-orders).
+
+## Share one receive reply deadline
+
+The transport read that contains an ENQ or completes a frame starts the
+reply budget. Admission and frame custody leave time for the ACK or NAK to
+reach the I/O owner and be written. An expired custody window cannot produce
+an ACK. If frame custody is uncertain, the host parks the assembled frame
+for review, including bytes from earlier reads. Record-only capture uses
+the same receive timing and keeps the raw chunk before replying. The
+transport discards expired queued replies.
+
+Sources are LIS01-A2 §§6.5.2.1, 6.5.2.3, 6.5.2.5 and §§8.5.2.1,
+8.5.2.3, 8.5.2.5, Roche cobas e 411 HIM v2.3 §5 pp. 18–20, and the
+Biolyte 2000 Service Manual V4.2A Appendix VI §§2.1–2.2 p. 80.
+
+## Start a fresh first-frame window after one acknowledged ENQ retry
+
+The Biolyte starts its 30-second first-frame window on receiving ACK.
+For the named lost-ACK departure only, the one repeated ENQ can get a
+second ACK before any frame and within the original window. That ACK opens
+a fresh window. A third ENQ during the transfer does not extend it.
+
+Source is the Biolyte 2000 Service Manual V4.2A Appendix VI §§2.1–2.2 p. 80.
+See the [ADR 0015 amendment](../../adr/0015-named-machine-departures.md#amendment-2026-11-29).

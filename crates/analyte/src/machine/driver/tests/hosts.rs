@@ -155,14 +155,14 @@ async fn poct_stop_mid_chunk_parks_without_acknowledging() -> Result<(), crate::
         let (signal, stop) = watch::channel(false);
         let mut host = poct::Host::open(settings)?;
         let mut session = Session::new(&connection, settings.as_ref(), &store, &mut conn, stop);
-        let flow = feed(&mut host, &mut session, before).await?;
+        let flow = feed(&mut host, &mut session, std::time::Instant::now(), before).await?;
         assert_eq!(flow, Flow::Continue);
         assert!(
             journal(&store).await?.is_empty(),
             "a partial message is not parked"
         );
         signal.send(true)?;
-        let flow = feed(&mut host, &mut session, after).await?;
+        let flow = feed(&mut host, &mut session, std::time::Instant::now(), after).await?;
         assert_eq!(flow, Flow::Stop, "the stop ends the chunk without a write");
         let mut result = Ok(());
         host.close(&mut session, &mut result).await?;
