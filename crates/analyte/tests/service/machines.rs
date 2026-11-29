@@ -117,6 +117,8 @@ fn readme(path: &Path, level: EvidenceLevel) -> Result<(), Error> {
 #[serde(deny_unknown_fields)]
 struct ReplaySettings {
     choices: Option<toml::Table>,
+    #[serde(default)]
+    all_software_versions: bool,
     autolyser_poll_seconds: Option<u32>,
     vidas_patient_namespace: Option<String>,
     order_profile: Option<analyte_config::AstmOrderProfile>,
@@ -127,7 +129,7 @@ struct ReplaySettings {
     interpretation: Option<ReplayInterpretation>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplayInterpretation {
     receipts: i64,
@@ -135,6 +137,13 @@ struct ReplayInterpretation {
     deliveries: i64,
     enabled_departures: Option<i64>,
     failure_reason: Option<String>,
+    #[serde(default)]
+    held: bool,
+    #[serde(default)]
+    fields: BTreeMap<String, String>,
+    #[serde(default)]
+    null_fields: Vec<String>,
+    raw_response_event: Option<usize>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -557,6 +566,7 @@ async fn replay_holds_empty_astm_processing_id_when_software_is_unchecked() -> R
                 deliveries: i64::from(enabled),
                 enabled_departures: Some(i64::from(enabled)),
                 failure_reason: (!enabled).then(|| "unknown processing mode".into()),
+                ..ReplayInterpretation::default()
             }),
             ..ReplaySettings::default()
         };
@@ -579,6 +589,35 @@ async fn replay_holds_empty_astm_processing_id_when_software_is_unchecked() -> R
         )
         .await?;
     }
+    Ok(())
+}
+
+// Autolyser manual Rev18 §§23.2–23.3 and §23.6. 8N1 is a test assumption.
+#[test]
+fn autolyser_response_bound_allows_the_maximum_report() -> Result<(), Error> {
+    let definition = shipped_definitions()?
+        .into_iter()
+        .find(|definition| definition.model == Path::new("dialab/autolyser"))
+        .ok_or("Autolyser definition missing")?;
+    let answers = definition
+        .combinations()
+        .into_iter()
+        .next()
+        .ok_or("Autolyser setup choices missing")?;
+    let config = definition.validate(&answers)?;
+    let stack = config.effective().stack();
+    let analyte_config::Stack::Autolyser(autolyser) = stack else {
+        return Err("Autolyser stack missing".into());
+    };
+    let maximum_bytes: u32 = 49 + 11 * 999;
+    let wire_ms = (maximum_bytes * 10 * 1_000).div_ceil(9_600);
+    assert_eq!(
+        autolyser.settings().frame_limit(),
+        usize::try_from(maximum_bytes)?
+    );
+    assert!(autolyser.policy().response_ms > wire_ms);
+    assert!(stack.timeouts().receive_timeout_ms() > wire_ms);
+    assert!(stack.operation_timeout_ms() > wire_ms);
     Ok(())
 }
 
@@ -605,7 +644,7 @@ async fn replay_model(folder: &Path, model: &Path, definition: &Path) -> Result<
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or("recording name")?;
-        let answers = settings.remove(name).unwrap_or_default();
+        let mut answers = settings.remove(name).unwrap_or_default();
         let result = async {
             if !path.is_file() || !name.ends_with(".rec.jsonl") {
                 return Err("unexpected recordings entry".into());
@@ -613,25 +652,19 @@ async fn replay_model(folder: &Path, model: &Path, definition: &Path) -> Result<
             let (header, events) =
                 recording::read(std::fs::File::open(&path)?, recording::Limits::default())?;
             validate_gap(&events, answers.expected_gap.as_ref())?;
-            if let Some(vendor) = answers.vendor_worklist {
-                // The fixture exercises an order-enabled test peer; the
-                // shipped definition only has to speak the same stack.
-                let layers = if record_only {
-                    let name = model
-                        .join("record.toml")
-                        .to_string_lossy()
-                        .replace('\\', "/");
-                    let site = recording_site("COM3", &answers, true)?;
-                    analyte_config::recording::load((&name, &text), ("site", &site))?
-                        .effective()
-                        .stack()
-                        .layer_names()
-                } else {
-                    ready_definition(&text, &answers)?
-                        .effective()
-                        .stack()
-                        .layer_names()
-                };
+            if answers.all_software_versions {
+                replay_versions(folder, model, &text, &header, &events, &mut answers).await
+            } else if let Some(vendor) = answers.vendor_worklist.filter(|_| record_only) {
+                // The fixture uses an order-enabled test peer. Check the shipped stack too.
+                let name = model
+                    .join("record.toml")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let site = recording_site("COM3", &answers, true)?;
+                let layers = analyte_config::recording::load((&name, &text), ("site", &site))?
+                    .effective()
+                    .stack()
+                    .layer_names();
                 assert_eq!(header.stack, layers);
                 replay_vendor_worklist(vendor, &header, &events).await
             } else if let Some(cache) = answers.order_cache {
@@ -662,6 +695,38 @@ async fn replay_model(folder: &Path, model: &Path, definition: &Path) -> Result<
         "replay.toml names unknown recordings: {:?}",
         settings.keys()
     );
+    Ok(())
+}
+
+async fn replay_versions(
+    folder: &Path,
+    model: &Path,
+    text: &str,
+    header: &Header,
+    events: &[Event],
+    answers: &mut ReplaySettings,
+) -> Result<(), Error> {
+    let details = DefinitionDetails::parse(&model.to_string_lossy(), text)?;
+    let version = details
+        .choices
+        .into_iter()
+        .find(|choice| choice.kind == ChoiceKind::SoftwareVersion)
+        .ok_or("the replay requires a software-version choice")?;
+    let name = version.name.as_str();
+    assert!(
+        !answers.choices.get_or_insert_default().contains_key(name),
+        "choose either one software version or all of them"
+    );
+    for value in version.values {
+        let band = value.value.as_str();
+        answers
+            .choices
+            .get_or_insert_default()
+            .insert(name.into(), band.into());
+        replay_ready(folder, model, text, header, events, answers)
+            .await
+            .map_err(|error| format!("software version {band}: {error}"))?;
+    }
     Ok(())
 }
 
@@ -990,12 +1055,15 @@ async fn replay_ready(
     answers: &ReplaySettings,
 ) -> Result<(), Error> {
     let checked = ready_definition(text, answers)?;
+    let stack = checked.effective().stack();
+    assert_eq!(header.stack, stack.layer_names(), "recording stack");
+    if let Some(vendor) = answers.vendor_worklist {
+        return replay_vendor_worklist(vendor, header, events).await;
+    }
     readme(
         &folder.join("README.md"),
         checked.effective().machine().evidence.level,
     )?;
-    let stack = checked.effective().stack();
-    assert_eq!(header.stack, stack.layer_names(), "recording stack");
     replay_machine(
         model,
         text,
@@ -1414,6 +1482,7 @@ async fn replay_ready_events(
             |row| row.get(0),
         )?;
         assert_eq!(deliveries, expected.deliveries);
+        check_reading_fields(&db, expected, events)?;
         if expected.deliveries > 0 {
             wait_database_count(
                 path,
@@ -1423,6 +1492,54 @@ async fn replay_ready_events(
             )
             .await?;
         }
+    }
+    Ok(())
+}
+
+fn check_reading_fields(
+    db: &rusqlite::Connection,
+    expected: &ReplayInterpretation,
+    events: &[Event],
+) -> Result<(), Error> {
+    if expected.held {
+        let without_review: i64 = db.query_row(
+            "SELECT count(*) FROM interpretations WHERE NOT EXISTS (
+                SELECT 1 FROM parked, json_each(parked.evidence, '$.targets') AS target
+                WHERE resolution IS NULL AND target.value = json_extract(interpretations.receipt, '$')
+            )",
+            [],
+            |row| row.get(0),
+        )?;
+        assert_eq!(
+            without_review, 0,
+            "interpretations without an open review item"
+        );
+    }
+    for (path, value) in &expected.fields {
+        let stored: String = db.query_row(
+            "SELECT json_extract(evidence, ?1) FROM interpretations WHERE json_extract(evidence, ?1) IS NOT NULL",
+            [path],
+            |row| row.get(0),
+        )?;
+        assert_eq!(stored, *value, "{path}");
+    }
+    for path in &expected.null_fields {
+        let present: i64 = db.query_row(
+            "SELECT count(*) FROM interpretations WHERE json_extract(evidence, ?1) IS NOT NULL",
+            [path],
+            |row| row.get(0),
+        )?;
+        assert_eq!(present, 0, "{path}");
+    }
+    if let Some(index) = expected.raw_response_event {
+        let response = events.get(index).ok_or("raw response event is missing")?;
+        assert_eq!(response.direction, Direction::MachineToHost);
+        let stored: i64 = db.query_row(
+            "SELECT count(*) FROM interpretations JOIN receipts ON receipt = receipts.id WHERE raw = ?1",
+            [&response.bytes],
+            |row| row.get(0),
+        )?;
+        assert_eq!(stored, 1, "original response");
     }
     Ok(())
 }
