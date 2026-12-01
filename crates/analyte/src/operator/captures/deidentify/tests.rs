@@ -390,6 +390,36 @@ fn hl7_refusal(message: &[u8]) -> Result<Error, Box<dyn std::error::Error>> {
     }
 }
 
+// BM500 LIS protocol §§3.2.5–3.2.6 and Appendix II.
+#[test]
+fn bm500_copy_replaces_free_text_and_age_and_refuses_images() -> Fallible {
+    let header_text = "MSH|^~\\&|BM500|Boule|||20261202132750||ORU^R01|m1|P|2.3.1||||||UNICODE\r";
+    let mut fields = vec![""; 33];
+    fields[0] = "OBR";
+    fields[3] = "SYN4301";
+    fields[32] = "TechSurname";
+    let message = format!(
+        "{header_text}{}\rOBX|1|NM|30525-0^Age^LN||37|yr|||||F\rOBX|2|IS|09001^Remark^99MRC||ExampleRemark\rOBX|3|NM|6690-2^WBC^LN||6.125|10*9/L\r",
+        fields.join("|")
+    );
+    let wire = mllp::encode(message.as_bytes(), mllp::Limit::new(65536)?)?;
+    let events = recorded(vec![(MACHINE, wire)]);
+    let copy = de_identify(&header(HL7_STACK), &events, None)?;
+    assert_clean(
+        &events,
+        &copy,
+        &["SYN4301", "TechSurname", "ExampleRemark", "||37|yr"],
+    );
+    assert!(contains(&lane(&copy.events, MACHINE), b"||6.125|10*9/L"));
+    let with_image =
+        format!("{header_text}OBX|1|ED|12003^Histogram^99MRC||^Image^PNG^Base64^AQID\r");
+    assert!(matches!(
+        hl7_refusal(with_image.as_bytes())?,
+        Error::Unparsed { .. }
+    ));
+    Ok(())
+}
+
 // HL7 2.5.1 ch.2 §2.8 (Z segments are local) and §2.7 (hex escapes); ADR 0037.
 #[test]
 fn hl7_unknown_segments_and_hex_escapes_refuse_the_file() -> Fallible {

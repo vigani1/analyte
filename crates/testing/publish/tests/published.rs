@@ -435,10 +435,10 @@ fn catalog_lists_every_model_folder() -> TestResult {
             "model": "boule/swelab-lumi",
             "vendor": "boule",
             "name": "Boule Swelab Lumi",
-            "ready": false,
+            "ready": true,
             "evidence_level": "documented",
-            "protocol": null,
-            "test_system": null,
+            "protocol": "hl7",
+            "test_system": "boule/bm500",
             "specimen_system": null,
         }))
     );

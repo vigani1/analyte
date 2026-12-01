@@ -66,6 +66,7 @@ pub fn map(
         &crate::RecordSettings {
             absent_astm_processing: syntax.absent_processing().is_some(),
             categorized_patient: false,
+            bm500_results: false,
             mappings,
             limits: settings,
         },

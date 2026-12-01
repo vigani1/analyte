@@ -254,6 +254,8 @@ pub(super) fn declared_charset(
         b"" if !law => options.charset,
         b"" | b"ASCII" => Charset::Ascii,
         b"8859/1" => Charset::Latin1,
+        // BM500 LIS protocol §3.2.1 explicitly uses this spelling for UTF-8.
+        b"UNICODE" if !law && options.control.bm500_results(msh, version_id) => Charset::Utf8,
         b"UNICODE UTF-8"
             if crate::Version::standard_utf8(version_id)
                 || (law && version_id.starts_with(b"2.5"))

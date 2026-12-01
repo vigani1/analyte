@@ -90,18 +90,18 @@ What this means:
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | The lab                | Software versions; cobas host test code screen and trace log copy; VIDAS PC version (decides a 12 or 17 character ID); which tests run on which machine (the lab app keeps its own code table per machine, ADR 0029); one de-identified recording per machine before its config moves past documented |
 | Dialab service         | Whether a sample barcode reader can be fitted to REF 20010D, its cost, and the TCP/IP settings |
-| The lab (machine settings) | Biolyte 2000 serial flow control; iFlash 1200 response deadlines; Swelab Lumi framing, character encoding, HL7 version and where it puts the sample ID |
+| The lab (machine settings) | Biolyte 2000 serial flow control; iFlash 1200 response deadlines; Swelab Lumi software version and LIS settings |
 | The owner (local copies) | Copies in the git-ignored `references/vendors/` of documents read during research: cobas e 411 Host Interface Manual v2.3 and v2.2 and Operator's Manual v3.3.1; YHLO LIS Protocol Manual V1.1 and iFlash 1200 Operation Manual V3.0; Swelab Lumi User Manual 1504529; Biolyte 2000 Service Manual 4.2A; VIDAS BCI Link guide 161150-486 revisions A and B and VIDAS PC User Manual F |
 
 Each machine's own missing documents, settings and recordings are listed under
 Open questions in its README in `machines/`.
 
-### Before machine configs (phase 7)
+### Machine configs (phase 7)
 
 No machine config is qualified yet. Since the ADR 0034 amendment
 (2026-11-26), cobas e 411, iFlash 1200, Biolyte 2000, VIDAS and Autolyser
-ship full definitions written from their manuals at level documented; Swelab
-Lumi holds a blocked definition listing what is missing. The config
+have full definitions written from their manuals at level documented. The
+Swelab Lumi result definition uses the distributor-supplied BM500 LIS manual. The config
 already offers what the cobas mapping needs (selectors, QC rules, correction
 codes in `crates/core/config/src/schema/mod.rs`) and the legacy HL7 query
 exchange (`crates/core/config/src/orders/mod.rs`).
@@ -111,7 +111,8 @@ exchange (`crates/core/config/src/orders/mod.rs`).
 - iFlash 1200: shipped at documented; the categorized ORU departure reads
   documented patient and QC layouts. Installed behavior, report completion
   and measurement identity still need evidence.
-- Swelab Lumi: nothing can be added until the installed protocol is known.
+- Swelab Lumi: documented result reception and Record only. The installed
+  version, result completion, ACK behavior and sample lookup need recordings.
 
 Machine-specific behavior needs evidence before it becomes a named departure.
 No default sample IDs or guessed protocol settings.

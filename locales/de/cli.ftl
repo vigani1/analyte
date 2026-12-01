@@ -601,3 +601,4 @@ cli-help-captures-command-checklist = Zeigt die Checkliste für ein Gerät im re
 cli-captures-checklist-unknown-machine = Für Gerät { $machine } wurden keine Verbindungseinstellungen geladen.
 
 cli-captures-checklist-normal-connection = Gerät { $machine } ist für den Normalbetrieb eingerichtet. Wählen Sie den Aufzeichnungsmodus, um diese Checkliste zu verwenden.
+cli-deidentify-bm500-image = ein BM500-Bildanhang, der identifizierende Daten enthalten könnte

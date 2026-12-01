@@ -1,3 +1,7 @@
+The distributor subsequently supplied the BM500 LIS protocol. See the
+[Swelab Lumi definition](../../../machines/boule/swelab-lumi/README.md)
+for current coverage. The research below predates that document.
+
 Likely identity: Swelab Lumi, Boule's 5-part analyzer; confirm the nameplate and software before implementation.
 Confirmed connectivity: Ethernet/bidirectional HL7; documented LIS destination port defaults to 5600.
 Barcodes are optional: manual or auto-incrementing Sample IDs support operation without a scanner.

@@ -25,10 +25,10 @@
       "evidence_level": "documented",
       "model": "boule/swelab-lumi",
       "name": "Boule Swelab Lumi",
-      "protocol": null,
-      "ready": false,
+      "protocol": "hl7",
+      "ready": true,
       "specimen_system": null,
-      "test_system": null,
+      "test_system": "boule/bm500",
       "vendor": "boule"
     },
     {

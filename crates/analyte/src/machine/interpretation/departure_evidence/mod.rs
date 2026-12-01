@@ -192,6 +192,10 @@ fn compatibility(
                 hl7.as_ref().is_some_and(|v| v.legacy_utf8),
                 "HL7 2.3.1 §2.24.1.18",
             ),
+            MachineDeparture::Hl7Bm500ResultEnvelope(_) => (
+                hl7.is_some_and(|v| v.bm500_control_id_bytes.is_some()),
+                "HL7 2.3.1 sections 2.24.1.10, 2.24.1.11 and 2.24.1.18",
+            ),
             MachineDeparture::Hl7PreserveUnsupportedEscapes(_) => {
                 (preserved_escape, "HL7 §2.7 escape sequences")
             }

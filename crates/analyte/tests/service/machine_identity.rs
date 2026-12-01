@@ -225,7 +225,7 @@ fn hl7_identity_upload(
         ),
     ]);
     identity_fields(&mut records, mappings, upload);
-    if mappings.identity.no_run_evidence {
+    if syntax.msh16_message_category() && mappings.identity.no_run_evidence {
         // LIS V1.1 §2.3.4.1: the serial and end time are not run identifiers.
         let order = records.entry("OBR").or_default();
         order.insert((3, 1, 1), format!("serial{id}"));
@@ -234,13 +234,23 @@ fn hl7_identity_upload(
     // A declared MSH-16 category departure (YHLO LIS Protocol Manual V1.1
     // §2.3.1) replaces the acknowledgment fields: MSH-9 is the two-component
     // ORU^R01 and MSH-16 = 0 marks a patient result.
-    let (message_type, category) = if syntax.msh16_message_category() {
-        ("ORU^R01", "||||0")
+    let (sender, message_type, header_tail) = if syntax.msh16_message_category() {
+        ("SYN|LAB", "ORU^R01", "||||0")
+    } else if syntax.bm500_results() {
+        // BM500 LIS §§3.2.1, 3.2.5–3.2.6 and Appendix II.
+        let order = records.get_mut("OBR").ok_or("missing synthetic order")?;
+        order.insert((4, 1, 1), "01001".into());
+        order.insert((4, 1, 3), "99MRC".into());
+        let obs = records
+            .get_mut("OBX")
+            .ok_or("missing synthetic observation")?;
+        obs.insert((3, 1, 3), "LN".into());
+        ("BM500|Boule", "ORU^R01", "||||||UNICODE")
     } else {
-        ("ORU^R01^ORU_R01", "")
+        ("SYN|LAB", "ORU^R01^ORU_R01", "")
     };
     let mut segments = vec![format!(
-        "MSH|^~\\&|SYN|LAB|HOST|LAB|20261127120000||{message_type}|message{id}|P|{version}{category}"
+        "MSH|^~\\&|{sender}|HOST|LAB|20261127120000||{message_type}|message{id}|P|{version}{header_tail}"
     )];
     for record in ["PID", "OBR", "OBX"] {
         segments.push(synthetic_record(record, records.get(record), "~", 1)?);

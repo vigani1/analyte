@@ -291,6 +291,7 @@ mod tests {
             ("dialab/autolyser", "dialab-autolyser"),
             ("biomerieux/vidas", "biomerieux-vidas"),
             ("yhlo/iflash-1200", "yhlo-iflash-1200"),
+            ("boule/swelab-lumi", "boule-swelab-lumi"),
         ] {
             assert!(
                 matches!(

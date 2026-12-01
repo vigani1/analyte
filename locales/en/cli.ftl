@@ -592,3 +592,4 @@ cli-help-captures-command-checklist = Prints the checklist for a machine configu
 cli-captures-checklist-unknown-machine = No connection settings were loaded for machine { $machine }.
 
 cli-captures-checklist-normal-connection = Machine { $machine } is configured to connect normally. Choose Record only to use this checklist.
+cli-deidentify-bm500-image = a BM500 image attachment that could contain identifying data

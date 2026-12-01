@@ -592,3 +592,4 @@ cli-help-captures-command-checklist = Shfaq listën e veprimeve për një pajisj
 cli-captures-checklist-unknown-machine = Nuk u ngarkuan cilësime lidhjeje për pajisjen { $machine }.
 
 cli-captures-checklist-normal-connection = Pajisja { $machine } është konfiguruar për lidhje normale. Zgjidhni modalitetin vetëm për regjistrim për të përdorur këtë listë.
+cli-deidentify-bm500-image = një imazh i bashkëngjitur BM500 që mund të përmbajë të dhëna identifikuese

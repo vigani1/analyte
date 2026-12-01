@@ -15,6 +15,42 @@ fn response() -> Result<Response<'static>, Error> {
     })
 }
 
+// BM500 LIS §§3.2.1–3.2.2 and 3.3.1–3.3.2.
+#[test]
+fn bm500_envelope_accepts_only_the_scoped_result_exchange() -> Result<(), Error> {
+    let id = "12345678901234567890123456789012";
+    let wire = |kind: &str, version: &str, id: &str, processing: &str| {
+        format!(
+            "MSH|^~\\&|BM500|Boule|||20261202||{kind}|{id}|{processing}|{version}||||||UNICODE\rPID|1||||^Synthétique\r"
+        )
+    };
+    let strict = Options {
+        charset: Charset::Utf8,
+        ..Options::default()
+    };
+    let bm500 = Options {
+        control: ControlProfile::Bm500Results,
+        ..strict
+    };
+    let raw = wire("ORU^R01", "2.3.1", id, "Q");
+    assert!(Message::parse(raw.as_bytes(), strict).is_err());
+    let message = Message::parse(raw.as_bytes(), bm500)?;
+    assert_eq!(Msh::new(&message)?.control_id(), id.as_bytes());
+    for (kind, version, id, mode) in [
+        ("ORM^O01", "2.3.1", id, "P"),
+        ("ORU^R01", "2.5.1", id, "P"),
+        ("ORU^R01", "2.3.1", "123456789012345678901234567890123", "Q"),
+        ("ORU^R01", "2.3.1", id, "Q^T"),
+    ] {
+        assert!(
+            Message::parse(wire(kind, version, id, mode).as_bytes(), bm500)
+                .and_then(|message| Msh::new(&message).map(|_| ()))
+                .is_err()
+        );
+    }
+    Ok(())
+}
+
 // HL7 2.5.1 §2.8.2
 #[test]
 fn legacy_msh_identity_is_preserved() {

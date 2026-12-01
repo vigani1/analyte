@@ -141,6 +141,7 @@ pub(in crate::admin) fn departure(rule: &analyte_config::MachineDeparture) -> &'
             tr("admin-puts-several-records-in-one-frame-analyte-reads-each")
         }
         D::Hl7CategorizedResultAck(_) => tr("admin-echoes-result-category-and-control-id-in-ack"),
+        D::Hl7Bm500ResultEnvelope(_) => tr("admin-reads-bm500-result-headers-and-qc"),
         D::Hl7RecordDisplayQuery(_) => tr("admin-answer-record-format-hl7-barcode-queries"),
         D::Hl7CategorizedOruResults(_) => {
             tr("admin-reads-combined-patient-values-and-divides-control-uploads-into")

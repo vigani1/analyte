@@ -507,7 +507,6 @@ pub(crate) fn validate_machine(
     lab_apps: &analyte_config::LabApps,
 ) -> Result<ValidatedMachine, Error> {
     let replacement = overrides.map(read).transpose()?;
-    let definition_text = read(definition)?;
     let saved;
     let site_text = match proposed {
         Some(text) => text,
@@ -515,6 +514,22 @@ pub(crate) fn validate_machine(
             saved = read(site)?;
             &saved
         }
+    };
+    // ADR 0034 replaces record.toml when a model gets a full definition.
+    // A site that already records can use that definition without a new setup.
+    let promoted;
+    let (definition, definition_text) = match read(definition) {
+        Err(Error::Io(source))
+            if source.kind() == std::io::ErrorKind::NotFound
+                && definition
+                    .file_name()
+                    .is_some_and(|name| name == analyte_config::RECORD_FILE)
+                && analyte_config::recording::records_only(site_text) =>
+        {
+            promoted = definition.with_file_name("machine.toml");
+            (promoted.as_path(), read(&promoted)?)
+        }
+        result => (definition, result?),
     };
     let snapshot = analyte_config::load_machine(
         (&definition.display().to_string(), &definition_text),

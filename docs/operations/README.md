@@ -27,10 +27,8 @@ order. Examples are synthetic. Do not use their values as machine settings.
 | Record approval before clinical use | [Pilot sign-off](pilot.md) |
 
 Evidence is **documented**, unless a particular capability has separate
-recorded evidence. No first-lab machine is qualified today. Installation or
-`check-config` success is not permission to use patient results. Five of the six
-first machines ship definitions at level documented and still need the facts
-and recordings in their READMEs; Swelab Lumi remains blocked.
+recorded evidence. The six first machines have documented definitions and
+still need the facts and recordings listed in their READMEs.
 The lab must validate the complete route through the final clinical report.
 
 Keep a protected installation record outside Git. Record the binary version,

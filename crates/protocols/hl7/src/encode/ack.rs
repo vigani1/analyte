@@ -146,9 +146,7 @@ pub(crate) fn acknowledgment_with_msh(
     profile: AckProfile,
 ) -> Result<Option<Message>, Error> {
     let control_limit = match profile {
-        AckProfile::Base | AckProfile::CategorizedResult => {
-            msh.version().require_rules()?.control_bytes
-        }
+        AckProfile::Base | AckProfile::CategorizedResult => msh.control_limit(),
         AckProfile::Law => 50,
     };
     if !ack_requested(msh, code, responsibility)? {

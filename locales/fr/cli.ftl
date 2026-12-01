@@ -599,3 +599,4 @@ cli-help-captures-command-checklist = Affiche la liste des actions pour un appar
 cli-captures-checklist-unknown-machine = Aucun paramètre de connexion n’a été chargé pour l’appareil { $machine }.
 
 cli-captures-checklist-normal-connection = L’appareil { $machine } est configuré pour une connexion normale. Sélectionnez le mode Enregistrement seul pour utiliser cette liste.
+cli-deidentify-bm500-image = une image jointe BM500 pouvant contenir des données d’identification

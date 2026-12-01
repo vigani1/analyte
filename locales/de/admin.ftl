@@ -2351,3 +2351,4 @@ admin-recording-checklist-autolyser-serial-settings = Öffnen Sie vor der Aufzei
 admin-recording-checklist-autolyser-controls-both-ways = Planen Sie unter Utility → Setup Analyzer → Serial einen Test mit aktiviertem und einen mit deaktiviertem Send also the controls. Stoppen Sie Analyte vor jeder Änderung und passen Sie die Einstellung für Kontrollen im Aufzeichnungsmodus vor dem Neustart an.
 
 admin-recording-checklist-swelab-communication-settings = Prüfen Sie vor der Aufzeichnung unter Setup → Communication → Host Communication und LIS Communication die Netzwerkeinstellungen und den LIS-Endpunkt.
+admin-reads-bm500-result-headers-and-qc = Liest BM500-Ergebnisköpfe in UTF-8, längere Nachrichtenkennungen und die Kennung für Qualitätskontrolle.

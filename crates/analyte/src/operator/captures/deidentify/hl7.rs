@@ -140,7 +140,7 @@ fn blocks(lane: &Lane) -> Result<Vec<Range<usize>>, Error> {
 
 fn message(lane: &Lane, index: usize, block: Range<usize>, plan: &mut Plan) -> Result<(), Error> {
     let text = lane.bytes.get(block.clone()).unwrap_or_default();
-    let mut delimiters: Option<(u8, Delimiters)> = None;
+    let mut envelope = None;
     for segment in pieces(text, CR) {
         let start = text
             .get(segment.clone())
@@ -156,16 +156,19 @@ fn message(lane: &Lane, index: usize, block: Range<usize>, plan: &mut Plan) -> R
         }
         let name = bytes.get(..3).unwrap_or(bytes);
         if name == b"MSH" {
-            delimiters = Some(header(bytes).ok_or_else(|| {
+            let (field, delimiters) = header(bytes).ok_or_else(|| {
                 unparsed(
                     lane,
                     at,
                     analyte_i18n::text("cli-deidentify-hl7-msh-encoding"),
                 )
-            })?);
+            })?;
+            let mut fields = bytes.split(|byte| *byte == field);
+            let bm500 = fields.nth(2) == Some(b"BM500") && fields.next() == Some(b"Boule");
+            envelope = Some((field, delimiters, bm500));
             continue;
         }
-        let Some((field, delimiters)) = delimiters else {
+        let Some((field, delimiters, bm500)) = envelope else {
             return Err(unparsed(
                 lane,
                 at,
@@ -186,7 +189,14 @@ fn message(lane: &Lane, index: usize, block: Range<usize>, plan: &mut Plan) -> R
                 analyte_i18n::text("cli-deidentify-hl7-segment-no-rules"),
             )
         })?;
-        for (number, range) in pieces(bytes, field).into_iter().enumerate() {
+        let fields = pieces(bytes, field);
+        let bm500_obx_value = if bm500 && name == b"OBX" {
+            bm500_observation(bytes, &fields, delimiters)
+                .map_err(|reason| unparsed(lane, at, reason))?
+        } else {
+            None
+        };
+        for (number, range) in fields.into_iter().enumerate() {
             let select = match &rules {
                 Rules::Keep => None,
                 Rules::From(first) => (number >= *first).then_some(Select::All),
@@ -195,7 +205,12 @@ fn message(lane: &Lane, index: usize, block: Range<usize>, plan: &mut Plan) -> R
                     .find(|(position, _)| *position == number)
                     .map(|(_, select)| *select),
             };
-            let Some(select) = select else {
+            let selected = match (bm500, name, number) {
+                (true, b"OBR", 32) => Some(Select::All),
+                (true, b"OBX", 5) => bm500_obx_value,
+                _ => select,
+            };
+            let Some(select) = selected else {
                 continue;
             };
             let field_bytes = bytes.get(range.clone()).unwrap_or_default();
@@ -213,6 +228,42 @@ fn message(lane: &Lane, index: usize, block: Range<usize>, plan: &mut Plan) -> R
         }
     }
     Ok(())
+}
+
+// BM500 LIS §§3.2.5–3.2.6 and Appendix II: OBX can contain the patient's age
+// or free text. Refuse image export because the payload cannot be inspected.
+fn bm500_observation(
+    bytes: &[u8],
+    ranges: &[Range<usize>],
+    delimiters: Delimiters,
+) -> Result<Option<Select>, &'static str> {
+    let field = |at: usize| {
+        ranges
+            .get(at)
+            .and_then(|range| bytes.get(range.clone()))
+            .unwrap_or_default()
+    };
+    let mut identifier = field(3).split(|byte| *byte == delimiters.component);
+    let code = identifier.next().unwrap_or_default();
+    let system = identifier.nth(1).unwrap_or_default();
+    let value = field(5);
+    if value.is_empty() {
+        return Ok(None);
+    }
+    let keep = match (field(2), system, code, value) {
+        (b"ED", _, _, _) => return Err(analyte_i18n::text("cli-deidentify-bm500-image")),
+        (b"NM", b"LN", b"30525-0", _) => false,
+        (b"NM", _, _, value) => value
+            .iter()
+            .all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'+' | b'-')),
+        (b"IS", b"99MRC", b"02001" | b"08001", b"O" | b"A" | b"C")
+        | (b"IS", b"99MRC", b"02002" | b"08002", b"W" | b"P")
+        | (b"IS", b"99MRC", b"02003" | b"08003", b"CBC" | b"CBC+DIFF")
+        | (b"IS", b"99MRC", b"31001", b"L" | b"M" | b"H")
+        | (b"IS", _, _, b"T" | b"F") => true,
+        _ => false,
+    };
+    Ok((!keep).then_some(Select::All))
 }
 
 /// HL7 2.5.1 ch.2 §2.5.4: MSH-1 is the field separator; MSH-2 names the

@@ -18,6 +18,7 @@ pub(crate) fn processing(
     output: &mut Output,
     absent_astm_processing: bool,
     astm_layout: Option<AstmResultLayout>,
+    bm500_results: bool,
 ) -> Result<ProcessingMode, Error> {
     let (field, mode, retain_unknown) = match source.syntax {
         // LIS02 section 6.12: H-12 is one whole code, so a composite or
@@ -47,6 +48,7 @@ pub(crate) fn processing(
                 Some("P") => Some(ProcessingMode::Production),
                 Some("T") => Some(ProcessingMode::Training),
                 Some("D") => Some(ProcessingMode::Debug),
+                Some("Q") if bm500_results => Some(ProcessingMode::QualityControl),
                 _ => None,
             };
             (11, mode, false)
@@ -100,6 +102,7 @@ pub(crate) fn message(
             .astm_results
             .as_ref()
             .map(|profile| profile.layout),
+        config.bm500_results,
     )?;
     map_comments(source, &mut output)?;
     // Group only resolved identities, within the same source order occurrence.
@@ -108,10 +111,28 @@ pub(crate) fn message(
         if node.name != "R" && node.name != "OBX" {
             continue;
         }
-        if let Some(mapped) =
-            observation_part(source, index, config, input, law.as_ref(), &mut output)?
+        if config.bm500_results
+            && !crate::hl7::bm500::numeric_observation(source, index, &mut output)?
         {
-            append_result(&mut output, &mut groups, input, mode, mapped)?;
+            continue;
+        }
+        if let Some(mapped) = observation_part(
+            source,
+            index,
+            config,
+            input,
+            law.as_ref(),
+            &mut output,
+            mode,
+        )? {
+            append_result(
+                &mut output,
+                &mut groups,
+                input,
+                mode,
+                mapped,
+                config.bm500_results,
+            )?;
         }
     }
     if output.results.is_empty() && output.uncoded.is_empty() && law.is_none() {
@@ -127,6 +148,7 @@ fn observation_part(
     input: Input<'_>,
     law: Option<&std::collections::BTreeMap<usize, &analyte_hl7::law::Observation<'_>>>,
     output: &mut Output,
+    mode: ProcessingMode,
 ) -> Result<Option<MappedPart>, Error> {
     crate::reserve_evidence(output, source, index)?;
     let position = source.position(index, 0);
@@ -139,7 +161,10 @@ fn observation_part(
     let order = order_owner(source, index)?;
     let mut details = ResultDetails::default();
     let structured = layout.filter(|layout| astm_results::is_structured(*layout));
-    let mut sample = if let Some(layout) = structured {
+    let bm500_control = config.bm500_results && mode == ProcessingMode::QualityControl;
+    let mut sample = if bm500_control {
+        None
+    } else if let Some(layout) = structured {
         if astm_results::specimen(source, order, layout, &mut details, output)? {
             identity::sample(source, index, config, output)?
         } else {
@@ -165,7 +190,9 @@ fn observation_part(
     else {
         return Ok(None);
     };
-    let observation = if config.categorized_patient && config.mappings.identity.evidence.is_none() {
+    let observation = if bm500_control {
+        None
+    } else if config.categorized_patient && config.mappings.identity.evidence.is_none() {
         finding(
             output,
             position,
@@ -254,11 +281,14 @@ fn observation_values(
         .map(|codes| map_test(source, index, config, codes))
         .transpose()?
         .flatten();
-    let expected = test
-        .as_ref()
-        .map_or(analyte_config::ValueKind::Either, |test| {
-            crate::value_kind(config.mappings, test)
-        });
+    let expected = if config.bm500_results {
+        analyte_config::ValueKind::Numeric
+    } else {
+        test.as_ref()
+            .map_or(analyte_config::ValueKind::Either, |test| {
+                crate::value_kind(config.mappings, test)
+            })
+    };
     let values = if let Some(readings) = readings {
         readings.clone()
     } else if let Some(layout) = layout.filter(|layout| astm_results::is_structured(*layout)) {
@@ -456,6 +486,7 @@ fn append_result(
     input: Input<'_>,
     mode: ProcessingMode,
     mapped: MappedPart,
+    bm500_results: bool,
 ) -> Result<(), Error> {
     let MappedPart {
         order,
@@ -503,6 +534,12 @@ fn append_result(
                 observation,
                 revision: input.revision,
             }),
+            None if bm500_results && mode == ProcessingMode::QualityControl => {
+                IdentityStatus::Unresolved(
+                    Reason::new("QC upload does not establish a measurement identity")
+                        .map_err(|source| Error::Text { position, source })?,
+                )
+            }
             None => unresolved_identity(output, finding_start, position)?,
         };
         // Keep group slots aligned with result slots, including unresolved units.

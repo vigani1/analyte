@@ -24,13 +24,9 @@ pub(in crate::machine) struct Host {
 }
 
 /// The parsing options an acknowledgment needs, from the capture profile.
-fn options(link: &Hl7Capture, categorized: bool) -> analyte_hl7::Options {
+fn options(link: &Hl7Capture, control: analyte_hl7::ControlProfile) -> analyte_hl7::Options {
     analyte_hl7::Options {
-        control: if categorized {
-            analyte_hl7::ControlProfile::RecordOnlyCategorized
-        } else {
-            analyte_hl7::ControlProfile::RecordOnly
-        },
+        control,
         terminator: super::settings::wire_terminator(link.terminator()),
         limits: analyte_hl7::Limits {
             message_bytes: link.message_bytes(),
@@ -61,7 +57,14 @@ impl Host {
         stack: &analyte_config::RecordStack,
     ) -> Result<Self, Error> {
         let categorized = stack.categorized_result_ack();
-        let options = options(link, categorized);
+        let control = if categorized {
+            analyte_hl7::ControlProfile::RecordOnlyCategorized
+        } else if stack.bm500_results() {
+            analyte_hl7::ControlProfile::RecordOnlyBm500Results
+        } else {
+            analyte_hl7::ControlProfile::RecordOnly
+        };
+        let options = options(link, control);
         // One message at a time: a second block waits until the first is answered.
         let config = Config::new(options, ms(link.wait_ms()), 1)?;
         let config = if categorized {

@@ -12,8 +12,8 @@ Status on 2026-11-18, in plain words:
   the admin page, alerts with named responders, retention, the release
   process and the guides exist too.
 - **Not yet:** no machine config is qualified, and nothing has met a real
-  machine. Since 2026-11-26, five first-lab models ship full definitions
-  written from their manuals, at level documented. Each protocol checklist
+  machine. The six first-lab models have definitions written from their
+  manuals, at level documented. Each protocol checklist
   still lists open rows, mostly ones that need installation evidence or a
   more complete named test; the POCT conformance gate is still open ([POCT notes](protocols/poct/README.md)).
 - **LAW simulator:** Gazelle's message validator passes all eight messages
@@ -234,7 +234,7 @@ Machine documents used for the first machines:
 | -------------------- | ----------------------------------------------------------------------------------- |
 | Roche cobas e 411    | Host Interface Manual v2.3 (v2.2 also read); Operator's Manual v3.3.1               |
 | YHLO iFlash 1200     | YHLO LIS Protocol Manual V1.1 (iFlash family); iFlash 1200 Operation Manual V3.0    |
-| Boule Swelab Lumi    | Lumi User Manual 1504529; Boule's LIS protocol description for the Lumi (still needed) |
+| Boule Swelab Lumi    | Lumi User Manual 1504529; distributor-supplied BM500 LIS Communication Protocol |
 | BioCARE Biolyte 2000 | Service Manual 4.2A, Appendix VI                                                    |
 | bioMérieux VIDAS     | BCI Link guide 161150-486 C and VIDAS PC User Manual F for work lists; A/B research notes for earlier protocol behavior |
 | Dialab Autolyser     | Autolyser / Autolyser ISE Operator's Manual Rev18; Service Manual Rev01             |
@@ -246,19 +246,15 @@ machines to reach the proven level. They are added as configs (or vendor
 format pieces) after the standards they use are complete. Recordings from
 them can be collected at any time and kept as test data.
 
-Status on 2026-11-27: the protocol each machine needs is built at the
-documented level. Since the ADR 0034 amendment of 2026-11-26, cobas e 411,
-iFlash 1200, Biolyte 2000, VIDAS and Autolyser ship a full `machine.toml`
-written from their manuals, at level documented; none is qualified on a real
-machine yet. Swelab Lumi still holds a blocked definition that lists what is
-missing and can be connected to record only. Nothing is guessed in the
-meantime.
+The six first-lab machines have documented definitions. The Swelab Lumi
+definition uses the BM500 manual for its result receiver and Record only.
+Each model's README lists what to verify against the real machine.
 
 | Machine                | Protocol                          | Direction                         | Protocol today | Machine config | Waiting for                                     |
 | ---------------------- | --------------------------------- | --------------------------------- | -------------- | -------------- | ------------------------------------------------ |
 | Roche cobas e 411      | ASTM over serial                  | Results, host query, orders       | documented     | documented     | Installed software and host codes confirmed; real recordings |
 | YHLO iFlash 1200       | HL7 2.3.1 over MLLP (TCP), from the iFlash family manual | Results; query replies on hold    | documented     | documented     | Installed protocol and settings, deadlines, report completion, result identity and QC field confirmation |
-| Boule Swelab Lumi      | HL7 over TCP                      | Results, sample lookup            | documented     | blocked        | Boule's LIS description: framing, encoding, HL7 version, sample ID field, lookup message |
+| Boule Swelab Lumi      | HL7 2.3.1 over MLLP (TCP)          | Results and QC                    | documented     | documented     | Installed version, ACK behavior, report completion and lookup traces |
 | BioCARE Biolyte 2000   | ASTM over serial                  | Results only                      | documented     | documented     | Flow control and sample ID use confirmed; real recordings |
 | bioMérieux VIDAS (PC)  | Vendor "Literal" over serial      | Results, work list download       | documented     | documented     | Installed version and sample ID limit confirmed; patient-work answer; real recordings; work-list download off |
 | Dialab Autolyser       | Vendor format, host polls         | Results when asked, work list     | documented     | documented     | Installed settings confirmed; patient-work answer; real recordings |
@@ -369,7 +365,7 @@ be delivered ([ADR 0040](adr/0040-lab-confirmed-patient-work-connections.md)).
 | 4   | IHE LAW as Analyzer Manager within [its scope](protocols/law/README.md): LAB-27 query, LAB-28 work order, LAB-29 results, selected options | Every checklist row has passing tests and a recorded Gazelle run (simulated) | Built, documented; Gazelle run recorded but the simulator's reply broke the standard, so simulated is not reached |
 | 5   | POCT01-A2 as DML Observation Reviewer within [its scope](protocols/poct/README.md) | Every checklist row has passing tests (documented) | Built, documented; conformance gate still open |
 | 6   | Published contract: full reference receiver, contract docs and test vectors any app can run | The test vectors pass against the reference receiver end to end | Done |
-| 7   | Machine configs: cobas e 411, Biolyte 2000, iFlash 1200, Swelab Lumi        | Each config passes its vendor traces (simulated) | cobas e 411, Biolyte 2000 and iFlash 1200 shipped at documented from their manuals; Swelab Lumi blocked; all wait for the lab's recordings |
+| 7   | Machine configs: cobas e 411, Biolyte 2000, iFlash 1200, Swelab Lumi        | Each config passes its vendor traces (simulated) | All four have documented definitions and await recordings from the lab |
 | 8   | Vendor formats: VIDAS Literal, Autolyser (start/end framing, tags, fixed width, polling dialog) | Each piece passes its vendor examples (documented or simulated) | Built, documented; VIDAS and Autolyser definitions shipped at documented |
 | 9   | Real-lab pilot with the six machines, admin page, installers, restore rehearsal, alerts with named responders, release process, docs for adding a machine | The six machines reach proven at the lab; another lab can install it | Software parts built (admin page, installers, restore, alerts, release process, machine guide); pilot not started |
 | 10  | Plugin interface, only if a real outside driver needs one                    | Contributors add machines                  | Not needed yet |

@@ -2349,3 +2349,4 @@ admin-recording-checklist-autolyser-serial-settings = Para regjistrimit, hapni U
 admin-recording-checklist-autolyser-controls-both-ways = Organizoni një provë me Send also the controls aktiv dhe një tjetër me të çaktivizuar te Utility → Setup Analyzer → Serial. Ndalni Analyte para çdo ndryshimi dhe përshtatni cilësimin e kontrolleve për regjistrim para rinisjes.
 
 admin-recording-checklist-swelab-communication-settings = Para regjistrimit, kontrolloni cilësimet e rrjetit dhe adresën e LIS te Setup → Communication → Host Communication dhe LIS Communication.
+admin-reads-bm500-result-headers-and-qc = Lexon titujt e rezultateve BM500 në UTF-8, identifikuesit e gjatë të mesazheve dhe shenjën e kontrollit të cilësisë.

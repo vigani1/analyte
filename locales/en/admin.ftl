@@ -2342,3 +2342,4 @@ admin-recording-checklist-autolyser-serial-settings = Before recording, open Uti
 admin-recording-checklist-autolyser-controls-both-ways = Arrange a test with Send also the controls enabled and again with it disabled in Utility → Setup Analyzer → Serial. Stop Analyte before each change and match the Record only controls setting before restarting.
 
 admin-recording-checklist-swelab-communication-settings = Before recording, check the host network settings and LIS endpoint under Setup → Communication → Host Communication and LIS Communication.
+admin-reads-bm500-result-headers-and-qc = Reads BM500 UTF-8 result headers, longer message IDs and the quality control marker.

@@ -44,6 +44,8 @@ pub(crate) fn options(syntax: &analyte_config::Hl7Syntax) -> analyte_hl7::Option
         allow_utf8_in_v231: syntax.allow_utf8_in_v231(),
         control: if syntax.msh16_message_category() {
             analyte_hl7::ControlProfile::Msh16MessageCategory
+        } else if syntax.bm500_results() {
+            analyte_hl7::ControlProfile::Bm500Results
         } else {
             analyte_hl7::ControlProfile::Standard
         },

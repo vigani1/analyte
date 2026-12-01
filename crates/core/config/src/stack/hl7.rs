@@ -10,8 +10,7 @@ use analyte_model::Identifier;
 /// HL7 syntax settings with every required option present.
 #[derive(Debug, Clone)]
 pub struct Hl7Syntax {
-    msh16_message_category: bool,
-    categorized_result_ack: bool,
+    result_control: ResultControl,
     /// Strict input encoding.
     pub(super) encoding: Encoding,
     /// Negotiated HL7 edition.
@@ -24,6 +23,13 @@ pub struct Hl7Syntax {
     pub(super) allow_utf8_in_v231: bool,
     /// Resource ceilings.
     pub(super) limits: SyntaxLimits,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ResultControl {
+    Standard,
+    Msh16Category { echo_in_ack: bool },
+    Bm500,
 }
 
 /// An enabled HL7 query capability always carries its layout.
@@ -68,16 +74,30 @@ pub struct Hl7Stack {
 }
 
 pub(super) fn hl7_syntax(machine: &ParsedMachine<'_>, path: &str) -> Result<Hl7Syntax, Error> {
+    use crate::MachineDeparture;
     let syntax = &machine.syntax;
+    let result_control = if machine
+        .deviations
+        .iter()
+        .any(MachineDeparture::bm500_results)
+    {
+        ResultControl::Bm500
+    } else if machine
+        .deviations
+        .iter()
+        .any(|rule| matches!(rule, MachineDeparture::Hl7Msh16MessageCategory(_)))
+    {
+        ResultControl::Msh16Category {
+            echo_in_ack: machine
+                .deviations
+                .iter()
+                .any(|rule| matches!(rule, MachineDeparture::Hl7CategorizedResultAck(_))),
+        }
+    } else {
+        ResultControl::Standard
+    };
     Ok(Hl7Syntax {
-        msh16_message_category: machine
-            .deviations
-            .iter()
-            .any(|rule| matches!(rule, crate::MachineDeparture::Hl7Msh16MessageCategory(_))),
-        categorized_result_ack: machine
-            .deviations
-            .iter()
-            .any(|rule| matches!(rule, crate::MachineDeparture::Hl7CategorizedResultAck(_))),
+        result_control,
         allow_utf8_in_v231: syntax.allow_utf8_in_v231,
         encoding: syntax.encoding,
         edition: syntax
@@ -137,13 +157,22 @@ impl Hl7Syntax {
     /// Whether an evidenced departure authorizes MSH-16 result categories.
     #[must_use]
     pub fn msh16_message_category(&self) -> bool {
-        self.msh16_message_category
+        matches!(self.result_control, ResultControl::Msh16Category { .. })
     }
 
     /// Whether the declared vendor result acknowledgment profile is active.
     #[must_use]
     pub fn categorized_result_ack(&self) -> bool {
-        self.categorized_result_ack
+        matches!(
+            self.result_control,
+            ResultControl::Msh16Category { echo_in_ack: true }
+        )
+    }
+
+    /// Whether the documented BM500 result envelope is active.
+    #[must_use]
+    pub fn bm500_results(&self) -> bool {
+        matches!(self.result_control, ResultControl::Bm500)
     }
 
     /// Text decoding policy; undecodable bytes remain retained evidence.

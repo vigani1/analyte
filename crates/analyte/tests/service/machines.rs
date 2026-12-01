@@ -497,6 +497,7 @@ async fn shipped_identity_recipes_reconcile_first_results_and_repeats() -> Resul
     let mut sample_and_test = std::collections::BTreeSet::from([
         PathBuf::from("biocare/biolyte-2000"),
         PathBuf::from("biomerieux/vidas"),
+        PathBuf::from("boule/swelab-lumi"),
         PathBuf::from("dialab/autolyser"),
         PathBuf::from("roche/cobas-e411"),
         PathBuf::from("yhlo/iflash-1200"),
@@ -835,7 +836,7 @@ async fn replay_model(folder: &Path, model: &Path, definition: &Path) -> Result<
                 if answers.order_profile.is_some() || answers.interpretation.is_some() {
                     return Err("order and interpretation checks require a ready definition".into());
                 }
-                replay_record_only(model, &text, &header, &events, &answers).await
+                replay_record_only(model, "record.toml", &text, &header, &events, &answers).await
             } else {
                 replay_ready(folder, model, &text, &header, &events, &answers).await
             }
@@ -1382,6 +1383,7 @@ fn recording_site(endpoint: &str, answers: &ReplaySettings, serial: bool) -> Res
 
 async fn replay_record_only(
     model: &Path,
+    definition_file: &str,
     text: &str,
     header: &Header,
     events: &[Event],
@@ -1393,23 +1395,30 @@ async fn replay_record_only(
     let gap = answers.expected_gap.as_ref();
     let mut definition: toml::Table = text.parse()?;
     let serial = transport_kind(&definition)? == "serial";
-    let definition_path = model.join("record.toml");
-    let name = definition_path.to_string_lossy().replace('\\', "/");
+    let definition_path = model.join(definition_file);
+    let definition_name = definition_path.to_string_lossy().replace('\\', "/");
+    let saved_name = model
+        .join("record.toml")
+        .to_string_lossy()
+        .replace('\\', "/");
     let original_site = recording_site(
         if serial { "COM3" } else { "127.0.0.1:5600" },
         answers,
         serial,
     )?;
-    let validated = analyte_config::recording::load((&name, text), ("site", &original_site))?;
+    let validated =
+        analyte_config::recording::load((&definition_name, text), ("site", &original_site))?;
     assert!(validated.effective().records_only());
     let stack = validated.effective().stack();
     assert_eq!(header.stack, stack.layer_names(), "recording stack");
 
     // Keep the model key and protocol settings when replacing the physical link.
-    definition.insert(
-        "transport".into(),
-        "kind='tcp_server'".parse::<toml::Table>()?.into(),
-    );
+    if serial {
+        definition.insert(
+            "transport".into(),
+            "kind='tcp_server'".parse::<toml::Table>()?.into(),
+        );
+    }
     let temp = tempfile::tempdir()?;
     std::fs::create_dir_all(temp.path().join(model))?;
     std::fs::write(
@@ -1426,7 +1435,7 @@ async fn replay_record_only(
     std::fs::write(
         &path,
         analyte_fixtures::program(&format!(
-            "[[machines]]\nid='fixture'\ndefinition='{name}'\nsite='site.toml'\n"
+            "[[machines]]\nid='fixture'\ndefinition='{saved_name}'\nsite='site.toml'\n"
         )),
     )?;
     let mut program = Program::load(&path)?;
@@ -1450,6 +1459,28 @@ async fn replay_record_only(
     running.stop().await?;
     result?;
     assert_recorded(&path, events)
+}
+
+// BM500 LIS protocol §§3.3.1–3.3.2 and ADR 0034: a saved Record only
+// connection follows the promoted definition and preserves the bytes and QC ACK.
+#[tokio::test(flavor = "multi_thread")]
+async fn lumi_legacy_recording_uses_bm500_result_envelope() -> Result<(), Error> {
+    let model = Path::new("boule/swelab-lumi");
+    let text = include_str!("../../../../machines/boule/swelab-lumi/machine.toml");
+    let fixture = include_bytes!(
+        "../../../../machines/boule/swelab-lumi/recordings/quality-control.rec.jsonl"
+    );
+    let (mut header, events) = recording::read(fixture.as_slice(), recording::Limits::default())?;
+    let answers = ReplaySettings::default();
+    let site = recording_site("127.0.0.1:5600", &answers, false)?;
+    let recording =
+        analyte_config::recording::load(("boule/swelab-lumi/machine.toml", text), ("site", &site))?;
+    header.stack = recording
+        .effective()
+        .stack()
+        .layer_names()
+        .map(str::to_owned);
+    replay_record_only(model, "machine.toml", text, &header, &events, &answers).await
 }
 
 fn validate_gap(events: &[Event], gap: Option<&ExpectedGap>) -> Result<(), Error> {
@@ -1744,9 +1775,14 @@ async fn verify_interpretation(
             |row| row.get(0),
         )?;
         if results != expected.results {
+            let failure = db.query_row(
+                "SELECT json_extract(evidence, '$.outcome.Failed') FROM interpretations WHERE json_type(evidence, '$.outcome.Failed') = 'text' LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            );
             return Err(format!(
-                "expected {} retained results, got {results}",
-                expected.results
+                "expected {} retained results, got {results}; mapping failure: {failure:?}",
+                expected.results,
             )
             .into());
         }
@@ -2103,6 +2139,7 @@ fn assert_recording_config(path: &Path) -> Result<(), Error> {
                     departure,
                     analyte_config::MachineDeparture::AstmPackedRecordsInFrame(_)
                         | analyte_config::MachineDeparture::AstmRepeatEnqAfterLostAck(_)
+                        | analyte_config::MachineDeparture::Hl7Bm500ResultEnvelope(_)
                 ),
                 "{}: {}",
                 path.display(),

@@ -77,6 +77,7 @@ pub(super) fn restrict_departures(
             | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
             | MachineDeparture::Hl7CategorizedOruResults(_)
             | MachineDeparture::Hl7CategorizedResultAck(_)
+            | MachineDeparture::Hl7Bm500ResultEnvelope(_)
             | MachineDeparture::Hl7Msh16MessageCategory(_) => {}
         }
         false
@@ -269,6 +270,7 @@ fn validate_scope(m: &ParsedMachine<'_>, departure: &MachineDeparture) -> Result
         | MachineDeparture::Hl7AbsentObx11MeansFinal(_)
         | MachineDeparture::Hl7CategorizedOruResults(_)
         | MachineDeparture::Hl7CategorizedResultAck(_)
+        | MachineDeparture::Hl7Bm500ResultEnvelope(_)
         | MachineDeparture::Hl7RecordDisplayQuery(_)
         | MachineDeparture::Hl7Msh16MessageCategory(_)
         | MachineDeparture::Hl7Utf8InV231(_)
@@ -302,6 +304,7 @@ fn validate_scope(m: &ParsedMachine<'_>, departure: &MachineDeparture) -> Result
         MachineDeparture::Hl7Msh16MessageCategory(_)
             | MachineDeparture::Hl7CategorizedOruResults(_)
             | MachineDeparture::Hl7CategorizedResultAck(_)
+            | MachineDeparture::Hl7Bm500ResultEnvelope(_)
     );
     if hl7
         && scope.message
@@ -372,6 +375,21 @@ fn validate_rule(
                 return Err(Refusal::EditionMismatch);
             }
             if !m.syntax.allow_utf8_in_v231 || m.syntax.encoding != Encoding::Utf8 {
+                return Err(Refusal::InactiveSetting);
+            }
+        }
+        MachineDeparture::Hl7Bm500ResultEnvelope(_) => {
+            validate_category_edition(scope.edition)?;
+            if m.syntax.encoding != Encoding::Utf8
+                || m.orders.is_some()
+                || m.deviations.iter().any(|rule| {
+                    matches!(
+                        rule,
+                        MachineDeparture::Hl7Msh16MessageCategory(_)
+                            | MachineDeparture::Hl7RecordDisplayQuery(_)
+                    )
+                })
+            {
                 return Err(Refusal::InactiveSetting);
             }
         }

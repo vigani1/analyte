@@ -413,18 +413,15 @@ Follow [Adding a machine](../develop/adding-a-machine.md) and the
 send-ahead orders need separate evidence. Do not enable orders just because
 results work. Never infer identity from position or invent units or run keys.
 
-Five of the six first machines ship a full `machine.toml` written from their
-manuals, at level documented: cobas e 411, iFlash 1200, Biolyte 2000, VIDAS
-and Autolyser. None has run against a real analyzer yet, so confirm every
-open question in its README before clinical use. Swelab Lumi is still
-blocked: no activatable `machine.toml` is shipped for it, so it can only be
-connected to record only, and every fact in its README is needed.
+The six first machines have definitions written from their manuals, at level
+documented. Confirm the open questions in each model's README on the installed
+analyzer before clinical use.
 
 | Machine | Status | Settings and evidence |
 | --- | --- | --- |
 | Roche cobas e 411 | documented | [Installed software, host codes and recordings](../../machines/roche/cobas-e411/README.md) |
 | YHLO iFlash 1200 | documented | [1200 protocol applicability, status/QC mapping and deadlines](../../machines/yhlo/iflash-1200/README.md) |
-| Boule Swelab Lumi | blocked | [Installed protocol, framing, encoding and sample field](../../machines/boule/swelab-lumi/README.md) |
+| Boule Swelab Lumi | documented | [Installed software, ACK behavior, report completion and flags](../../machines/boule/swelab-lumi/README.md) |
 | BioCARE Biolyte 2000 | documented | [Flow control, codes and identity evidence](../../machines/biocare/biolyte-2000/README.md) |
 | bioMérieux VIDAS | documented | [PC version, ID length and identity evidence](../../machines/biomerieux/vidas/README.md) |
 | Dialab Autolyser | documented | [Installed interface, layout and identity evidence](../../machines/dialab/autolyser/README.md) |
@@ -453,12 +450,9 @@ unsupported.
 
 ## First visit: record only
 
-A model that is not ready yet (today Swelab Lumi) cannot send
-results to a lab app. It, and any ready model, can still be connected to
-**record only** ([ADR 0034](../adr/0034-record-only-connections.md)): Analyte
-keeps the analyzer talking with its protocol's own rules and keeps every
-byte, so the visit ends with real recordings to write or confirm each
-definition from.
+Use **record only** ([ADR 0034](../adr/0034-record-only-connections.md)) on
+the first visit. Analyte saves the conversation so the lab can confirm the
+definition against the installed machine.
 
 | What record only does | What it never does |
 | --- | --- |

@@ -33,6 +33,7 @@ pub fn map(
         &crate::RecordSettings {
             absent_astm_processing: false,
             categorized_patient: false,
+            bm500_results: false,
             mappings: settings.settings().codes(),
             limits: settings.settings().limits(),
         },

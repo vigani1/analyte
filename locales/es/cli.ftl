@@ -601,3 +601,4 @@ cli-help-captures-command-checklist = Muestra la lista de tareas para un equipo 
 cli-captures-checklist-unknown-machine = No se cargaron ajustes de conexión para el equipo { $machine }.
 
 cli-captures-checklist-normal-connection = El equipo { $machine } está configurado con una conexión normal. Elija Solo grabar para usar esta lista.
+cli-deidentify-bm500-image = una imagen adjunta de BM500 que podría contener datos identificativos

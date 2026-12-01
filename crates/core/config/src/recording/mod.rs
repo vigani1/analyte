@@ -219,6 +219,11 @@ impl RecordStack {
     pub fn categorized_result_ack(&self) -> bool {
         self.departures.iter().any(is_categorized_ack)
     }
+    /// Whether capture replies use the documented BM500 result envelope.
+    #[must_use]
+    pub fn bm500_results(&self) -> bool {
+        self.departures.iter().any(MachineDeparture::bm500_results)
+    }
     pub(crate) const fn limits(&self) -> &SyntaxLimits {
         &self.limits
     }
@@ -275,7 +280,8 @@ const fn link_departure(departure: &MachineDeparture) -> bool {
         // repeated ENQ is refused and the analyzer raises alarms.
         MachineDeparture::AstmPackedRecordsInFrame(_)
         | MachineDeparture::AstmRepeatEnqAfterLostAck(_)
-        | MachineDeparture::Hl7CategorizedResultAck(_) => true,
+        | MachineDeparture::Hl7CategorizedResultAck(_)
+        | MachineDeparture::Hl7Bm500ResultEnvelope(_) => true,
         // The profile keeps LIS01-A2's own frame limit and timers, which a
         // narrower definition bound fits inside; the computer always yields on
         // contention; checksum digits stay strict, and a refused frame is kept.

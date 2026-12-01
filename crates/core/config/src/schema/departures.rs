@@ -79,6 +79,8 @@ pub enum DepartureGuarantee {
     CategorizedOruResults,
     /// Vendor documents result ACK correlation and the category echo.
     CategorizedResultAck,
+    /// The BM500 manual documents the UTF-8 label, result IDs and QC marker.
+    Bm500ResultEnvelope,
     /// Record-format queries with positional display replies.
     RecordDisplayQuery,
     /// Existing compatibility option is explicitly documented.
@@ -158,6 +160,8 @@ pub enum MachineDeparture {
     Hl7CategorizedOruResults(DepartureDeclaration),
     /// Reply to a categorized ORU with its ID, category and MSA-6 outcome.
     Hl7CategorizedResultAck(DepartureDeclaration),
+    /// BM500 HL7 2.3.1 result headers and ACKs use the vendor's wire conventions.
+    Hl7Bm500ResultEnvelope(DepartureDeclaration),
     /// Read record-format QRY^Q02 and reply with positional DSR pages.
     Hl7RecordDisplayQuery(DepartureDeclaration),
     /// Use CRLF segment endings.
@@ -179,6 +183,10 @@ pub enum MachineDeparture {
 }
 
 impl MachineDeparture {
+    pub(crate) const fn bm500_results(&self) -> bool {
+        matches!(self, Self::Hl7Bm500ResultEnvelope(_))
+    }
+
     /// Encodes the exact declaration in the existing TOML format for protected interpretation evidence.
     /// # Errors
     /// Refuses serialization failures or a snapshot exceeding the source-text evidence bound.
@@ -213,6 +221,9 @@ impl MachineDeparture {
             }
             Self::Hl7CategorizedResultAck(_) => {
                 "Result acknowledgments echo the upload ID and category and include MSA-6."
+            }
+            Self::Hl7Bm500ResultEnvelope(_) => {
+                "BM500 result headers use UNICODE for UTF-8, longer message IDs, and Q for QC."
             }
             Self::Hl7RecordDisplayQuery(_) => {
                 "Record-format barcode queries use positional display replies."
@@ -252,6 +263,7 @@ impl MachineDeparture {
             | Self::AstmPackedRecordsInFrame(value)
             | Self::Hl7CategorizedOruResults(value)
             | Self::Hl7CategorizedResultAck(value)
+            | Self::Hl7Bm500ResultEnvelope(value)
             | Self::Hl7RecordDisplayQuery(value)
             | Self::Hl7Msh16MessageCategory(value)
             | Self::Hl7Utf8InV231(value)
@@ -278,6 +290,7 @@ impl MachineDeparture {
             Self::Hl7Msh16MessageCategory(_) => "hl7_msh16_message_category",
             Self::Hl7CategorizedOruResults(_) => "hl7_categorized_oru_results",
             Self::Hl7CategorizedResultAck(_) => "hl7_categorized_result_ack",
+            Self::Hl7Bm500ResultEnvelope(_) => "hl7_bm500_result_envelope",
             Self::Hl7RecordDisplayQuery(_) => "hl7_record_display_query",
             Self::Hl7Utf8InV231(_) => "hl7_utf8_in_v231",
             Self::Hl7CrLfTerminators(_) => "hl7_cr_lf_terminators",

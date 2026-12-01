@@ -70,6 +70,7 @@ struct RecordSettings<'a> {
     mappings: &'a analyte_config::Mappings,
     absent_astm_processing: bool,
     categorized_patient: bool,
+    bm500_results: bool,
     limits: &'a analyte_config::SyntaxLimits,
 }
 

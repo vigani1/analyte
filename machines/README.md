@@ -113,6 +113,7 @@ an explicit vendor guarantee covering unknown firmware for that rule.
 | `hl7_absent_obx11_means_final` | Documented absent OBX-11 meaning, separately from report completion |
 | `astm_packed_records_in_frame` | Inbound verified frames may hold several CR-ended LIS02 records |
 | `hl7_utf8_in_v231` | Selected later UTF-8 code in HL7 2.3.1 |
+| `hl7_bm500_result_envelope` | BM500 HL7 2.3.1 result headers and ACKs: UTF-8 label, 32-byte IDs and QC marker |
 | `hl7_cr_lf_terminators` | Selected CRLF segment endings |
 | `hl7_lf_terminators` | Selected LF segment endings |
 | `hl7_preserve_unsupported_escapes` | Preserve unsupported escapes without semantic identity |

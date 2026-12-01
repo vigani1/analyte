@@ -1,0 +1,49 @@
+# BM500 LIS §§3.2.5–3.3.1: OBR-3 holds the exact sample ID and no run
+# identity is established. Explicit final completion is used for this replay.
+["final-and-repeat.rec.jsonl"]
+repeated_results = "always_ask"
+["final-and-repeat.rec.jsonl".interpretation]
+receipts = 2
+results = 2
+deliveries = 1
+enabled_departures = 2
+raw_response_event = 2
+["final-and-repeat.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].identity.Unresolved" = "repeated measurement held for review: this machine always asks about repeated results"
+"$.outcome.Results[0].sample.id" = "0007a"
+"$.outcome.Results[0].parts[0].units.original" = "10*9/L"
+"$.outcome.Results[0].parts[0].flags[0]" = "H"
+"$.outcome.Results[0].parts[0].flags[1]" = "A"
+["final-and-repeat.rec.jsonl".choices]
+software_version = "bm500-document"
+
+# The manual's upload example leaves OBR-25 blank (BM500 §3.3.1).
+["completion-unknown.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+["completion-unknown.rec.jsonl".interpretation.part]
+assay = "6690-2"
+value = "6.125"
+["completion-unknown.rec.jsonl".choices]
+software_version = "bm500-document"
+
+# BM500 §3.3.2 and Table 6: Q identifies a QC upload. OBR-3 is a file ID.
+["quality-control.rec.jsonl".interpretation]
+receipts = 1
+results = 1
+deliveries = 0
+held = true
+null_fields = ["$.outcome.Results[0].sample"]
+["quality-control.rec.jsonl".interpretation.fields]
+"$.outcome.Results[0].processing" = "QualityControl"
+"$.outcome.Results[0].parts[0].qc_class" = "Control"
+["quality-control.rec.jsonl".choices]
+software_version = "bm500-document"
+
+# BM500 §3.2.6 and Appendix II: separate alarm OBXs are not measurements.
+["alarm-held.rec.jsonl"]
+interpretation = { receipts = 1, results = 1, deliveries = 0, held = true }
+["alarm-held.rec.jsonl".choices]
+software_version = "bm500-document"

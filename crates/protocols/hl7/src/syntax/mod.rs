@@ -176,11 +176,31 @@ pub enum ControlProfile {
     RecordOnlyCategorized,
     /// HL7 2.3.1 ORU^R01 with a documented MSH-16 message category.
     Msh16MessageCategory,
+    /// The documented BM500 HL7 2.3.1 result and ACK envelopes.
+    Bm500Results,
+    /// BM500 result envelopes with only the capture header interpreted.
+    RecordOnlyBm500Results,
 }
 
 impl ControlProfile {
     pub(crate) const fn records_only(self) -> bool {
-        matches!(self, Self::RecordOnly | Self::RecordOnlyCategorized)
+        matches!(
+            self,
+            Self::RecordOnly | Self::RecordOnlyCategorized | Self::RecordOnlyBm500Results
+        )
+    }
+
+    // BM500 LIS protocol §§3.1.2, 3.2.1 and 3.3: only this result exchange
+    // uses the documented envelope. Keep the normal rules for other traffic.
+    pub(crate) fn bm500_results(self, segment: Segment<'_>, version: &[u8]) -> bool {
+        matches!(self, Self::Bm500Results | Self::RecordOnlyBm500Results)
+            && version == b"2.3.1"
+            && segment.field(9).is_some_and(|kind| {
+                let mut parts = kind.raw().split(|b| *b == segment.delimiters.component);
+                matches!(parts.next(), Some(b"ORU" | b"ACK"))
+                    && parts.next() == Some(b"R01")
+                    && parts.next().is_none()
+            })
     }
 }
 /// Whether a received LAW MSH-7 may omit its UTC offset (IHE `PaLM` TF-2b §C.4).

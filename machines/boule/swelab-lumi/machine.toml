@@ -1,0 +1,102 @@
+# Boule BM500 LIS protocol, §§1.1–1.4 and 3.1–3.3, names the Swelab Lumi.
+schema_version = 2
+protocol = "hl7"
+name = "boule-swelab-lumi"
+recording_checklist = [
+    "swelab_communication_settings",
+    "dilution",
+]
+departure_scope = {model="boule/swelab-lumi",firmware="unknown",mode="bm500",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+
+[transport]
+# BM500 §1.3: the analyzer opens the TCP connection and keeps it open.
+kind = "tcp_server"
+operation_timeout_ms = 10000
+
+[framing]
+# BM500 §1.4.2 specifies MLLP. This is Analyte's whole-message bound.
+limit = 1048576
+
+[dialog]
+# Lumi User Manual 1504529, Table 5-5 gives a default 10-second ACK wait.
+# These are host bounds. Keep ACK synchronization on for verification.
+receive_timeout_ms = 10000
+send_timeout_ms = 10000
+acknowledgment = "store_and_forward"
+
+[syntax]
+# BM500 §§1.2, 1.4 and 3.2.1: HL7 2.3.1, CR segments, UTF-8.
+encoding = "utf8"
+edition = "v231"
+terminator = "cr"
+escapes = "reject"
+bytes = 1048576
+records = 4096
+record_bytes = 131072
+fields = 128
+repetitions = 128
+components = 128
+
+[mappings]
+# BM500 §3.2.6: take the code and namespace from OBX-3. Keep OBX-6 exactly.
+test_system = "boule/bm500"
+units = []
+qc = [
+    {field={group="message",record="MSH",field=11,component=1,repetition=1},value="P",classification="patient"},
+    {field={group="message",record="MSH",field=11,component=1,repetition=1},value="Q",classification="control"},
+]
+
+[mappings.sample]
+# BM500 Table 6 gives OBR-3 as the sample ID for patient results. On QC
+# uploads it is a file ID and the mapping keeps it as source evidence.
+source = "unknown"
+field = {group="order",record="OBR",field=3,component=1,repetition=1}
+
+[mappings.identity]
+order_id = {group="order",record="OBR",field=3,component=1,repetition=1}
+order_namespace = {fixed="boule/swelab-lumi.sample-id"}
+sub_id = "none"
+no_run_evidence = true
+run = []
+correction_status_codes = []
+evidence = {manual="BM500 LIS Communication Protocol",section="§3.2.5 Table 6, §3.2.6 Table 7; no stable run field documented"}
+
+[[choices]]
+name = "software_version"
+kind = "software_version"
+label = "Confirm the BM500 LIS manual applies to the software shown on the Lumi"
+[[choices.values]]
+value = "bm500-document"
+label = "BM500 interface confirmed for this installation"
+[[choices.values]]
+value = "other"
+label = "Other version (not checked)"
+checked = false
+
+[[deviations]]
+rule = "hl7_bm500_result_envelope"
+[deviations.declaration]
+level = "documented"
+scope = {model="boule/swelab-lumi",firmware="unknown",mode="bm500",edition={protocol="hl7",edition="v231"},direction="machine_to_host",message="oru_r01"}
+[[deviations.declaration.evidence]]
+kind = "manual"
+reference = "BOULE-BM500-LIS"
+title = "Description of LIS Communication Protocol for BM500 Analyzers"
+revision = "Distributor-supplied copy (PDF dated 2019-05-10)"
+section = "§§1.1, 1.4.1–1.4.2, 3.2.1–3.2.2 and 3.3.1–3.3.2"
+guarantee = "bm500_result_envelope"
+covers_unknown_firmware = true
+contradicts = false
+
+[evidence]
+level = "documented"
+[[evidence.capabilities]]
+model = "boule/swelab-lumi"
+firmware = "unknown"
+driver = "0.1.0"
+config_digest = "untested"
+transport = "tcp_server"
+dialogs = []
+failure_cases = []
+platform = "untested"
+evidence_files = []

@@ -2,6 +2,7 @@
 use crate::inbound::{grouping, source};
 use crate::{Error, Input, Output, Position};
 
+pub(crate) mod bm500;
 pub(crate) mod categorized;
 mod departures;
 mod display;
@@ -114,6 +115,10 @@ fn map_checked(
         });
     }
     let version = msh.version();
+    let bm500_results = syntax.bm500_results();
+    if bm500_results {
+        bm500::require_result_header(msh)?;
+    }
     let mut source = source::hl7(message)?;
     if analyte_hl7::Version::from(edition) != version {
         return Err(Error::Structure {
@@ -135,6 +140,7 @@ fn map_checked(
         &crate::RecordSettings {
             absent_astm_processing: false,
             categorized_patient: patient,
+            bm500_results,
             mappings,
             limits: syntax.limits(),
         },
@@ -145,6 +151,9 @@ fn map_checked(
         categorized::record_application(message, layout, &mut output)?;
     }
     report::qualify(message, &mut output)?;
+    if bm500_results {
+        bm500::qualify_reports(message, &mut output)?;
+    }
     departures::apply(message, declarations, &mut output)?;
     Ok(output)
 }

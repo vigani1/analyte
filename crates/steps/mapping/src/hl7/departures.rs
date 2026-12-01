@@ -148,6 +148,7 @@ fn discharge(
         | MachineDeparture::AstmPackedRecordsInFrame(_)
         | MachineDeparture::Hl7CategorizedOruResults(_)
         | MachineDeparture::Hl7CategorizedResultAck(_)
+        | MachineDeparture::Hl7Bm500ResultEnvelope(_)
         | MachineDeparture::Hl7RecordDisplayQuery(_)
         | MachineDeparture::Hl7Msh16MessageCategory(_)
         | MachineDeparture::Hl7Utf8InV231(_)

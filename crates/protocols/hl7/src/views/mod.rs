@@ -146,6 +146,7 @@ pub enum MessageCategory {
 pub struct Msh<'a> {
     segment: Segment<'a>,
     version: Version,
+    control_limit: usize,
     mode: AckMode,
     category: Option<MessageCategory>,
     edition: Edition,
@@ -171,7 +172,12 @@ impl<'a> Msh<'a> {
                 field: 12,
             })?;
         let rules = version.require_rules()?;
-        let maximum = rules.control_bytes;
+        let bm500 = message
+            .control
+            .bm500_results(segment, version.as_str().as_bytes());
+        // BM500 LIS protocol §§3.2.1 and 3.3.1 show 32-character IDs in
+        // complete messages, although the table gives a recommended 20.
+        let maximum = if bm500 { 32 } else { rules.control_bytes };
         for (number, maximum) in [(9, 15), (10, maximum), (11, 3), (12, 60)] {
             let value = required(segment, number)?;
             if value.raw().len() > maximum {
@@ -197,7 +203,7 @@ impl<'a> Msh<'a> {
                 field: 11,
             });
         }
-        if !matches!(processing, b"P" | b"T" | b"D") {
+        if !matches!(processing, b"P" | b"T" | b"D") && !(bm500 && processing_field.raw() == b"Q") {
             return Err(Error::Control {
                 segment: "MSH",
                 field: 11,
@@ -208,6 +214,7 @@ impl<'a> Msh<'a> {
             return Ok(Self {
                 segment,
                 version,
+                control_limit: maximum,
                 mode: AckMode::Original,
                 category: message_category(message.control, segment, version)?,
                 edition: Edition::Declared,
@@ -250,6 +257,7 @@ impl<'a> Msh<'a> {
         Ok(Self {
             segment,
             version,
+            control_limit: maximum,
             mode,
             category,
             edition: Edition::Declared,
@@ -313,6 +321,7 @@ impl<'a> Msh<'a> {
         Ok(Some(Self {
             segment,
             version,
+            control_limit: maximum,
             mode,
             category: None,
             edition: Edition::Fallback,
@@ -324,6 +333,7 @@ impl<'a> Msh<'a> {
         Self {
             segment,
             version: Version::V251,
+            control_limit: 50,
             category: None,
             edition: Edition::Declared,
             mode: if triggered {
@@ -375,6 +385,9 @@ impl<'a> Msh<'a> {
     #[must_use]
     pub fn control_id(self) -> &'a [u8] {
         self.segment.field(10).map_or(&[], Field::raw)
+    }
+    pub(crate) const fn control_limit(self) -> usize {
+        self.control_limit
     }
     /// Returns complete MSH-11 processing ID and optional processing mode.
     #[must_use]

@@ -67,8 +67,10 @@ not implemented transactions. Named tests below must pass before handoff.
 - **Character sets.** Each connection declares its encoding (ASCII, ISO 8859-1
   or UTF-8); MSH-18 is checked against it. The `UNICODE UTF-8` code is standard
   in 2.5.1 only; accepting it in 2.3.1 requires `syntax.allow_utf8_in_v231 = true`
-  and a named deviation with the same key and a reason. Undecodable bytes are kept and
-  reported, never replaced.
+  and a named deviation with the same key and a reason. The documented
+  BM500 result exchange uses `UNICODE` for UTF-8 under its own
+  [machine departure](../../../machines/boule/swelab-lumi/README.md#departures).
+  Undecodable bytes are kept and reported, never replaced.
 - **Vendor departures** (repurposed fields, reused control IDs in responses,
   QC arrays in OBR) live in machine configs as named deviations, never in the
   standard code or the standard test suite.

@@ -61,6 +61,8 @@ pub struct WireCompatibility {
     pub lf: bool,
     /// MSH-18 explicitly declares the compatibility spelling UNICODE UTF-8.
     pub legacy_utf8: bool,
+    /// Control ID byte length when the documented BM500 result header was used.
+    pub bm500_control_id_bytes: Option<usize>,
     /// A qualified category was read from MSH-16.
     pub msh16_message_category: Option<super::MessageCategory>,
     /// The character set used when MSH-18 is empty yet non-ASCII bytes were decoded
@@ -85,6 +87,12 @@ pub fn wire_compatibility(message: &crate::Message) -> WireCompatibility {
             .ok()
             .and_then(super::Msh::message_category),
         legacy_utf8: declared == b"UNICODE UTF-8",
+        bm500_control_id_bytes: crate::Msh::new(message).ok().and_then(|msh| {
+            message
+                .control
+                .bm500_results(msh.segment(), msh.version().as_str().as_bytes())
+                .then(|| msh.control_id().len())
+        }),
         charset_from_definition: (declared.is_empty()
             && !message.raw().is_ascii()
             && message.charset() != crate::Charset::Ascii)
@@ -119,6 +127,7 @@ fn wire_evidence_keeps_original_bytes() -> Result<(), crate::Error> {
         assert_eq!(
             wire_compatibility(&message),
             WireCompatibility {
+                bm500_control_id_bytes: None,
                 crlf,
                 lf,
                 legacy_utf8: true,
