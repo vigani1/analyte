@@ -209,7 +209,7 @@ new crate rather than a change to a shared one.
   generate their types ([ADR 0033](adr/0033-machine-model-and-published-schema.md)).
   Every delivery names its machine model, the key of the app's per-model
   tables. Packages for other languages come later ([open decision 4](#14-open-decisions)).
-- FHIR output is an option for later, not the base format ([open decision 2](#14-open-decisions)).
+- FHIR and HL7 v2 are possible lab-app result formats ([open decision 2](#14-open-decisions)).
 
 ## 8. Protocol support
 
@@ -386,14 +386,22 @@ not built.
 
 1. Plugin mechanism (WASM components or out-of-process), decided only when a
    real outside driver needs one.
-2. **FHIR output.** Trigger: a lab app that cannot implement contract v1
-   asks for FHIR. Start with an existing published profile that a real lab
-   system reads (first candidate: the OpenELIS analyzer bundle profile),
-   results only, chosen per lab app. Before each profile, check four things
-   and use the safe fallback where it falls short: a place for every safety
-   detail (else park), unambiguous answers (else park), a complete order list
-   (else results only), and duplicate detection on retry (else park when an
-   answer is lost). No Analyte-only FHIR profile unless an app asks for one.
+2. **Result adapters for lab apps.** Add the first adapter when a lab app
+   needs an interface beyond contract v1 and can test it with Analyte.
+   Choose the format per lab app. For FHIR, use a published profile the
+   receiver accepts, such as the OpenELIS analyzer bundle profile. For HL7
+   v2, use the receiver's documented result message and acknowledgment rules.
+   Consider other adapters when a receiver has a documented need.
+   - Translate at delivery from the common result model. Reuse the machine
+     definitions and durable delivery queue. Keep original values, units,
+     and machine test codes, with test naming owned by the lab app. Park a
+     result if the chosen format cannot carry the safety details it needs.
+   - Start with results. Verify with the receiver that a delivery response
+     clearly says whether it accepted the result, and that a retry after a
+     lost response cannot create a duplicate. Park uncertain deliveries for
+     review if a retry cannot be made safely. Add orders separately when the
+     receiver can supply a complete, fresh order list and support the order
+     lifecycle.
 3. **Code signing for the Windows installer.** Trigger: after the first lab
    pilot, when releases have public use. Apply to the SignPath Foundation
    (free for open source; needs a released, maintained project and a code
@@ -402,6 +410,11 @@ not built.
 4. **Packages for other languages** (lab-app client types). Trigger: lab-app
    developers ask for them. Until then the published JSON Schema and OpenAPI
    files let them generate types in any language.
+5. **Multiple result destinations.** The lab app is already selected per
+   machine. When a lab needs a second destination, start with an explicit
+   result copy, for example to an authorized archive. Track delivery and
+   retries separately for each destination. Consider rule-based routing
+   only when a lab has a workflow that fixed destinations cannot serve.
 
 ## 15. Research behind this plan
 
